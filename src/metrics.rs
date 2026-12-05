@@ -29,6 +29,9 @@ pub struct AppMetrics {
     pub ml_csv_imports_total: Arc<AtomicU64>,
     pub ml_disease_trains_total: Arc<AtomicU64>,
     pub ml_disease_predictions_total: Arc<AtomicU64>,
+    pub ml_whatif_simulations_total: Arc<AtomicU64>,
+    pub ml_models_catalog_queries_total: Arc<AtomicU64>,
+    pub ml_models_retrains_total: Arc<AtomicU64>,
 }
 
 impl AppMetrics {
@@ -59,6 +62,9 @@ impl AppMetrics {
             ml_csv_imports_total: Arc::new(AtomicU64::new(0)),
             ml_disease_trains_total: Arc::new(AtomicU64::new(0)),
             ml_disease_predictions_total: Arc::new(AtomicU64::new(0)),
+            ml_whatif_simulations_total: Arc::new(AtomicU64::new(0)),
+            ml_models_catalog_queries_total: Arc::new(AtomicU64::new(0)),
+            ml_models_retrains_total: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -133,6 +139,40 @@ impl AppMetrics {
     }
     pub fn inc_ml_disease_predict(&self) {
         self.ml_disease_predictions_total.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn inc_ml_whatif(&self) {
+        self.ml_whatif_simulations_total.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn inc_ml_catalog(&self) {
+        self.ml_models_catalog_queries_total.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn inc_ml_models_retrain(&self) {
+        self.ml_models_retrains_total.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Bloco Prometheus adicional do Laboratorio de IA (Sprints AI-7+), anexado ao /metrics.
+    pub fn render_ai_lab(&self, whatif_runs_count: usize) -> String {
+        format!(
+            concat!(
+                "# HELP vitifield_ml_whatif_simulations_total Total de simulacoes What-If (cenarios climaticos) executadas no Laboratorio de ML.\n",
+                "# TYPE vitifield_ml_whatif_simulations_total counter\n",
+                "vitifield_ml_whatif_simulations_total {}\n",
+                "# HELP vitifield_ml_models_catalog_queries_total Total de consultas ao catalogo de modelos ML (/api/v1/ml/models).\n",
+                "# TYPE vitifield_ml_models_catalog_queries_total counter\n",
+                "vitifield_ml_models_catalog_queries_total {}\n",
+                "# HELP vitifield_ml_models_retrains_total Total de re-treinos em lote de todos os modelos ML (/api/v1/ml/models/retrain).\n",
+                "# TYPE vitifield_ml_models_retrains_total counter\n",
+                "vitifield_ml_models_retrains_total {}\n",
+                "# HELP vitifield_ml_whatif_runs_stored Numero de simulacoes What-If persistidas em ml_whatif_runs.\n",
+                "# TYPE vitifield_ml_whatif_runs_stored gauge\n",
+                "vitifield_ml_whatif_runs_stored {}\n"
+            ),
+            self.ml_whatif_simulations_total.load(Ordering::Relaxed),
+            self.ml_models_catalog_queries_total.load(Ordering::Relaxed),
+            self.ml_models_retrains_total.load(Ordering::Relaxed),
+            whatif_runs_count
+        )
     }
 
     #[allow(clippy::too_many_arguments)]

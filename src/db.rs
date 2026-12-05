@@ -339,6 +339,27 @@ impl Database {
 
             CREATE INDEX IF NOT EXISTS idx_disease_obs_parcel_time ON disease_observations (parcel_id, observed_at DESC);
             CREATE INDEX IF NOT EXISTS idx_disease_obs_crop ON disease_observations (crop_type, id DESC);
+
+            CREATE TABLE IF NOT EXISTS ml_whatif_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                scenario_key TEXT NOT NULL,
+                scenario_label TEXT NOT NULL,
+                parcel_scope TEXT NOT NULL,
+                deltas_json TEXT NOT NULL,
+                baseline_total_tons REAL NOT NULL,
+                scenario_total_tons REAL NOT NULL,
+                delta_pct REAL NOT NULL,
+                revenue_delta_brl REAL NOT NULL,
+                highest_risk_parcel TEXT NOT NULL DEFAULT '',
+                highest_risk_pct REAL NOT NULL DEFAULT 0,
+                new_alerts INTEGER NOT NULL DEFAULT 0,
+                compute_us INTEGER NOT NULL DEFAULT 0,
+                actor TEXT NOT NULL DEFAULT 'anonimo',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_whatif_runs_created ON ml_whatif_runs (id DESC);
+            CREATE INDEX IF NOT EXISTS idx_whatif_runs_scenario ON ml_whatif_runs (scenario_key, id DESC);
             ",
         )
         .map_err(|e| format!("Erro criando schema: {e}"))?;
@@ -2383,6 +2404,7 @@ impl Database {
                 edge_nodes: count_of("edge_nodes"),
                 harvest_history: count_of("harvest_history"),
                 disease_observations: count_of("disease_observations"),
+                ml_whatif_runs: count_of("ml_whatif_runs"),
             },
         })
     }
@@ -2901,6 +2923,94 @@ impl Database {
             .map_err(|e| format!("Erro contando disease_observations: {e}"))?;
         Ok(c.max(0) as usize)
     }
+
+    // --- Sprint AI-7 (v6.7.0): Historico de simulacoes What-If (ml_whatif_runs) ---
+
+    pub fn insert_whatif_run(
+        &self,
+        resp: &crate::services::ml_lab::WhatIfResponse,
+        parcel_scope: &str,
+        actor: &str,
+    ) -> Result<i64, String> {
+        let deltas = serde_json::to_string(&resp.deltas).map_err(|e| e.to_string())?;
+        let now = Utc::now().to_rfc3339();
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        conn.execute(
+            "INSERT INTO ml_whatif_runs (
+                scenario_key, scenario_label, parcel_scope, deltas_json,
+                baseline_total_tons, scenario_total_tons, delta_pct, revenue_delta_brl,
+                highest_risk_parcel, highest_risk_pct, new_alerts, compute_us, actor, created_at
+             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
+            params![
+                resp.scenario_key,
+                resp.scenario_label,
+                parcel_scope,
+                deltas,
+                resp.farm.baseline_total_tons,
+                resp.farm.scenario_total_tons,
+                resp.farm.delta_pct,
+                resp.farm.revenue_delta_brl,
+                resp.farm.highest_risk_parcel.clone().unwrap_or_default(),
+                resp.farm.highest_risk_pct,
+                resp.farm.new_alerts as i64,
+                resp.compute_us as i64,
+                actor,
+                now
+            ],
+        )
+        .map_err(|e| format!("Erro inserindo ml_whatif_runs: {e}"))?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    pub fn list_whatif_runs(
+        &self,
+        limit: usize,
+    ) -> Result<Vec<crate::services::ml_lab::WhatIfRunOut>, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, scenario_key, scenario_label, parcel_scope, deltas_json,
+                        baseline_total_tons, scenario_total_tons, delta_pct, revenue_delta_brl,
+                        highest_risk_parcel, highest_risk_pct, new_alerts, compute_us, actor, created_at
+                 FROM ml_whatif_runs ORDER BY id DESC LIMIT ?1",
+            )
+            .map_err(|e| format!("Erro prepare ml_whatif_runs: {e}"))?;
+        let rows = stmt
+            .query_map(params![limit as i64], |r| {
+                let deltas_raw: String = r.get(4)?;
+                Ok(crate::services::ml_lab::WhatIfRunOut {
+                    id: r.get(0)?,
+                    scenario_key: r.get(1)?,
+                    scenario_label: r.get(2)?,
+                    parcel_scope: r.get(3)?,
+                    deltas: serde_json::from_str(&deltas_raw).unwrap_or(serde_json::Value::Null),
+                    baseline_total_tons: r.get(5)?,
+                    scenario_total_tons: r.get(6)?,
+                    delta_pct: r.get(7)?,
+                    revenue_delta_brl: r.get(8)?,
+                    highest_risk_parcel: r.get(9)?,
+                    highest_risk_pct: r.get(10)?,
+                    new_alerts: r.get(11)?,
+                    compute_us: r.get(12)?,
+                    actor: r.get(13)?,
+                    created_at: r.get(14)?,
+                })
+            })
+            .map_err(|e| format!("Erro query ml_whatif_runs: {e}"))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.map_err(|e| format!("Erro row ml_whatif_runs: {e}"))?);
+        }
+        Ok(out)
+    }
+
+    pub fn count_whatif_runs(&self) -> Result<usize, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let c: i64 = conn
+            .query_row("SELECT COUNT(*) FROM ml_whatif_runs", [], |r| r.get(0))
+            .map_err(|e| format!("Erro contando ml_whatif_runs: {e}"))?;
+        Ok(c.max(0) as usize)
+    }
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -2930,6 +3040,7 @@ pub struct TableCountsRaw {
     pub edge_nodes: usize,
     pub harvest_history: usize,
     pub disease_observations: usize,
+    pub ml_whatif_runs: usize,
 }
 
 #[derive(Clone, Debug, serde::Serialize)]

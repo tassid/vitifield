@@ -1,6 +1,16 @@
 use serde_json::{json, Value};
 
 pub fn build_openapi_spec() -> Value {
+    let mut spec = base_openapi_spec();
+    if let Some(paths) = spec["paths"].as_object_mut() {
+        for (k, v) in crate::openapi_ai::ai_lab_paths() {
+            paths.insert(k, v);
+        }
+    }
+    spec
+}
+
+fn base_openapi_spec() -> Value {
     json!({
         "openapi": "3.1.0",
         "info": {
@@ -791,7 +801,7 @@ pub fn build_openapi_spec() -> Value {
             "/mcp": {
                 "post": {
                     "tags": ["Servidor MCP Nativo"],
-                    "summary": "Endpoint JSON-RPC 2.0 Streamable HTTP expondo 39 ferramentas agronomicas, Classificador Probabilistico ML de Doencas 72h (Logistica L2 + Platt), ML Preditivo de Produtividade (Ridge + GBDS), Visao Avancada (Horsfall-Barratt), Motor Neural ONNX/CoreML, Copiloto IA ReAct, Hardware Edge AU915, calda antideriva, seguranca, governanca e storage para agentes de IA",
+                    "summary": "Endpoint JSON-RPC 2.0 Streamable HTTP expondo as ferramentas agronomicas (lista dinamica em tools/list), Laboratorio de IA (catalogo de modelos e simulador What-If), Classificador Probabilistico ML de Doencas 72h (Logistica L2 + Platt), ML Preditivo de Produtividade (Ridge + GBDS), Visao Avancada (Horsfall-Barratt), Motor Neural ONNX/CoreML, Copiloto IA ReAct, Hardware Edge AU915, calda antideriva, seguranca, governanca e storage para agentes de IA",
                     "responses": {"200": {"description": "Resposta JSON-RPC 2.0"}}
                 }
             }

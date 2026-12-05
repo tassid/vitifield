@@ -3844,3 +3844,173 @@ button {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ==========================================================================
+   Sprint AI-7 (v6.7): Laboratório de IA & Simulador What-If
+   ========================================================================== */
+.tab-btn-lab {
+  border-color: var(--forest-bright);
+}
+.lab-model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+.lab-model-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.lab-model-card.is-prod {
+  border-color: var(--forest-bright);
+}
+.lab-model-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.lab-model-head h5 {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+.lab-grade {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+  color: #fff;
+  background: var(--text-muted);
+}
+.lab-grade.g-A { background: var(--forest-bright); }
+.lab-grade.g-B { background: var(--amber); }
+.lab-grade.g-C { background: var(--amber-bright); color: #151c19; }
+.lab-grade.g-D { background: var(--burgundy-bright); }
+.lab-model-algo {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.lab-metric-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11px;
+}
+.lab-metric-row span b {
+  font-weight: 600;
+}
+.lab-model-note {
+  font-size: 11px;
+  color: var(--text-muted);
+  border-top: 1px dashed var(--border);
+  padding-top: 5px;
+}
+.lab-whatif-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lab-whatif-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: flex-end;
+}
+.lab-slider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px 16px;
+}
+.lab-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+}
+.lab-slider span {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted);
+}
+.lab-slider b {
+  color: var(--text);
+}
+.lab-slider b.is-changed {
+  color: var(--amber-bright);
+}
+.lab-slider input[type="range"] {
+  width: 100%;
+  accent-color: var(--forest-bright);
+}
+.lab-whatif-parcels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.lab-parcel-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--forest-bright);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.lab-parcel-card.is-down { border-left-color: var(--burgundy-bright); }
+.lab-parcel-card.is-warn { border-left-color: var(--amber-bright); }
+.lab-delta-pos { color: var(--forest-bright); font-weight: 600; }
+.lab-delta-neg { color: var(--burgundy-bright); font-weight: 600; }
+.lab-risk-row {
+  display: grid;
+  grid-template-columns: 92px 1fr 64px;
+  align-items: center;
+  gap: 6px;
+}
+.lab-risk-track {
+  position: relative;
+  height: 8px;
+  background: var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.lab-risk-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 4px;
+}
+.lab-risk-track i.base { background: var(--text-muted); opacity: 0.45; }
+.lab-risk-track i.scen { background: var(--amber-bright); height: 4px; top: 2px; }
+.lab-recs {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--text-muted);
+}
+.lab-run-row {
+  display: grid;
+  grid-template-columns: 1.4fr 0.8fr 0.8fr 1fr 0.9fr;
+  gap: 6px;
+  font-size: 11.5px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+@media (max-width: 720px) {
+  .lab-run-row { grid-template-columns: 1fr 1fr; }
+  .lab-risk-row { grid-template-columns: 80px 1fr 56px; }
+}

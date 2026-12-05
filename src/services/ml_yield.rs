@@ -27,7 +27,7 @@ pub const FEATURE_LABELS_PT: [&str; FEATURE_COUNT] = [
     "Vigor Vegetativo (NDVI)",
     "Índice de Clorofila (NDRE)",
     "Atendimento de Frio (HF / Exigido)",
-    "Soma Térmica (GDD base 10 °C)",
+    "Anomalia de Soma Térmica (GDD vs média da cultura)",
     "Precipitação na Safra (mm)",
     "Desvio Hídrico Quadrático",
     "Severidade de Doença Foliar (%)",
@@ -487,6 +487,18 @@ pub fn default_chill_req_for(crop_type: &str, cultivar: &str) -> f64 {
     }
 }
 
+/// GDD medio de referencia por cultura (base 10 C, estacao de crescimento em altitude).
+/// O modelo usa a ANOMALIA de GDD em relacao a cultura: macieiras acumulam menos GDD e produzem
+/// ~4x mais t/ha que videiras, entao o GDD absoluto funcionaria como proxy da cultura (confusao
+/// estatistica) e distorceria simulacoes de temperatura. A anomalia isola o efeito termico real.
+pub fn crop_gdd_reference(crop_type: &str) -> f64 {
+    if crop_type == "maca" {
+        1370.0
+    } else {
+        1560.0
+    }
+}
+
 pub fn extract_features(input: &YieldFeatureInput) -> [f64; FEATURE_COUNT] {
     let is_apple = if input.crop_type == "maca" { 1.0 } else { 0.0 };
     let chill_req = input.chilling_hours_req.max(150.0);
@@ -499,7 +511,7 @@ pub fn extract_features(input: &YieldFeatureInput) -> [f64; FEATURE_COUNT] {
         input.ndvi_mean,
         input.ndre_mean,
         chill_ratio,
-        input.gdd_accumulated,
+        input.gdd_accumulated - crop_gdd_reference(&input.crop_type),
         input.rainfall_mm,
         rainfall_dev_sq,
         input.disease_severity_pct,

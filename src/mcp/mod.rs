@@ -15,7 +15,17 @@ use crate::services::{
 };
 use crate::storage::{snapshot::ExportStateOptions, StorageManager};
 
+pub mod ai_tools;
+
 pub fn list_tools_schema() -> Value {
+    let mut schema = base_tools_schema();
+    if let Some(arr) = schema["tools"].as_array_mut() {
+        arr.extend(ai_tools::ai_tool_schemas());
+    }
+    schema
+}
+
+fn base_tools_schema() -> Value {
     json!({
         "tools": [
             {
@@ -1520,7 +1530,10 @@ pub(crate) async fn execute_tool(
             let suite = ml_disease::train_disease_suite(&obs, &train_cfg)?;
             Ok(serde_json::to_value(suite.to_report()).map_err(|e| e.to_string())?)
         }
-        other => Err(format!("Ferramenta MCP desconhecida: '{other}'.")),
+        other => match ai_tools::execute_ai_tool(other, args, db, http, cfg).await {
+            Some(res) => res,
+            None => Err(format!("Ferramenta MCP desconhecida: '{other}'.")),
+        },
     }
 }
 

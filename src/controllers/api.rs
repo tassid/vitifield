@@ -57,13 +57,13 @@ pub struct AppState {
     pub ml_disease_model: Arc<RwLock<Option<ml_disease::TrainedDiseaseSuite>>>,
 }
 
-type ApiErr = (StatusCode, Json<Value>);
+pub(crate) type ApiErr = (StatusCode, Json<Value>);
 
-fn err_resp(code: StatusCode, msg: impl Into<String>) -> ApiErr {
+pub(crate) fn err_resp(code: StatusCode, msg: impl Into<String>) -> ApiErr {
     (code, Json(json!({"detail": msg.into()})))
 }
 
-fn client_ip_key(headers: &HeaderMap) -> String {
+pub(crate) fn client_ip_key(headers: &HeaderMap) -> String {
     headers
         .get("x-forwarded-for")
         .or_else(|| headers.get("x-real-ip"))
@@ -95,7 +95,7 @@ fn enforce_rate_limit(limiter: &RateLimiter, headers: &HeaderMap, scope: &str) -
     }
 }
 
-fn extract_jwt(headers: &HeaderMap, cfg: &AppConfig) -> Result<JwtClaims, ApiErr> {
+pub(crate) fn extract_jwt(headers: &HeaderMap, cfg: &AppConfig) -> Result<JwtClaims, ApiErr> {
     let raw = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
@@ -108,7 +108,7 @@ fn extract_jwt(headers: &HeaderMap, cfg: &AppConfig) -> Result<JwtClaims, ApiErr
 }
 
 #[allow(clippy::too_many_arguments)]
-fn record_audit(
+pub(crate) fn record_audit(
     st: &AppState,
     headers: &HeaderMap,
     actor_email: &str,
@@ -271,6 +271,7 @@ pub fn build_router(state: AppState) -> Router {
             get(ml_disease_observations_get).post(ml_disease_observations_post),
         )
         .route("/mcp", post(mcp_http_endpoint))
+        .merge(crate::controllers::ai_lab::routes())
         .with_state(state.clone());
 
     if frontend_dir.exists() && index_file.exists() {
@@ -317,7 +318,7 @@ async fn prometheus_metrics(State(st): State<AppState>) -> Response {
         .and_then(|g| g.as_ref().map(|m| (m.macro_f1, m.macro_roc_auc)))
         .unwrap_or((0.0, 0.0));
     let onnx_file = onnx_engine::inspect_onnx_file(&st.cfg.onnx_model_path);
-    let body = st.metrics.render_prometheus(
+    let mut body = st.metrics.render_prometheus(
         parcels_count,
         active_alerts,
         field_logs_count,
@@ -338,6 +339,7 @@ async fn prometheus_metrics(State(st): State<AppState>) -> Response {
         onnx_file.exists,
         onnx_file.header_valid,
     );
+    body.push_str(&crate::controllers::ai_lab::render_ai_metrics(&st));
     (
         StatusCode::OK,
         [(header::CONTENT_TYPE, "text/plain; version=0.0.4; charset=utf-8")],
@@ -445,7 +447,8 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "vision_logs_count": vision_logs_count,
         "harvest_history_count": harvest_history_count,
         "disease_observations_count": disease_observations_count,
-        "mcp_tools_count": 39,
+        "mcp_tools_count": crate::mcp::list_tools_schema()["tools"].as_array().map(|a| a.len()).unwrap_or(0),
+        "ai_lab": crate::controllers::ai_lab::health_extension(&st),
         "mcp_transports": ["stdio (--mcp-stdio)", "streamable-http (POST /mcp)"],
         "default_coordinates": {"lat": st.cfg.default_lat, "lon": st.cfg.default_lon, "altitude_m": st.cfg.default_altitude_m}
     }))
@@ -3045,7 +3048,7 @@ async fn copilot_clear_history(
 
 // --- Sprint AI-5 (v6.5.0): Motor de Machine Learning Preditivo de Produtividade (Rust Puro) ---
 
-fn train_and_cache_yield_model(
+pub(crate) fn train_and_cache_yield_model(
     st: &AppState,
     cfg: &ml_yield::YieldTrainingConfig,
 ) -> Result<ml_yield::TrainedYieldModel, ApiErr> {
@@ -3068,7 +3071,7 @@ fn train_and_cache_yield_model(
     Ok(model)
 }
 
-fn ensure_trained_yield_model(st: &AppState) -> Result<ml_yield::TrainedYieldModel, ApiErr> {
+pub(crate) fn ensure_trained_yield_model(st: &AppState) -> Result<ml_yield::TrainedYieldModel, ApiErr> {
     if let Ok(guard) = st.ml_yield_model.read() {
         if let Some(ref model) = *guard {
             return Ok(model.clone());
@@ -3516,7 +3519,7 @@ async fn ml_yield_predict_post(
 
 // --- Sprint AI-6 (v6.6.0): Classificador Probabilistico ML de Doencas & Estresse 72h ---
 
-fn train_and_cache_disease_suite(
+pub(crate) fn train_and_cache_disease_suite(
     st: &AppState,
     cfg: &ml_disease::DiseaseTrainingConfig,
 ) -> Result<ml_disease::TrainedDiseaseSuite, ApiErr> {
@@ -3535,7 +3538,7 @@ fn train_and_cache_disease_suite(
     Ok(suite)
 }
 
-fn ensure_trained_disease_suite(st: &AppState) -> Result<ml_disease::TrainedDiseaseSuite, ApiErr> {
+pub(crate) fn ensure_trained_disease_suite(st: &AppState) -> Result<ml_disease::TrainedDiseaseSuite, ApiErr> {
     if let Ok(guard) = st.ml_disease_model.read() {
         if let Some(ref existing) = *guard {
             return Ok(existing.clone());

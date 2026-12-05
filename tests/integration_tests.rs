@@ -34,7 +34,7 @@ async fn test_health_openapi_docs_prometheus_and_parcels() {
     let body = read_json(resp).await;
     assert_eq!(body["status"], "ok");
     assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
-    assert_eq!(body["mcp_tools_count"], 39);
+    assert_eq!(body["mcp_tools_count"], 41);
     assert_eq!(body["edge_nodes_count"], 2);
     assert_eq!(body["properties_count"], 1);
     assert_eq!(body["storage_backend"], "sqlite");
@@ -327,7 +327,7 @@ async fn test_vision_optimizer_and_native_mcp_15_tools() {
         .await
         .unwrap();
     let lb = read_json(list).await;
-    assert_eq!(lb["result"]["tools"].as_array().unwrap().len(), 39);
+    assert_eq!(lb["result"]["tools"].as_array().unwrap().len(), 41);
 
     let sim_call = app
         .oneshot(
@@ -2726,7 +2726,7 @@ async fn test_v6_security_hardening_rbac_headers_audit_and_mcp_31_tools() {
             .unwrap(),
     )
     .await;
-    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 39);
+    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 41);
 
     let mcp_sec = read_json(
         app.oneshot(
@@ -2761,7 +2761,7 @@ async fn test_v61_ai_copilot_chat_history_providers_and_mcp_32() {
     assert_eq!(prov.status(), StatusCode::OK);
     let pbody = read_json(prov).await;
     assert_eq!(pbody["local_router"]["available"], true);
-    assert_eq!(pbody["local_router"]["mcp_tools_connected"], 39);
+    assert_eq!(pbody["local_router"]["mcp_tools_connected"], 41);
 
     // 2. Empty message returns 400
     let bad = app

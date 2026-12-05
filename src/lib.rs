@@ -9,6 +9,7 @@ pub mod mcp;
 pub mod metrics;
 pub mod models;
 pub mod openapi;
+pub mod openapi_ai;
 pub mod rate_limit;
 pub mod services;
 pub mod storage;

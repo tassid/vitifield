@@ -1,0 +1,152 @@
+//! Ferramentas MCP do Laboratorio de IA (Sprints AI-7+).
+//!
+//! Cada ferramenta devolve, alem dos dados, um objeto `copilot_card` (categoria, titulo, status,
+//! resumo e metricas) consumido automaticamente pelo Copiloto IA para montar cartoes de evidencia.
+
+use serde_json::{json, Value};
+
+use crate::config::AppConfig;
+use crate::db::Database;
+use crate::services::{ml_lab, onnx_engine};
+
+pub fn ai_tool_schemas() -> Vec<Value> {
+    vec![
+        json!({
+            "name": "listar_modelos_ml",
+            "description": "Lista o catalogo de modelos de IA da fazenda (produtividade Ridge/GBDS/Hibrido, classificadores de Mildio, Sarna e Deficit Hidrico e visao YOLOv8 ONNX) com metricas de validacao cruzada (R2, MAE, RMSE, ROC-AUC, F1, Brier), nota de qualidade A-D e variaveis mais importantes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "family": {"type": "string", "enum": ["regressao", "classificacao", "visao"], "description": "Filtra por familia de modelo"}
+                }
+            }
+        }),
+        json!({
+            "name": "simular_cenario_what_if",
+            "description": "Simula cenarios climaticos e agronomicos (what-if) sobre os dados ao vivo dos talhoes: aplica deltas de temperatura, umidade, chuva, molhamento, solo, horas de frio, NDVI e severidade (com GDD e VPD recalculados fisicamente) e devolve variacao de produtividade (t/ha, toneladas, receita), mudanca de probabilidade de mildio/sarna/deficit hidrico 72h, curva de sensibilidade termica, diagrama tornado e recomendacoes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "parcel_id": {"type": "string", "description": "Talhao (ex.: p3). Ausente = fazenda inteira"},
+                    "preset": {"type": "string", "enum": ["baseline", "onda_calor", "primavera_chuvosa", "seca_prolongada", "inverno_ameno", "geada_tardia"]},
+                    "temperature_delta_c": {"type": "number", "minimum": -8, "maximum": 8},
+                    "humidity_delta_pct": {"type": "number", "minimum": -50, "maximum": 50},
+                    "rainfall_delta_pct": {"type": "number", "minimum": -95, "maximum": 300},
+                    "leaf_wetness_delta_h": {"type": "number", "minimum": -72, "maximum": 72},
+                    "soil_moisture_delta_pct": {"type": "number", "minimum": -40, "maximum": 40},
+                    "chilling_hours_delta": {"type": "number", "minimum": -1500, "maximum": 1500},
+                    "ndvi_delta": {"type": "number", "minimum": -0.5, "maximum": 0.5},
+                    "disease_severity_delta_pct": {"type": "number", "minimum": -100, "maximum": 100},
+                    "season_days": {"type": "number", "minimum": 1, "maximum": 365, "description": "Duracao do evento em dias"},
+                    "include_sensitivity": {"type": "boolean", "default": false}
+                }
+            }
+        }),
+    ]
+}
+
+fn metric(label: &str, value: impl Into<String>) -> Value {
+    json!({"label": label, "value": value.into()})
+}
+
+/// Executa uma ferramenta de IA. Retorna `None` se o nome nao pertence a este modulo.
+pub async fn execute_ai_tool(
+    name: &str,
+    args: &Value,
+    db: &Database,
+    _http: &reqwest::Client,
+    cfg: &AppConfig,
+) -> Option<Result<Value, String>> {
+    match name {
+        "listar_modelos_ml" => Some(tool_list_models(args, db, cfg)),
+        "simular_cenario_what_if" => Some(tool_what_if(args, db)),
+        _ => None,
+    }
+}
+
+fn tool_list_models(args: &Value, db: &Database, cfg: &AppConfig) -> Result<Value, String> {
+    let (ym, ds) = ml_lab::train_models_from_db(db)?;
+    let s = onnx_engine::probe_onnx_runtime_status(cfg);
+    let onnx = ml_lab::OnnxCatalogInfo {
+        compiled_with_onnx: s.compiled_with_onnx_feature,
+        model_present: s.model_exists,
+        model_valid: s.model_onnx_header_valid,
+        model_path: s.model_path,
+        execution_provider: s.execution_provider_active,
+    };
+    let mut catalog = ml_lab::build_model_catalog(&ym, &ds, Some(&onnx));
+    if let Some(fam) = args.get("family").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
+        if !["regressao", "classificacao", "visao"].contains(&fam) {
+            return Err(format!("family invalida '{fam}'. Use regressao, classificacao ou visao."));
+        }
+        catalog.models.retain(|m| m.family == fam);
+    }
+    let summary = &catalog.summary;
+    let card = json!({
+        "category": "ml",
+        "title": "Catálogo de Modelos IA",
+        "status": if summary.grade_a_count * 2 >= summary.total_models { "ok" } else { "warning" },
+        "summary": format!(
+            "{} modelos ({} treinados, {} nota A): melhor R2={:.4}, macro ROC-AUC={:.4}",
+            summary.total_models, summary.trained_models, summary.grade_a_count,
+            summary.best_regression_r2, summary.macro_classification_auc
+        ),
+        "metrics": [
+            metric("Modelos", summary.total_models.to_string()),
+            metric("Nota A", summary.grade_a_count.to_string()),
+            metric("Melhor R²", format!("{:.4}", summary.best_regression_r2)),
+            metric("Macro AUC", format!("{:.4}", summary.macro_classification_auc)),
+        ]
+    });
+    let mut v = serde_json::to_value(&catalog).map_err(|e| e.to_string())?;
+    v["copilot_card"] = card;
+    Ok(v)
+}
+
+fn tool_what_if(args: &Value, db: &Database) -> Result<Value, String> {
+    let req = ml_lab::WhatIfRequest {
+        parcel_id: args.get("parcel_id").and_then(|v| v.as_str()).map(ToString::to_string),
+        preset: args.get("preset").and_then(|v| v.as_str()).map(ToString::to_string),
+        temperature_delta_c: args.get("temperature_delta_c").and_then(|v| v.as_f64()),
+        humidity_delta_pct: args.get("humidity_delta_pct").and_then(|v| v.as_f64()),
+        rainfall_delta_pct: args.get("rainfall_delta_pct").and_then(|v| v.as_f64()),
+        leaf_wetness_delta_h: args.get("leaf_wetness_delta_h").and_then(|v| v.as_f64()),
+        soil_moisture_delta_pct: args.get("soil_moisture_delta_pct").and_then(|v| v.as_f64()),
+        chilling_hours_delta: args.get("chilling_hours_delta").and_then(|v| v.as_f64()),
+        ndvi_delta: args.get("ndvi_delta").and_then(|v| v.as_f64()),
+        disease_severity_delta_pct: args.get("disease_severity_delta_pct").and_then(|v| v.as_f64()),
+        season_days: args.get("season_days").and_then(|v| v.as_f64()),
+        include_sensitivity: Some(args.get("include_sensitivity").and_then(|v| v.as_bool()).unwrap_or(false)),
+        persist: Some(false),
+        price_brl_per_ton: args.get("price_brl_per_ton").and_then(|v| v.as_f64()),
+    };
+    let (ym, ds) = ml_lab::train_models_from_db(db)?;
+    let resp = ml_lab::run_what_if(db, &ym, &ds, &req).map_err(|e| e.to_string())?;
+    let f = &resp.farm;
+    let status = if f.delta_pct <= -10.0 || f.new_alerts > 0 {
+        "critical"
+    } else if f.delta_pct < -3.0 || f.highest_risk_pct >= 50.0 {
+        "warning"
+    } else {
+        "ok"
+    };
+    let card = json!({
+        "category": "ml",
+        "title": format!("Simulação What-If: {}", resp.scenario_label),
+        "status": status,
+        "summary": format!(
+            "Cenário {}: produção {:+.1}% ({:+.1} t; receita {:+.0} R$), {} novo(s) alerta(s); maior risco {} {:.1}%",
+            resp.scenario_key, f.delta_pct, f.delta_tons, f.revenue_delta_brl, f.new_alerts,
+            f.highest_risk_parcel.clone().unwrap_or_default(), f.highest_risk_pct
+        ),
+        "metrics": [
+            metric("Δ Produção", format!("{:+.1}%", f.delta_pct)),
+            metric("Δ Toneladas", format!("{:+.1} t", f.delta_tons)),
+            metric("Novos Alertas", f.new_alerts.to_string()),
+            metric("Maior Risco", format!("{:.1}%", f.highest_risk_pct)),
+        ]
+    });
+    let mut v = serde_json::to_value(&resp).map_err(|e| e.to_string())?;
+    v["copilot_card"] = card;
+    Ok(v)
+}

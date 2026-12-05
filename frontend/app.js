@@ -1,5 +1,5 @@
 /* ==========================================================================
-   VitiField Pro v6.2 — WebGIS Copiloto IA ReAct Streaming SSE, Segurança, Hardware Edge AU915, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS & Governança (Rust)
+   VitiField Pro v6.7 — WebGIS (Laboratório de IA em ai_lab.js) · Copiloto IA ReAct Streaming SSE, Segurança, Hardware Edge AU915, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS & Governança (Rust)
    Integra 100% com vitifield-rs v6.2.0:
      - Copiloto IA Agronômico com Streaming SSE (/api/v1/copilot/stream), Plano ReAct Encadeado Multi-Ferramenta, Cartões de Evidências & Veredito Operacional (/api/v1/ai/providers, /api/v1/copilot/chat, /api/v1/copilot/history)
      - Auditoria de Segurança & Prontidão de Produção (/api/v1/admin/security-audit + headers HTTP + RBAC hardening)
@@ -3203,6 +3203,7 @@
     setSseStatus("reconnecting", "SSE Conectando");
     const es = new EventSource("/api/v1/events/stream");
     state.sseSource = es;
+    document.dispatchEvent(new CustomEvent("vf:sse", { detail: es }));
 
     es.onopen = () => {
       setSseStatus("live", "SSE Live");
@@ -5446,6 +5447,7 @@
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
     const panel = $(`panel-${target}`);
     if (panel) panel.classList.add("active");
+    document.dispatchEvent(new CustomEvent("vf:tab", { detail: target }));
 
     if (target === "vision") {
       loadOnnxStatus(false).catch(() => {});
@@ -6972,6 +6974,21 @@
       if (btn) btn.disabled = false;
     }
   }
+
+  // --- Ponte para modulos WebGIS externos (Laboratorio de IA · ai_lab.js) ---
+  window.VitiFieldCore = {
+    $,
+    state,
+    escapeHtml,
+    showToast,
+    apiFetchJson,
+    buildAuthHeaders,
+    openAuthModal,
+    formatLatencyUs,
+    formatBrl,
+    formatIsoDateShort,
+    switchWorkbenchTab,
+  };
 
   // --- Bootstrap ---
   async function bootstrap() {

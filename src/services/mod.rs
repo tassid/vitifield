@@ -9,6 +9,7 @@ pub mod kml;
 pub mod lorawan;
 pub mod meteo;
 pub mod ml_disease;
+pub mod ml_lab;
 pub mod ml_yield;
 pub mod onnx_engine;
 pub mod prescription;

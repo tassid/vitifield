@@ -431,6 +431,30 @@ CREATE INDEX IF NOT EXISTS idx_disease_obs_parcel_time
 CREATE INDEX IF NOT EXISTS idx_disease_obs_crop
     ON disease_observations (crop_type, id DESC);
 
+-- 20. Histórico de Simulações What-If do Laboratório de ML (v6.7.0 — cenários climáticos)
+CREATE TABLE IF NOT EXISTS ml_whatif_runs (
+    id                   BIGSERIAL PRIMARY KEY,
+    scenario_key         TEXT NOT NULL,
+    scenario_label       TEXT NOT NULL,
+    parcel_scope         TEXT NOT NULL,
+    deltas_json          JSONB NOT NULL,
+    baseline_total_tons  DOUBLE PRECISION NOT NULL CHECK (baseline_total_tons >= 0),
+    scenario_total_tons  DOUBLE PRECISION NOT NULL CHECK (scenario_total_tons >= 0),
+    delta_pct            DOUBLE PRECISION NOT NULL,
+    revenue_delta_brl    DOUBLE PRECISION NOT NULL,
+    highest_risk_parcel  TEXT NOT NULL DEFAULT '',
+    highest_risk_pct     DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (highest_risk_pct BETWEEN 0 AND 100),
+    new_alerts           INTEGER NOT NULL DEFAULT 0 CHECK (new_alerts >= 0),
+    compute_us           BIGINT NOT NULL DEFAULT 0,
+    actor                TEXT NOT NULL DEFAULT 'anonimo',
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_whatif_runs_created
+    ON ml_whatif_runs (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_whatif_runs_scenario
+    ON ml_whatif_runs (scenario_key, created_at DESC);
+
 -- =============================================================================
 -- Seed ilustrativo independente (Vacaria/RS — Campos de Cima da Serra, 970 m)
 -- =============================================================================

@@ -355,6 +355,7 @@
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="satellite">Satélite STAC</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="vision">Visão IA</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="ml">ML Preditivo</button>
+          <button type="button" class="tab-btn tab-btn-lab" role="tab" aria-selected="false" data-tab="mllab">IA &amp; Modelos ML</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="optimizer">Otimizador</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="spray">Calda &amp; Deriva</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="edge">Hardware Edge</button>
@@ -976,8 +977,137 @@
         </div>
       </div>
 
-      <!-- ABA 4: OTIMIZADOR VITIGEOSS -->
-      <div class="tab-panel" id="panel-optimizer" role="tabpanel">
+      <!-- SPRINT AI-7 (v6.7): LABORATÓRIO DE IA & MODELOS ML + SIMULADOR WHAT-IF -->
+      <div class="tab-panel" id="panel-mllab" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <div class="alerts-title-wrap">
+              <h3>IA &amp; Modelos ML — Laboratório e Simulador What-If</h3>
+              <span class="risk-pill mono" id="labCatalogBadge">Rust puro</span>
+            </div>
+            <p class="panel-sub">Catálogo de modelos com nota de qualidade, re-treino em lote em milissegundos e simulação de cenários climáticos com GDD e VPD recalculados fisicamente (<code class="mono">/api/v1/ml/models</code> &amp; <code class="mono">/api/v1/ml/what-if</code>)</p>
+          </div>
+          <div class="alerts-head-actions">
+            <button type="button" class="btn-primary btn-sm" id="btnLabRetrainAll" title="Re-treina todos os modelos ML (POST /api/v1/ml/models/retrain · JWT admin/agrônomo)">Re-treinar Todos (JWT)</button>
+            <button type="button" class="btn-secondary btn-sm" id="btnLabRefresh">Atualizar</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid ml-kpi-grid" id="labKpiGrid">
+          <div class="kpi-card"><span class="k-label">Carregando catálogo de modelos...</span><strong class="k-val mono">—</strong></div>
+        </div>
+
+        <div class="card-block">
+          <div class="block-head">
+            <h4>Catálogo de Modelos (validação cruzada fora da amostra)</h4>
+            <span class="mono muted-sm" id="labCatalogMetaTag">—</span>
+          </div>
+          <div class="lab-model-grid" id="labModelCatalogGrid"></div>
+        </div>
+
+        <div class="vision-charts-grid ml-charts-grid">
+          <div class="vision-chart-box">
+            <div class="vision-chart-title">
+              <span>Métrica Principal por Modelo (R² · ROC-AUC)</span>
+              <span class="mono muted-sm">escala 0–1</span>
+            </div>
+            <div id="labMetricsSvg" class="vision-svg-host"></div>
+          </div>
+          <div class="vision-chart-box">
+            <div class="vision-chart-title">
+              <span>Importância de Variáveis</span>
+              <select id="labImportanceModelSelect" class="select-sm mono" aria-label="Selecionar modelo para importância de variáveis"></select>
+            </div>
+            <div id="labImportanceSvg" class="vision-svg-host"></div>
+          </div>
+        </div>
+
+        <div class="card-block ml-csv-card">
+          <div class="block-head">
+            <h4>Upload de CSV Histórico de Safras</h4>
+            <span class="mono muted-sm" id="labCsvTag">POST /api/v1/ml/import-history-csv</span>
+          </div>
+          <p class="helper-text">Envia o arquivo direto do computador (delimitador <code class="mono">;</code> com vírgula decimal ou <code class="mono">,</code>), grava em <code class="mono">harvest_history</code> e re-treina o modelo de produtividade. Requer JWT admin ou agrônomo.</p>
+          <div class="inline-actions ml-csv-actions">
+            <label class="file-pill">
+              <input type="file" id="labCsvFileInput" accept=".csv,.txt" />
+              <span id="labCsvFileName">Escolher .csv de safras</span>
+            </label>
+            <button type="button" class="btn-primary" id="btnLabUploadCsv">Enviar &amp; Re-treinar</button>
+          </div>
+          <div id="labCsvResultBox" class="result-box hidden"></div>
+        </div>
+
+        <div class="card-block lab-whatif-card">
+          <div class="block-head">
+            <h4>Simulador What-If de Cenários Climáticos</h4>
+            <span class="mono muted-sm" id="labWhatIfMetaTag">—</span>
+          </div>
+          <form id="labWhatIfForm" class="lab-whatif-form">
+            <div class="lab-whatif-top">
+              <label class="mini-field">
+                <span>Escopo</span>
+                <select id="labWiParcel" class="select-input mono">
+                  <option value="">Fazenda inteira</option>
+                </select>
+              </label>
+              <label class="mini-field">
+                <span>Cenário pré-definido</span>
+                <select id="labWiPreset" class="select-input mono">
+                  <option value="baseline">Condição Atual (Baseline)</option>
+                </select>
+              </label>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="labWiSensitivity" checked />
+                <span>Curva de sensibilidade &amp; tornado</span>
+              </label>
+            </div>
+            <div class="lab-slider-grid" id="labSliderGrid">
+              <label class="lab-slider"><span>Temperatura <b class="mono" data-out="labWiTemp">0 °C</b></span><input type="range" id="labWiTemp" min="-8" max="8" step="0.5" value="0" data-unit=" °C" /></label>
+              <label class="lab-slider"><span>Umidade relativa <b class="mono" data-out="labWiHum">0 pp</b></span><input type="range" id="labWiHum" min="-50" max="50" step="1" value="0" data-unit=" pp" /></label>
+              <label class="lab-slider"><span>Chuva <b class="mono" data-out="labWiRain">0 %</b></span><input type="range" id="labWiRain" min="-95" max="300" step="5" value="0" data-unit=" %" /></label>
+              <label class="lab-slider"><span>Molhamento foliar <b class="mono" data-out="labWiWet">0 h</b></span><input type="range" id="labWiWet" min="-72" max="72" step="1" value="0" data-unit=" h" /></label>
+              <label class="lab-slider"><span>Umidade do solo <b class="mono" data-out="labWiSoil">0 pp</b></span><input type="range" id="labWiSoil" min="-40" max="40" step="1" value="0" data-unit=" pp" /></label>
+              <label class="lab-slider"><span>Horas de frio <b class="mono" data-out="labWiChill">0 HF</b></span><input type="range" id="labWiChill" min="-1500" max="1500" step="10" value="0" data-unit=" HF" /></label>
+              <label class="lab-slider"><span>Vigor NDVI <b class="mono" data-out="labWiNdvi">0</b></span><input type="range" id="labWiNdvi" min="-0.5" max="0.5" step="0.01" value="0" data-unit="" /></label>
+              <label class="lab-slider"><span>Severidade foliar <b class="mono" data-out="labWiDisease">0 pp</b></span><input type="range" id="labWiDisease" min="-100" max="100" step="1" value="0" data-unit=" pp" /></label>
+            </div>
+            <div class="inline-actions ml-csv-actions">
+              <button type="submit" class="btn-primary" id="btnLabRunWhatIf">Simular Cenário</button>
+              <button type="button" class="btn-ghost-sm" id="btnLabResetWhatIf">Zerar alavancas</button>
+            </div>
+          </form>
+          <div class="kpi-grid ml-kpi-grid" id="labWhatIfSummary"></div>
+          <div class="lab-whatif-parcels" id="labWhatIfParcelsGrid"></div>
+        </div>
+
+        <div class="vision-charts-grid ml-charts-grid">
+          <div class="vision-chart-box">
+            <div class="vision-chart-title">
+              <span id="labSensitivityTitle">Sensibilidade Térmica (−4 a +4 °C)</span>
+              <span class="mono muted-sm">t/ha · % risco 72h</span>
+            </div>
+            <div id="labSensitivitySvg" class="vision-svg-host"><div class="muted-sm">Rode uma simulação com sensibilidade ativada.</div></div>
+          </div>
+          <div class="vision-chart-box">
+            <div class="vision-chart-title">
+              <span>Diagrama Tornado (um fator por vez)</span>
+              <span class="mono muted-sm">variação de t/ha</span>
+            </div>
+            <div id="labTornadoSvg" class="vision-svg-host"><div class="muted-sm">Rode uma simulação com sensibilidade ativada.</div></div>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <div class="block-head">
+            <h4>Histórico de Simulações (<code class="mono">ml_whatif_runs</code>)</h4>
+            <span class="mono muted-sm" id="labRunsCountTag">—</span>
+          </div>
+          <div id="labWhatIfRunsList" class="ml-history-rows"></div>
+        </div>
+      </div>
+
+      <!-- ABA 4: OTIMIZADOR VITIGEOSS -->      <div class="tab-panel" id="panel-optimizer" role="tabpanel">
         <div class="panel-header">
           <div>
             <h3>Otimizador Operacional VitiGEOSS</h3>
@@ -1849,5 +1979,6 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="./app.js"></script>
+    <script src="./ai_lab.js"></script>
 </body>
 </html>

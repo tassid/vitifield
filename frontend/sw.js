@@ -1,19 +1,20 @@
 /* ==========================================================================
-   VitiField Pro v6.6 — Service Worker PWA (Offline no Vinhedo / Pomar)
-   - Cache-first para casca estática (/, /styles.css, /app.js, /manifest.json, /icon.svg)
-   - Network-first com fallback em cache para /api/v1/properties, /api/v1/parcels, /api/v1/meteo/season-chill, /api/v1/spray/windows, /api/v1/iot/edge/nodes e /api/v1/vision/history
+   VitiField Pro v6.7 — Service Worker PWA (Offline no Vinhedo / Pomar)
+   - Cache-first para casca estática (/, /styles.css, /app.js, /ai_lab.js, /manifest.json, /icon.svg)
+   - Network-first com fallback em cache para /api/v1/properties, /api/v1/parcels, /api/v1/meteo/season-chill, /api/v1/spray/windows, /api/v1/iot/edge/nodes, /api/v1/vision/history e /api/v1/ml/what-if/presets (presets do Laboratório de IA)
    - Nunca intercepta ou armazena em cache /api/v1/events/stream (SSE), /metrics, /api/v1/copilot/*, /api/v1/ai/*, /api/v1/vision/onnx/*, /api/v1/ml/* ou /api/v1/admin/*
    ========================================================================== */
 
 "use strict";
 
-const STATIC_CACHE = "vitifield-shell-v6.6";
-const DATA_CACHE = "vitifield-data-v6.6";
+const STATIC_CACHE = "vitifield-shell-v6.7";
+const DATA_CACHE = "vitifield-data-v6.7";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
   "/styles.css",
   "/app.js",
+  "/ai_lab.js",
   "/manifest.json",
   "/icon.svg",
 ];
@@ -49,6 +50,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Presets do simulador What-If sao estaveis: network-first com cache para uso offline no campo
+  const OFFLINE_ML_PATHS = ["/api/v1/ml/what-if/presets"];
+
   // Nunca interceptar stream SSE, métricas Prometheus ou rotas ao vivo do Copiloto IA
   if (
     url.pathname === "/api/v1/events/stream" ||
@@ -56,7 +60,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/api/v1/copilot/") ||
     url.pathname.startsWith("/api/v1/ai/") ||
     url.pathname.startsWith("/api/v1/vision/onnx/") ||
-    url.pathname.startsWith("/api/v1/ml/")
+    (url.pathname.startsWith("/api/v1/ml/") && !OFFLINE_ML_PATHS.includes(url.pathname))
   ) {
     return;
   }
@@ -68,7 +72,8 @@ self.addEventListener("fetch", (event) => {
     url.pathname === "/api/v1/meteo/season-chill" ||
     url.pathname === "/api/v1/spray/windows" ||
     url.pathname === "/api/v1/iot/edge/nodes" ||
-    url.pathname === "/api/v1/vision/history"
+    url.pathname === "/api/v1/vision/history" ||
+    OFFLINE_ML_PATHS.includes(url.pathname)
   ) {
     event.respondWith(
       fetch(req)

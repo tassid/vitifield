@@ -454,6 +454,10 @@ pub fn build_initial_react_plan(
         );
     }
 
+    for (tool, args, thought) in ai_lab_plan_steps(&norm, parcel_id_opt) {
+        push_unique_step(&mut plan, cap, &tool, args, thought, "plan");
+    }
+
     if contains_any(
         &norm,
         &["parcela", "talhao", "talhoes", "uva", "maca", "cultivar", "resumo", "geral", "status"],
@@ -718,8 +722,80 @@ fn summarize_tool_output(tool_name: &str, val: &Value) -> String {
                 "Classificadores Logisticos L2+Platt validados em CV estratificada ({samples} obs.): Macro F1={f1:.4}, Macro ROC-AUC={auc:.4}, Brier={brier:.4}"
             )
         }
-        _ => "Ferramenta executada com sucesso".to_string(),
+        _ => val["copilot_card"]["summary"]
+            .as_str()
+            .map(ToString::to_string)
+            .unwrap_or_else(|| "Ferramenta executada com sucesso".to_string()),
     }
+}
+
+/// Extensao de roteamento ReAct para as ferramentas do Laboratorio de IA (Sprints AI-7+).
+/// Recebe a pergunta ja normalizada (minusculas, sem acentos) e devolve passos adicionais.
+pub fn ai_lab_plan_steps(norm: &str, parcel_id_opt: Option<&str>) -> Vec<(String, Value, String)> {
+    let mut steps = Vec::new();
+    let with_parcel = |mut v: Value| {
+        if let Some(pid) = parcel_id_opt.filter(|s| !s.trim().is_empty()) {
+            v["parcel_id"] = json!(pid);
+        }
+        v
+    };
+    let asks_whatif = contains_any(
+        norm,
+        &["e se", "what-if", "what if", "cenario", "simular", "simulacao", "onda de calor", "seca prolongada", "primavera chuvosa", "inverno ameno", "geada tardia", "graus a mais", "graus a menos"],
+    );
+    if asks_whatif {
+        let preset = if contains_any(norm, &["onda de calor", "calor extremo"]) {
+            Some("onda_calor")
+        } else if contains_any(norm, &["seca", "estiagem", "la nina"]) {
+            Some("seca_prolongada")
+        } else if contains_any(norm, &["chuvosa", "el nino", "muita chuva"]) {
+            Some("primavera_chuvosa")
+        } else if contains_any(norm, &["inverno ameno", "pouco frio", "frio insuficiente"]) {
+            Some("inverno_ameno")
+        } else if contains_any(norm, &["geada tardia", "geada"]) {
+            Some("geada_tardia")
+        } else {
+            None
+        };
+        let mut args = with_parcel(json!({"include_sensitivity": false}));
+        if let Some(p) = preset {
+            args["preset"] = json!(p);
+        } else if let Some(dt) = extract_temperature_delta(norm) {
+            args["temperature_delta_c"] = json!(dt);
+        } else {
+            args["preset"] = json!("onda_calor");
+        }
+        steps.push((
+            "simular_cenario_what_if".to_string(),
+            args,
+            "Simulando cenário what-if com os modelos ML (produtividade Ridge+GBDS e risco 72h L2+Platt), recalculando GDD e VPD fisicamente.".to_string(),
+        ));
+    }
+    if contains_any(norm, &["modelos ml", "modelos de ia", "catalogo", "quais modelos", "qualidade dos modelos", "nota dos modelos", "laboratorio de ml"]) {
+        steps.push((
+            "listar_modelos_ml".to_string(),
+            json!({}),
+            "Consultando o catálogo de modelos de IA com métricas de validação cruzada e nota de qualidade A-D.".to_string(),
+        ));
+    }
+    steps
+}
+
+/// Extrai "2 graus a mais" / "+3 c" / "3 graus a menos" de uma pergunta normalizada.
+fn extract_temperature_delta(norm: &str) -> Option<f64> {
+    let tokens: Vec<&str> = norm.split_whitespace().collect();
+    for (i, tok) in tokens.iter().enumerate() {
+        let cleaned = tok.trim_start_matches('+').trim_end_matches(|c: char| !c.is_ascii_digit() && c != '.' && c != ',');
+        let Ok(v) = cleaned.replace(',', ".").parse::<f64>() else { continue };
+        let next = tokens.get(i + 1).copied().unwrap_or("");
+        if !(next.starts_with("grau") || next == "c" || next == "°c" || tok.ends_with('c')) {
+            continue;
+        }
+        let tail = tokens[i + 1..tokens.len().min(i + 5)].join(" ");
+        let sign = if tail.contains("a menos") || tail.contains("mais frio") || tok.starts_with('-') { -1.0 } else { 1.0 };
+        return Some((sign * v.abs()).clamp(-8.0, 8.0));
+    }
+    None
 }
 
 fn metric(label: impl Into<String>, value: impl Into<String>) -> CopilotEvidenceMetric {
@@ -1293,6 +1369,32 @@ pub fn build_evidence_card(
                     duration_ms,
                 }
             }
+            _ if val.get("copilot_card").is_some() => {
+                let c = &val["copilot_card"];
+                CopilotEvidenceCard {
+                    id,
+                    step,
+                    tool_name: tool_name.into(),
+                    category: c["category"].as_str().unwrap_or("geral").into(),
+                    title: c["title"].as_str().unwrap_or(tool_name).into(),
+                    status: c["status"].as_str().unwrap_or("ok").into(),
+                    summary,
+                    metrics: c["metrics"]
+                        .as_array()
+                        .map(|a| {
+                            a.iter()
+                                .map(|m| {
+                                    metric(
+                                        m["label"].as_str().unwrap_or(""),
+                                        m["value"].as_str().unwrap_or(""),
+                                    )
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    duration_ms,
+                }
+            }
             _ => CopilotEvidenceCard {
                 id,
                 step,
@@ -1783,7 +1885,7 @@ pub async fn detect_ai_providers(http: &reqwest::Client, cfg: &AppConfig) -> Val
         },
         "local_router": {
             "available": true,
-            "mcp_tools_connected": 39,
+            "mcp_tools_connected": crate::mcp::list_tools_schema()["tools"].as_array().map(|a| a.len()).unwrap_or(0),
             "mode": "react_multi_tool_orchestrator_v2",
             "streaming_sse": true
         },
