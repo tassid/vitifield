@@ -1,14 +1,14 @@
 /* ==========================================================================
-   VitiField Pro v6.0 — Service Worker PWA (Offline no Vinhedo / Pomar)
+   VitiField Pro v6.1 — Service Worker PWA (Offline no Vinhedo / Pomar)
    - Cache-first para casca estática (/, /styles.css, /app.js, /manifest.json, /icon.svg)
    - Network-first com fallback em cache para /api/v1/properties, /api/v1/parcels, /api/v1/meteo/season-chill, /api/v1/spray/windows e /api/v1/iot/edge/nodes
-   - Nunca intercepta ou armazena em cache /api/v1/events/stream (SSE), /metrics ou /api/v1/admin/*
+   - Nunca intercepta ou armazena em cache /api/v1/events/stream (SSE), /metrics, /api/v1/copilot/*, /api/v1/ai/* ou /api/v1/admin/*
    ========================================================================== */
 
 "use strict";
 
-const STATIC_CACHE = "vitifield-shell-v6.0";
-const DATA_CACHE = "vitifield-data-v6.0";
+const STATIC_CACHE = "vitifield-shell-v6.1";
+const DATA_CACHE = "vitifield-data-v6.1";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -49,8 +49,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Nunca interceptar stream SSE em tempo real ou métricas Prometheus
-  if (url.pathname === "/api/v1/events/stream" || url.pathname === "/metrics") {
+  // Nunca interceptar stream SSE, métricas Prometheus ou rotas ao vivo do Copiloto IA
+  if (
+    url.pathname === "/api/v1/events/stream" ||
+    url.pathname === "/metrics" ||
+    url.pathname.startsWith("/api/v1/copilot/") ||
+    url.pathname.startsWith("/api/v1/ai/")
+  ) {
     return;
   }
 

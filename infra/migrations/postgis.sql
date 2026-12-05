@@ -1,8 +1,8 @@
 -- =============================================================================
--- VitiField Pro v6.0.0 — Schema Espacial PostgreSQL 16 + PostGIS 3.4
+-- VitiField Pro v6.1.0 — Schema Espacial PostgreSQL 16 + PostGIS 3.4
 -- Plataforma 100% própria e independente para fruticultura de clima temperado
--- (uva e maçã) — compatível com o modelo SQLite v6.0 + índices PostGIS/B-tree
--- e controle idempotente de migrações (schema_migrations)
+-- (uva e maçã) — compatível com o modelo SQLite v6.1 + índices PostGIS/B-tree,
+-- controle idempotente de migrações (schema_migrations) e histórico do Copiloto IA
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS postgis;
@@ -312,6 +312,22 @@ CREATE TABLE IF NOT EXISTS edge_nodes (
 
 CREATE INDEX IF NOT EXISTS idx_edge_nodes_parcel ON edge_nodes (parcel_id);
 CREATE INDEX IF NOT EXISTS idx_edge_nodes_seen ON edge_nodes (last_seen_at DESC);
+
+-- 17. Histórico Conversacional do Copiloto IA Agronômico (v6.1.0)
+CREATE TABLE IF NOT EXISTS copilot_messages (
+    id              BIGSERIAL PRIMARY KEY,
+    session_id      TEXT NOT NULL,
+    role            TEXT NOT NULL,
+    content         TEXT NOT NULL,
+    provider        TEXT NOT NULL,
+    model           TEXT NOT NULL,
+    tools_used_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    elapsed_ms      DOUBLE PRECISION NOT NULL DEFAULT 0,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_copilot_messages_session_time
+    ON copilot_messages (session_id, created_at DESC);
 
 -- =============================================================================
 -- Seed ilustrativo independente (Vacaria/RS — Campos de Cima da Serra, 970 m)

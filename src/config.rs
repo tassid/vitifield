@@ -20,6 +20,12 @@ pub struct AppConfig {
     pub open_meteo_url: String,
     pub open_meteo_archive_url: String,
     pub copernicus_stac_url: String,
+    pub llm_provider: String,
+    pub ollama_url: String,
+    pub ollama_model: String,
+    pub openai_base_url: Option<String>,
+    pub openai_api_key: Option<String>,
+    pub openai_model: String,
 }
 
 impl AppConfig {
@@ -79,6 +85,25 @@ impl AppConfig {
                 .unwrap_or_else(|_| "https://archive-api.open-meteo.com/v1/archive".to_string()),
             copernicus_stac_url: env::var("COPERNICUS_STAC_URL")
                 .unwrap_or_else(|_| "https://stac.dataspace.copernicus.eu/v1/search".to_string()),
+            llm_provider: env::var("VITIFIELD_LLM_PROVIDER")
+                .ok()
+                .map(|s| s.trim().to_lowercase())
+                .filter(|s| matches!(s.as_str(), "auto" | "ollama" | "openai" | "local_router"))
+                .unwrap_or_else(|| "auto".to_string()),
+            ollama_url: env::var("OLLAMA_URL")
+                .unwrap_or_else(|_| "http://127.0.0.1:11434".to_string()),
+            ollama_model: env::var("OLLAMA_MODEL")
+                .unwrap_or_else(|_| "qwen2.5:7b".to_string()),
+            openai_base_url: env::var("VITIFIELD_LLM_URL")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+            openai_api_key: env::var("VITIFIELD_LLM_API_KEY")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+            openai_model: env::var("VITIFIELD_LLM_MODEL")
+                .unwrap_or_else(|_| "gpt-4o-mini".to_string()),
         }
     }
 }

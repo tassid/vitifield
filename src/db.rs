@@ -257,6 +257,20 @@ impl Database {
 
             CREATE INDEX IF NOT EXISTS idx_edge_nodes_parcel ON edge_nodes (parcel_id);
             CREATE INDEX IF NOT EXISTS idx_edge_nodes_seen ON edge_nodes (last_seen_at DESC);
+
+            CREATE TABLE IF NOT EXISTS copilot_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                provider TEXT NOT NULL DEFAULT 'local_grounded_router',
+                model TEXT NOT NULL DEFAULT '',
+                tools_used_json TEXT NOT NULL DEFAULT '[]',
+                elapsed_ms REAL NOT NULL DEFAULT 0.0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_copilot_messages_session ON copilot_messages (session_id, id DESC);
             ",
         )
         .map_err(|e| format!("Erro criando schema: {e}"))?;
@@ -2018,6 +2032,75 @@ impl Database {
             active_api_keys: active_api_keys.max(0) as usize,
             revoked_api_keys: revoked_api_keys.max(0) as usize,
         })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn insert_copilot_message(
+        &self,
+        session_id: &str,
+        role: &str,
+        content: &str,
+        provider: &str,
+        model: &str,
+        tools_used_json: &str,
+        elapsed_ms: f64,
+    ) -> Result<i64, String> {
+        let now = Utc::now().to_rfc3339();
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        conn.execute(
+            "INSERT INTO copilot_messages (session_id, role, content, provider, model, tools_used_json, elapsed_ms, created_at)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+            params![session_id, role, content, provider, model, tools_used_json, elapsed_ms, now],
+        )
+        .map_err(|e| format!("Erro salvando mensagem do copiloto: {e}"))?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    pub fn list_copilot_messages(
+        &self,
+        session_id: &str,
+        limit: usize,
+    ) -> Result<Vec<crate::models::CopilotMessageOut>, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, session_id, role, content, provider, model, tools_used_json, elapsed_ms, created_at
+                 FROM copilot_messages
+                 WHERE session_id = ?1
+                 ORDER BY id DESC LIMIT ?2",
+            )
+            .map_err(|e| format!("Erro prepare copilot_messages: {e}"))?;
+        let rows = stmt
+            .query_map(params![session_id, limit as i64], |r| {
+                let tools_raw: String = r.get(6)?;
+                let tools_used = serde_json::from_str(&tools_raw).unwrap_or_default();
+                Ok(crate::models::CopilotMessageOut {
+                    id: r.get(0)?,
+                    session_id: r.get(1)?,
+                    role: r.get(2)?,
+                    content: r.get(3)?,
+                    provider: r.get(4)?,
+                    model: r.get(5)?,
+                    tools_used,
+                    elapsed_ms: r.get(7)?,
+                    created_at: r.get(8)?,
+                })
+            })
+            .map_err(|e| format!("Erro query copilot_messages: {e}"))?;
+        let mut out = Vec::new();
+        for item in rows {
+            out.push(item.map_err(|e| format!("Erro row copilot_message: {e}"))?);
+        }
+        out.reverse();
+        Ok(out)
+    }
+
+    pub fn clear_copilot_messages(&self, session_id: &str) -> Result<usize, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let n = conn
+            .execute("DELETE FROM copilot_messages WHERE session_id = ?1", params![session_id])
+            .map_err(|e| format!("Erro limpando copilot_messages: {e}"))?;
+        Ok(n)
     }
 }
 

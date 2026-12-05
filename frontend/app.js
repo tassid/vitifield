@@ -1,6 +1,7 @@
 /* ==========================================================================
-   VitiField Pro v6.0 Final — WebGIS Segurança, Hardware Edge AU915, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS & Governança (Rust)
-   Integra 100% com vitifield-rs v6.0.0:
+   VitiField Pro v6.1 — WebGIS Copiloto IA Agronômico, Segurança, Hardware Edge AU915, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS & Governança (Rust)
+   Integra 100% com vitifield-rs v6.1.0:
+     - Copiloto IA Agronômico com Ollama / OpenAI-compatible / Router Local Grounded (/api/v1/ai/providers, /api/v1/copilot/chat, /api/v1/copilot/history)
      - Auditoria de Segurança & Prontidão de Produção (/api/v1/admin/security-audit + headers HTTP + RBAC hardening)
      - Pacote Hardware Edge v2: LoRaWAN AU915 10B, ChirpStack/TTN, Ponte MQTT-HTTP Batch (/api/v1/iot/edge/*)
      - Calculadora Agronômica de Calda & Janela Climática Antideriva 72h (/api/v1/spray/windows, /plan, /plans)
@@ -10,12 +11,12 @@
      - Gestão de Chaves IoT por Estação com hash SHA-256 (/api/v1/admin/api-keys)
      - Trilha de Auditoria Imutável com cadeia SHA-256 (/api/v1/admin/audit-logs)
      - Rastreador Sazonal de Horas de Frio & Dormência (/api/v1/meteo/season-chill, /compare, /evaluate)
-     - PWA Offline (manifest.json + sw.js v6.0) com cache de propriedades, parcelas, frio sazonal, janelas 72h e nós Edge
+     - PWA Offline (manifest.json + sw.js v6.1) com cache de propriedades, parcelas, frio sazonal, janelas 72h e nós Edge
      - Spatial Studio: análise e importação GeoJSON / KML 2.2 / WKT (/api/v1/geo/analyze, /parcels/import-spatial)
      - Subzonas de Manejo VRA 2×2 (/api/v1/parcels/{id}/zones) + Localizador GPS (/api/v1/geo/locate)
      - Stream SSE Live (/api/v1/events/stream) para alertas, parcelas, propriedades, chaves IoT, planos de calda e auditoria
      - JWT HS256 estrito (POST /api/v1/auth/login + Authorization: Bearer)
-     - MCP JSON-RPC 2.0 com 31 ferramentas (POST /mcp) + OpenAPI (/docs) + Prometheus (/metrics)
+     - MCP JSON-RPC 2.0 com 32 ferramentas (POST /mcp) + OpenAPI (/docs) + Prometheus (/metrics)
    ========================================================================== */
 
 (function () {
@@ -152,6 +153,13 @@
     auth: {
       token: null,
       user: null,
+    },
+    copilot: {
+      sessionId: "webgis-main",
+      providers: null,
+      messages: [],
+      loading: false,
+      historyLoaded: false,
     },
   };
 
@@ -661,6 +669,7 @@
     $("selDisease").textContent = `${Number(p.disease_pct || 0).toFixed(1)}%`;
     $("selYield").textContent = `${Number(p.clusters_3d_est || 0).toLocaleString("pt-BR")} · ${Number(p.estimated_yield_t_ha || 0).toFixed(1)} t/ha`;
     $("selAction").textContent = p.recommended_action;
+    updateCopilotParcelContextTag();
   }
 
   function selectParcel(parcelId) {
@@ -681,6 +690,7 @@
       const pObj = state.parcels.find((p) => p.id === parcelId);
       $("sprayParcelTag").textContent = pObj ? `${pObj.code} (${pObj.area_ha} ha)` : `Parcela ${parcelId}`;
     }
+    updateCopilotParcelContextTag();
     if ($("ecoScope") && $("ecoScope").value === "selected") {
       runEconomicsSimulation();
     }
@@ -2153,7 +2163,7 @@
     }
   }
 
-  // --- Aba 5: MCP Playground JSON-RPC 2.0 (19 ferramentas) ---
+  // --- Aba 5: MCP Playground JSON-RPC 2.0 (32 ferramentas) ---
   async function mcpRpcCall(method, params = {}) {
     const payload = {
       jsonrpc: "2.0",
@@ -2973,44 +2983,51 @@
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const target = btn.getAttribute("data-tab");
-        document.querySelectorAll(".tab-btn").forEach((b) => {
-          b.classList.remove("active");
-          b.setAttribute("aria-selected", "false");
-        });
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        btn.setAttribute("aria-selected", "true");
-        const panel = $(`panel-${target}`);
-        if (panel) panel.classList.add("active");
-        if (target === "spray") {
-          loadSprayWindows(state.selectedParcelId).catch(() => {});
-          loadSavedSprayPlans(state.selectedParcelId).catch(() => {});
-          if (!state.sprayPlanLoaded) {
-            runSprayPlan(false).catch(() => {});
-          }
-        }
-        if (target === "edge") {
-          loadEdgeNodes().catch(() => {});
-          if (!state.edgeCodecLoaded) {
-            runEdgeCodecEncode().catch(() => {});
-          }
-          if (!state.edgeProvisionLoaded) {
-            loadEdgeProvision().catch(() => {});
-          }
-        }
-        if (target === "admin") {
-          loadProperties().catch(() => {});
-          if (state.auth.token) {
-            loadIoTKeys().catch(() => {});
-            loadAuditLogs().catch(() => {});
-            loadStorageStatus().catch(() => {});
-            if (state.auth.user?.role === "admin") {
-              loadSecurityAudit().catch(() => {});
-            }
-          }
-        }
+        if (target) switchWorkbenchTab(target);
       });
     });
+
+    // Sprint 9 (v6.1): Copiloto IA Agronômico
+    if ($("btnOpenCopilotTab")) {
+      $("btnOpenCopilotTab").addEventListener("click", () => {
+        switchWorkbenchTab("copilot");
+        const inp = $("copilotInput");
+        if (inp) {
+          inp.focus();
+        }
+      });
+    }
+    if ($("btnRefreshAiProviders")) {
+      $("btnRefreshAiProviders").addEventListener("click", () => loadAiProviders(true));
+    }
+    if ($("btnClearCopilot")) {
+      $("btnClearCopilot").addEventListener("click", clearCopilotHistory);
+    }
+    if ($("copilotUseParcelCtx")) {
+      $("copilotUseParcelCtx").addEventListener("change", updateCopilotParcelContextTag);
+    }
+    if ($("copilotForm")) {
+      $("copilotForm").addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        sendCopilotMessage();
+      });
+    }
+    if ($("copilotInput")) {
+      $("copilotInput").addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && !ev.shiftKey) {
+          ev.preventDefault();
+          sendCopilotMessage();
+        }
+      });
+    }
+    if ($("copilotQuickPrompts")) {
+      $("copilotQuickPrompts").querySelectorAll(".copilot-prompt-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          const prompt = chip.getAttribute("data-prompt");
+          if (prompt) sendCopilotMessage(prompt);
+        });
+      });
+    }
 
     // Layer index selector
     $("indexModeGroup").querySelectorAll(".seg-btn").forEach((btn) => {
@@ -4761,6 +4778,458 @@
     }
   }
 
+  // --- Sprint 9 (v6.1): Copiloto IA Agronômico (Ollama / Router Local + 32 MCP Tools) ---
+  function switchWorkbenchTab(target) {
+    if (!target) return;
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      const isMatch = b.getAttribute("data-tab") === target;
+      b.classList.toggle("active", isMatch);
+      b.setAttribute("aria-selected", String(isMatch));
+    });
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+    const panel = $(`panel-${target}`);
+    if (panel) panel.classList.add("active");
+
+    if (target === "copilot") {
+      updateCopilotParcelContextTag();
+      loadAiProviders(false).catch(() => {});
+      if (!state.copilot.historyLoaded) {
+        loadCopilotHistory().catch(() => {});
+      }
+    }
+    if (target === "spray") {
+      loadSprayWindows(state.selectedParcelId).catch(() => {});
+      loadSavedSprayPlans(state.selectedParcelId).catch(() => {});
+      if (!state.sprayPlanLoaded) {
+        runSprayPlan(false).catch(() => {});
+      }
+    }
+    if (target === "edge") {
+      loadEdgeNodes().catch(() => {});
+      if (!state.edgeCodecLoaded) {
+        runEdgeCodecEncode().catch(() => {});
+      }
+      if (!state.edgeProvisionLoaded) {
+        loadEdgeProvision().catch(() => {});
+      }
+    }
+    if (target === "admin") {
+      loadProperties().catch(() => {});
+      if (state.auth.token) {
+        loadIoTKeys().catch(() => {});
+        loadAuditLogs().catch(() => {});
+        loadStorageStatus().catch(() => {});
+        if (state.auth.user?.role === "admin") {
+          loadSecurityAudit().catch(() => {});
+        }
+      }
+    }
+  }
+
+  function updateCopilotParcelContextTag() {
+    const tag = $("copilotParcelContextTag");
+    if (!tag) return;
+    const useCtx = $("copilotUseParcelCtx") ? $("copilotUseParcelCtx").checked : true;
+    if (!useCtx) {
+      tag.textContent = "Propriedade inteira";
+      return;
+    }
+    const pid = state.selectedParcelId || "p1";
+    const pObj = state.parcels.find((p) => p.id === pid);
+    tag.textContent = pObj ? `${pObj.code} · ${pObj.cultivar}` : `Parcela ${pid}`;
+  }
+
+  function formatCopilotProviderLabel(provider) {
+    const map = {
+      local_grounded_router: "Router Local",
+      local_router: "Router Local",
+      ollama: "Ollama Local",
+      openai_compatible: "OpenAI Compat",
+    };
+    const key = String(provider || "").toLowerCase();
+    return map[key] || provider || "Router Local";
+  }
+
+  function normalizeCopilotTools(raw) {
+    if (!raw) return [];
+    let parsed = raw;
+    if (typeof raw === "string") {
+      try {
+        parsed = JSON.parse(raw);
+      } catch (_e) {
+        return [];
+      }
+    }
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => {
+        if (typeof item === "string") {
+          return { name: item, ok: true, summary: "" };
+        }
+        if (item && typeof item === "object") {
+          return {
+            name: String(item.name || item.tool || "mcp_tool"),
+            ok: item.ok !== false,
+            summary: String(item.summary || item.detail || ""),
+          };
+        }
+        return null;
+      })
+      .filter(Boolean);
+  }
+
+  function formatCopilotMarkdown(rawText) {
+    const escaped = escapeHtml(String(rawText || "").trim());
+    if (!escaped) return "<p>—</p>";
+    const applyInline = (s) =>
+      s
+        .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/`([^`\n]+)`/g, '<code class="mono">$1</code>');
+
+    const lines = escaped.split(/\r?\n/);
+    const out = [];
+    let inList = false;
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      const bulletMatch = trimmed.match(/^[-*•]\s+(.+)$/);
+      if (bulletMatch) {
+        if (!inList) {
+          out.push("<ul>");
+          inList = true;
+        }
+        out.push(`<li>${applyInline(bulletMatch[1])}</li>`);
+      } else {
+        if (inList) {
+          out.push("</ul>");
+          inList = false;
+        }
+        if (trimmed) {
+          out.push(`<p>${applyInline(trimmed)}</p>`);
+        }
+      }
+    }
+    if (inList) out.push("</ul>");
+    return out.join("");
+  }
+
+  function renderAiProviders(info) {
+    const pill = $("copilotProviderPill");
+    const sub = $("copilotSubLine");
+    const provSel = $("copilotProviderSelect");
+    const modelSel = $("copilotModelSelect");
+    if (!info) return;
+
+    const ollama = info.ollama || {};
+    const openai = info.openai_compatible || {};
+    const router = info.local_router || {};
+    const onnx = info.onnx_vision || {};
+    const mcpCount = Number(router.mcp_tools_connected ?? 32);
+    const installedModels = Array.isArray(ollama.installed_models) ? ollama.installed_models : [];
+
+    if (pill) {
+      pill.classList.remove("is-ollama", "is-openai", "is-local");
+      if (ollama.reachable) {
+        pill.classList.add("is-ollama");
+        const modelTag = ollama.configured_model ? ` · ${ollama.configured_model}` : "";
+        pill.textContent = `Ollama Apple Silicon${modelTag}`;
+      } else if (openai.configured) {
+        pill.classList.add("is-openai");
+        pill.textContent = `OpenAI Compat · ${openai.model || "api"}`;
+      } else {
+        pill.classList.add("is-local");
+        pill.textContent = `Router Local (${mcpCount} MCP)`;
+      }
+      pill.title = `Padrão: ${info.default_provider || "auto"} | Ollama (${ollama.url || "127.0.0.1:11434"}): ${ollama.reachable ? `online (${installedModels.length} modelos)` : "offline"} | OpenAI-compat: ${openai.configured ? openai.model : "não configurado"} | MCP: ${mcpCount} tools | ONNX: ${onnx.model_loaded ? "carregado" : "heurístico"}`;
+    }
+
+    if (sub) {
+      const modeHint = ollama.reachable
+        ? `Ollama ativo (${installedModels.length} modelo(s)) + grounding em ${mcpCount} ferramentas MCP Rust`
+        : openai.configured
+          ? `Endpoint OpenAI-compatible (${openai.model}) + grounding em ${mcpCount} ferramentas MCP Rust`
+          : `Modo zero-dep ativo: Router Local fundamentado nas ${mcpCount} ferramentas MCP Rust`;
+      sub.innerHTML = `${escapeHtml(modeHint)} (<code class="mono">/api/v1/copilot/chat</code>)`;
+    }
+
+    if (provSel) {
+      const hasOpenAiOpt = Array.from(provSel.options).some((o) => o.value === "openai_compatible");
+      if (openai.configured && !hasOpenAiOpt) {
+        const opt = document.createElement("option");
+        opt.value = "openai_compatible";
+        opt.textContent = `openai_compatible (${openai.model || "remoto"})`;
+        provSel.appendChild(opt);
+      } else if (!openai.configured && hasOpenAiOpt) {
+        const opt = Array.from(provSel.options).find((o) => o.value === "openai_compatible");
+        if (opt) opt.remove();
+      }
+    }
+
+    if (modelSel) {
+      const prevVal = modelSel.value;
+      const opts = [];
+      const defaultLbl = ollama.reachable && ollama.configured_model
+        ? `Padrão (${ollama.configured_model})`
+        : "Modelo padrão do provedor";
+      opts.push(`<option value="">${escapeHtml(defaultLbl)}</option>`);
+
+      if (ollama.reachable && installedModels.length > 0) {
+        const seen = new Set();
+        installedModels.forEach((m) => {
+          const name = typeof m === "string" ? m : (m && (m.name || m.model)) || "";
+          if (!name || seen.has(name)) return;
+          seen.add(name);
+          opts.push(`<option value="${escapeHtml(name)}">${escapeHtml(name)} (Ollama)</option>`);
+        });
+      }
+      modelSel.innerHTML = opts.join("");
+      if (prevVal && Array.from(modelSel.options).some((o) => o.value === prevVal)) {
+        modelSel.value = prevVal;
+      }
+      modelSel.disabled = !(ollama.reachable && installedModels.length > 0);
+    }
+  }
+
+  async function loadAiProviders(notify = false) {
+    try {
+      const { data } = await apiFetchJson("/api/v1/ai/providers");
+      state.copilot.providers = data;
+      renderAiProviders(data);
+      if (notify) {
+        const mcpCount = data.local_router?.mcp_tools_connected ?? 32;
+        const statusMsg = data.ollama?.reachable
+          ? `Ollama online (${(data.ollama.installed_models || []).length} modelo(s)) + ${mcpCount} tools MCP.`
+          : `Router Local pronto com ${mcpCount} ferramentas MCP (Ollama offline).`;
+        showToast(statusMsg);
+      }
+    } catch (err) {
+      if ($("copilotProviderPill")) {
+        $("copilotProviderPill").textContent = "Router Local (32 MCP)";
+      }
+      if (notify) {
+        showToast(`Erro consultando provedores IA: ${err.message}`);
+      }
+    }
+  }
+
+  function renderCopilotMessages() {
+    const host = $("copilotMessages");
+    if (!host) return;
+
+    const msgs = Array.isArray(state.copilot.messages) ? state.copilot.messages : [];
+    const sendBtn = $("btnSendCopilot");
+    if (sendBtn) {
+      sendBtn.disabled = state.copilot.loading;
+      sendBtn.textContent = state.copilot.loading ? "Enviando..." : "Enviar";
+    }
+    if ($("copilotQuickPrompts")) {
+      $("copilotQuickPrompts").querySelectorAll(".copilot-prompt-chip").forEach((c) => {
+        c.disabled = state.copilot.loading;
+      });
+    }
+
+    if (msgs.length === 0 && !state.copilot.loading) {
+      host.innerHTML = `
+        <div class="copilot-empty">
+          <strong>Copiloto IA conectado ao motor nativo Rust</strong>
+          <p>Faça uma pergunta agronômica ou clique em um dos atalhos acima. Cada resposta consulta ferramentas reais do banco, clima, calda 72h, horas de frio, hardware Edge e auditoria.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const html = msgs
+      .map((m) => {
+        const isUser = String(m.role || "").toLowerCase() === "user";
+        const tools = isUser ? [] : normalizeCopilotTools(m.tools_used || m.tools_executed);
+        const toolsHtml =
+          tools.length > 0
+            ? `
+              <div class="copilot-tools-wrap">
+                <span class="copilot-tools-label mono">MCP Tools Executed (${tools.length})</span>
+                <div class="copilot-tools-row">
+                  ${tools
+                    .map((t) => {
+                      const cls = t.ok ? "is-ok" : "is-err";
+                      const titleAttr = t.summary ? ` title="${escapeHtml(t.summary)}"` : "";
+                      const sumHtml = t.summary
+                        ? `<span class="copilot-tool-summary">· ${escapeHtml(t.summary)}</span>`
+                        : "";
+                      return `<span class="copilot-tool-chip ${cls} mono"${titleAttr}><span class="copilot-tool-dot" aria-hidden="true"></span><span>${escapeHtml(t.name)}</span>${sumHtml}</span>`;
+                    })
+                    .join("")}
+                </div>
+              </div>
+            `
+            : "";
+
+        const metaParts = [];
+        if (isUser) {
+          metaParts.push("<span>Você</span>");
+          if (m.parcel_id) {
+            metaParts.push(`<span class="copilot-meta-tag mono">talhão: ${escapeHtml(m.parcel_id)}</span>`);
+          }
+        } else {
+          if (m.provider) {
+            metaParts.push(`<span class="copilot-meta-tag mono">${escapeHtml(formatCopilotProviderLabel(m.provider))}</span>`);
+          }
+          if (m.model) {
+            metaParts.push(`<span class="copilot-meta-tag mono">${escapeHtml(m.model)}</span>`);
+          }
+          if (Number.isFinite(Number(m.elapsed_ms)) && Number(m.elapsed_ms) > 0) {
+            metaParts.push(`<span class="copilot-meta-tag mono">${Number(m.elapsed_ms).toFixed(1)} ms</span>`);
+          }
+        }
+        if (m.created_at) {
+          metaParts.push(`<span class="mono">${escapeHtml(formatIsoDateShort(m.created_at))}</span>`);
+        }
+
+        return `
+          <article class="copilot-msg ${isUser ? "copilot-msg-user" : "copilot-msg-assistant"}${m.is_error ? " is-error" : ""}">
+            <div class="copilot-msg-bubble">
+              <div class="copilot-msg-body">${formatCopilotMarkdown(m.content)}</div>
+              ${toolsHtml}
+            </div>
+            <div class="copilot-msg-meta">${metaParts.join("")}</div>
+          </article>
+        `;
+      })
+      .join("");
+
+    const loadingHtml = state.copilot.loading
+      ? `
+        <article class="copilot-msg copilot-msg-assistant">
+          <div class="copilot-msg-bubble">
+            <div class="copilot-typing mono">
+              <span class="copilot-typing-dot" aria-hidden="true"></span>
+              <span>Consultando ferramentas MCP e gerando resposta agronômica...</span>
+            </div>
+          </div>
+        </article>
+      `
+      : "";
+
+    host.innerHTML = html + loadingHtml;
+    host.scrollTop = host.scrollHeight;
+  }
+
+  async function loadCopilotHistory() {
+    const sid = state.copilot.sessionId || "webgis-main";
+    try {
+      const { data } = await apiFetchJson(
+        `/api/v1/copilot/history?session_id=${encodeURIComponent(sid)}&limit=40`
+      );
+      const list = Array.isArray(data)
+        ? data
+        : Array.isArray(data.messages)
+          ? data.messages
+          : [];
+      state.copilot.messages = list.map((item) => ({
+        id: item.id,
+        session_id: item.session_id || sid,
+        role: item.role || "assistant",
+        content: item.content || "",
+        provider: item.provider || "",
+        model: item.model || "",
+        tools_used: normalizeCopilotTools(item.tools_used || item.tools_used_json),
+        elapsed_ms: Number(item.elapsed_ms || 0),
+        created_at: item.created_at || "",
+      }));
+      state.copilot.historyLoaded = true;
+      renderCopilotMessages();
+    } catch (_err) {
+      state.copilot.historyLoaded = true;
+      renderCopilotMessages();
+    }
+  }
+
+  async function sendCopilotMessage(overrideText = null) {
+    if (state.copilot.loading) return;
+    const inputEl = $("copilotInput");
+    const text = String(overrideText !== null ? overrideText : inputEl ? inputEl.value : "").trim();
+    if (!text) return;
+
+    const sid = state.copilot.sessionId || "webgis-main";
+    const provider = $("copilotProviderSelect") ? $("copilotProviderSelect").value : "auto";
+    const modelRaw = $("copilotModelSelect") ? $("copilotModelSelect").value.trim() : "";
+    const useParcel = $("copilotUseParcelCtx") ? $("copilotUseParcelCtx").checked : true;
+    const parcelId = useParcel ? state.selectedParcelId || "p1" : null;
+
+    if (inputEl && overrideText === null) {
+      inputEl.value = "";
+    }
+
+    state.copilot.messages.push({
+      role: "user",
+      content: text,
+      parcel_id: parcelId,
+      created_at: new Date().toISOString(),
+    });
+    state.copilot.loading = true;
+    renderCopilotMessages();
+
+    try {
+      const payload = {
+        message: text,
+        session_id: sid,
+        parcel_id: parcelId,
+        provider: provider || "auto",
+        model: modelRaw || null,
+      };
+      const { data } = await apiFetchJson("/api/v1/copilot/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      state.copilot.messages.push({
+        role: "assistant",
+        content: data.reply || "Sem resposta do copiloto.",
+        provider: data.provider_used || provider || "local_grounded_router",
+        model: data.model_used || modelRaw || "vitifield-grounded-v1",
+        elapsed_ms: Number(data.elapsed_ms || 0),
+        tools_used: normalizeCopilotTools(data.tools_executed || data.tools_used),
+        created_at: new Date().toISOString(),
+      });
+    } catch (err) {
+      state.copilot.messages.push({
+        role: "assistant",
+        content: `Não foi possível obter resposta do Copiloto IA: ${err.message}`,
+        provider: "erro",
+        model: "",
+        elapsed_ms: 0,
+        tools_used: [],
+        created_at: new Date().toISOString(),
+        is_error: true,
+      });
+      showToast(`Erro no Copiloto IA: ${err.message}`);
+    } finally {
+      state.copilot.loading = false;
+      renderCopilotMessages();
+      if (inputEl) inputEl.focus();
+    }
+  }
+
+  async function clearCopilotHistory() {
+    const sid = state.copilot.sessionId || "webgis-main";
+    try {
+      const { data } = await apiFetchJson(
+        `/api/v1/copilot/history?session_id=${encodeURIComponent(sid)}`,
+        { method: "DELETE" }
+      );
+      state.copilot.messages = [];
+      renderCopilotMessages();
+      const deleted = Number(data.deleted_rows ?? 0);
+      showToast(
+        deleted > 0
+          ? `Histórico do Copiloto limpo (${deleted} mensagem(ns) removida(s)).`
+          : "Histórico do Copiloto limpo."
+      );
+    } catch (err) {
+      showToast(`Erro ao limpar histórico do Copiloto: ${err.message}`);
+    }
+  }
+
   // --- Bootstrap ---
   async function bootstrap() {
     registerServiceWorker();
@@ -4786,6 +5255,7 @@
     } catch (err) {
       showToast(`Erro carregando parcelas: ${err.message}`);
     }
+    updateCopilotParcelContextTag();
 
     // 3. Initial parallel loads
     await Promise.allSettled([
@@ -4800,6 +5270,8 @@
       loadSavedSprayPlans(state.selectedParcelId),
       loadEdgeNodes(),
       loadMcpToolsList(),
+      loadAiProviders(false),
+      loadCopilotHistory(),
     ]);
   }
 

@@ -453,6 +453,32 @@ pub fn build_openapi_spec() -> Value {
                     }
                 }
             },
+            "/api/v1/ai/providers": {
+                "get": {
+                    "tags": ["Copiloto IA & Modelos"],
+                    "summary": "Detecta provedores de IA disponiveis (Ollama Apple Silicon, OpenAI-compativel, Router Local MCP e ONNX)",
+                    "responses": {"200": {"description": "Status dos provedores de IA"}}
+                }
+            },
+            "/api/v1/copilot/chat": {
+                "post": {
+                    "tags": ["Copiloto IA & Modelos"],
+                    "summary": "Envia pergunta agronomica ao Copiloto IA conectado as 32 ferramentas MCP e persiste historico",
+                    "responses": {"200": {"description": "Resposta fundamentada + trilha de ferramentas MCP"}}
+                }
+            },
+            "/api/v1/copilot/history": {
+                "get": {
+                    "tags": ["Copiloto IA & Modelos"],
+                    "summary": "Lista historico de mensagens de uma sessao do Copiloto IA",
+                    "responses": {"200": {"description": "Lista de mensagens"}}
+                },
+                "delete": {
+                    "tags": ["Copiloto IA & Modelos"],
+                    "summary": "Limpa o historico de mensagens da sessao do Copiloto IA",
+                    "responses": {"200": {"description": "Historico limpo"}}
+                }
+            },
             "/api/v1/admin/backup": {
                 "post": {
                     "tags": ["Administracao & Backup"],

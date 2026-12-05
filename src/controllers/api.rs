@@ -239,6 +239,12 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/admin/storage/postgis/migrate", post(admin_storage_postgis_migrate))
         .route("/api/v1/admin/export-state", get(admin_export_state))
         .route("/api/v1/admin/security-audit", get(admin_security_audit))
+        .route("/api/v1/ai/providers", get(ai_providers))
+        .route("/api/v1/copilot/chat", post(copilot_chat))
+        .route(
+            "/api/v1/copilot/history",
+            get(copilot_history).delete(copilot_clear_history),
+        )
         .route("/mcp", post(mcp_http_endpoint))
         .with_state(state.clone());
 
@@ -349,6 +355,8 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "storage_status_admin": "/api/v1/admin/storage/status",
         "export_state_admin": "/api/v1/admin/export-state",
         "security_audit_admin": "/api/v1/admin/security-audit",
+        "copilot_chat_api": "/api/v1/copilot/chat",
+        "ai_providers_api": "/api/v1/ai/providers",
         "rate_limiting": "bounded sliding-window per-IP (auth 20/min, iot 180/min, cap 4096 IPs)",
         "http_security_headers": ["X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy"],
         "onnx_model_loaded": st.cfg.onnx_model_path.exists(),
@@ -361,7 +369,7 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "audit_logs_count": audit_logs_count,
         "spray_plans_count": spray_plans_count,
         "edge_nodes_count": edge_nodes_count,
-        "mcp_tools_count": 31,
+        "mcp_tools_count": 32,
         "mcp_transports": ["stdio (--mcp-stdio)", "streamable-http (POST /mcp)"],
         "default_coordinates": {"lat": st.cfg.default_lat, "lon": st.cfg.default_lon, "altitude_m": st.cfg.default_altitude_m}
     }))
@@ -2599,6 +2607,61 @@ async fn admin_security_audit(
     )
     .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
     Ok(Json(serde_json::to_value(report).unwrap_or_else(|_| json!({}))))
+}
+
+async fn ai_providers(State(st): State<AppState>) -> Json<Value> {
+    Json(crate::services::copilot::detect_ai_providers(&st.http, &st.cfg).await)
+}
+
+async fn copilot_chat(
+    State(st): State<AppState>,
+    Json(req): Json<crate::models::CopilotChatRequest>,
+) -> Result<Json<Value>, ApiErr> {
+    st.metrics.inc_copilot();
+    let resp = crate::services::copilot::run_copilot_chat(&st.db, &st.http, &st.cfg, &req)
+        .await
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(serde_json::to_value(resp).unwrap_or_else(|_| json!({}))))
+}
+
+#[derive(Deserialize)]
+struct CopilotHistoryQuery {
+    #[serde(default = "def_copilot_session")]
+    session_id: String,
+    #[serde(default = "def_40")]
+    limit: usize,
+}
+fn def_copilot_session() -> String {
+    "webgis-main".into()
+}
+fn def_40() -> usize {
+    40
+}
+
+async fn copilot_history(
+    State(st): State<AppState>,
+    Query(q): Query<CopilotHistoryQuery>,
+) -> Result<Json<Value>, ApiErr> {
+    let msgs = st
+        .db
+        .list_copilot_messages(&q.session_id, q.limit.clamp(1, 200))
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    Ok(Json(serde_json::to_value(msgs).unwrap_or_else(|_| json!([]))))
+}
+
+async fn copilot_clear_history(
+    State(st): State<AppState>,
+    Query(q): Query<CopilotHistoryQuery>,
+) -> Result<Json<Value>, ApiErr> {
+    let deleted = st
+        .db
+        .clear_copilot_messages(&q.session_id)
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    Ok(Json(json!({
+        "cleared": true,
+        "session_id": q.session_id,
+        "deleted_rows": deleted
+    })))
 }
 
 async fn mcp_http_endpoint(

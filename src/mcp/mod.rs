@@ -402,6 +402,20 @@ pub fn list_tools_schema() -> Value {
                 "name": "auditar_seguranca_sistema",
                 "description": "Executa auditoria completa de seguranca e prontidao de producao v6.0 (segredos JWT/IoT, integridade SQLite WAL/FK, cadeia SHA-256 de auditoria, RBAC, cabecalhos HTTP, paridade PostGIS e modelo ONNX).",
                 "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
+            },
+            {
+                "name": "perguntar_copiloto_agronomico",
+                "description": "Envia uma pergunta em linguagem natural ao Copiloto Agronomico IA (Ollama Apple Silicon, OpenAI-compativel ou Router Local aterrado nas ferramentas MCP) e retorna resposta com trilha das ferramentas consultadas.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "message": {"type": "string"},
+                        "parcel_id": {"type": "string"},
+                        "session_id": {"type": "string", "default": "mcp-session"},
+                        "provider": {"type": "string", "enum": ["auto", "local_router", "ollama", "openai"], "default": "auto"}
+                    },
+                    "required": ["message"]
+                }
             }
         ]
     })
@@ -482,7 +496,7 @@ pub async fn handle_rpc(
     }
 }
 
-async fn execute_tool(
+pub(crate) async fn execute_tool(
     name: &str,
     args: &Value,
     db: &Database,
@@ -960,6 +974,12 @@ async fn execute_tool(
             };
             let report = security::run_security_audit(db, &storage, cfg, auth_stats, iot_stats)?;
             Ok(serde_json::to_value(report).map_err(|e| e.to_string())?)
+        }
+        "perguntar_copiloto_agronomico" => {
+            let req: crate::models::CopilotChatRequest = serde_json::from_value(args.clone())
+                .map_err(|e| format!("Parametros do copiloto invalidos: {e}"))?;
+            let resp = Box::pin(crate::services::copilot::run_copilot_chat(db, http, cfg, &req)).await?;
+            Ok(serde_json::to_value(resp).map_err(|e| e.to_string())?)
         }
         other => Err(format!("Ferramenta MCP desconhecida: '{other}'.")),
     }

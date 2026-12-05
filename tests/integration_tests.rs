@@ -33,8 +33,8 @@ async fn test_health_openapi_docs_prometheus_and_parcels() {
     assert!(resp.headers().contains_key("x-response-time-us"));
     let body = read_json(resp).await;
     assert_eq!(body["status"], "ok");
-    assert_eq!(body["version"], "6.0.0");
-    assert_eq!(body["mcp_tools_count"], 31);
+    assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(body["mcp_tools_count"], 32);
     assert_eq!(body["edge_nodes_count"], 2);
     assert_eq!(body["properties_count"], 1);
     assert_eq!(body["storage_backend"], "sqlite");
@@ -327,7 +327,7 @@ async fn test_vision_optimizer_and_native_mcp_15_tools() {
         .await
         .unwrap();
     let lb = read_json(list).await;
-    assert_eq!(lb["result"]["tools"].as_array().unwrap().len(), 31);
+    assert_eq!(lb["result"]["tools"].as_array().unwrap().len(), 32);
 
     let sim_call = app
         .oneshot(
@@ -1640,7 +1640,7 @@ async fn test_v54_export_state_snapshot_integrity_filtering_and_mcp() {
     assert!(!tables_str.contains("password_salt"), "password_salt vazou em tables!");
     assert!(!tables_str.contains("key_hash"), "key_hash vazou em tables!");
     assert_eq!(snap["schema_version"], "vitifield-state-v1");
-    assert_eq!(snap["app_version"], "6.0.0");
+    assert_eq!(snap["app_version"], env!("CARGO_PKG_VERSION"));
     assert_eq!(snap["backend"], "sqlite");
     assert_eq!(snap["integrity"]["snapshot_sha256"], hdr_sha);
     assert_eq!(hdr_sha.len(), 64);
@@ -2673,7 +2673,7 @@ async fn test_v6_security_hardening_rbac_headers_audit_and_mcp_31_tools() {
         .unwrap();
     assert_eq!(ok_audit.status(), StatusCode::OK);
     let audit_body = read_json(ok_audit).await;
-    assert_eq!(audit_body["app_version"], "6.0.0");
+    assert_eq!(audit_body["app_version"], env!("CARGO_PKG_VERSION"));
     assert_eq!(audit_body["failed_checks"], 0);
     assert_eq!(audit_body["audit_chain"]["valid"], true);
     assert_eq!(audit_body["sqlite"]["integrity_ok"], true);
@@ -2694,7 +2694,10 @@ async fn test_v6_security_hardening_rbac_headers_audit_and_mcp_31_tools() {
             .to_vec(),
     )
     .unwrap();
-    assert!(m_txt.contains("vitifield_build_info{version=\"6.0.0\",engine=\"axum-0.8\"} 1"));
+    assert!(m_txt.contains(&format!(
+        "vitifield_build_info{{version=\"{}\",engine=\"axum-0.8\"}} 1",
+        env!("CARGO_PKG_VERSION")
+    )));
     assert!(m_txt.contains("vitifield_security_audits_total 1"));
 
     // 6. OpenAPI 3.1 includes /api/v1/admin/security-audit
@@ -2705,7 +2708,7 @@ async fn test_v6_security_hardening_rbac_headers_audit_and_mcp_31_tools() {
             .unwrap(),
     )
     .await;
-    assert_eq!(oa["info"]["version"], "6.0.0");
+    assert_eq!(oa["info"]["version"], env!("CARGO_PKG_VERSION"));
     assert!(oa["paths"]["/api/v1/admin/security-audit"].is_object());
 
     // 7. MCP tools/list = 31 tools & auditar_seguranca_sistema executes cleanly
@@ -2723,7 +2726,7 @@ async fn test_v6_security_hardening_rbac_headers_audit_and_mcp_31_tools() {
             .unwrap(),
     )
     .await;
-    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 31);
+    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 32);
 
     let mcp_sec = read_json(
         app.oneshot(
@@ -2741,6 +2744,130 @@ async fn test_v6_security_hardening_rbac_headers_audit_and_mcp_31_tools() {
     )
     .await;
     assert_eq!(mcp_sec["result"]["isError"], false);
-    assert_eq!(mcp_sec["result"]["structuredContent"]["app_version"], "6.0.0");
+    assert_eq!(mcp_sec["result"]["structuredContent"]["app_version"], env!("CARGO_PKG_VERSION"));
     assert_eq!(mcp_sec["result"]["structuredContent"]["audit_chain"]["valid"], true);
+}
+
+#[tokio::test]
+async fn test_v61_ai_copilot_chat_history_providers_and_mcp_32() {
+    let app = test_app();
+
+    // 1. Detect AI providers (Ollama probe + local router + ONNX status)
+    let prov = app
+        .clone()
+        .oneshot(Request::builder().uri("/api/v1/ai/providers").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(prov.status(), StatusCode::OK);
+    let pbody = read_json(prov).await;
+    assert_eq!(pbody["local_router"]["available"], true);
+    assert_eq!(pbody["local_router"]["mcp_tools_connected"], 32);
+
+    // 2. Empty message returns 400
+    let bad = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/copilot/chat")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"message": "   "}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
+
+    // 3. Multi-tool agronomic query (alerts + carencia/caderno + ROI) using local_router
+    let chat = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/copilot/chat")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "message": "Quais alertas criticos ativos existem, qual a carencia da P3 e qual o ROI?",
+                        "session_id": "test-ai-01",
+                        "parcel_id": "p3",
+                        "provider": "local_router"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(chat.status(), StatusCode::OK);
+    let cbody = read_json(chat).await;
+    assert_eq!(cbody["provider_used"], "local_grounded_router");
+    let tools = cbody["tools_executed"].as_array().unwrap();
+    assert!(tools.len() >= 3);
+    assert!(tools.iter().any(|t| t["name"] == "listar_alertas_ativos" && t["ok"] == true));
+    assert!(tools.iter().any(|t| t["name"] == "listar_manejo_campo" && t["ok"] == true));
+    assert!(tools.iter().any(|t| t["name"] == "simular_margem_safra" && t["ok"] == true));
+    assert!(cbody["reply"].as_str().unwrap().len() > 40);
+
+    // 4. Persistent history returns user + assistant messages, then DELETE clears
+    let hist = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/copilot/history?session_id=test-ai-01&limit=20")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(hist.status(), StatusCode::OK);
+    let hbody = read_json(hist).await;
+    assert_eq!(hbody.as_array().unwrap().len(), 2);
+    assert_eq!(hbody[0]["role"], "user");
+    assert_eq!(hbody[1]["role"], "assistant");
+
+    let clr = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri("/api/v1/copilot/history?session_id=test-ai-01")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(clr.status(), StatusCode::OK);
+    assert_eq!(read_json(clr).await["deleted_rows"], 2);
+
+    // 5. MCP tool #32 perguntar_copiloto_agronomico works over JSON-RPC 2.0
+    let mcp_ai = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/mcp")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": 90,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "perguntar_copiloto_agronomico",
+                            "arguments": {
+                                "message": "Resuma as parcelas e a auditoria de seguranca",
+                                "provider": "local_router"
+                            }
+                        }
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(mcp_ai.status(), StatusCode::OK);
+    let mbody = read_json(mcp_ai).await;
+    assert_eq!(mbody["result"]["isError"], false);
+    assert!(mbody["result"]["structuredContent"]["tools_executed"].as_array().unwrap().len() >= 2);
 }

@@ -16,6 +16,7 @@ pub struct AppMetrics {
     pub spray_windows_queries_total: Arc<AtomicU64>,
     pub edge_batches_ingested_total: Arc<AtomicU64>,
     pub security_audits_total: Arc<AtomicU64>,
+    pub copilot_queries_total: Arc<AtomicU64>,
 }
 
 impl AppMetrics {
@@ -33,6 +34,7 @@ impl AppMetrics {
             spray_windows_queries_total: Arc::new(AtomicU64::new(0)),
             edge_batches_ingested_total: Arc::new(AtomicU64::new(0)),
             security_audits_total: Arc::new(AtomicU64::new(0)),
+            copilot_queries_total: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -68,6 +70,9 @@ impl AppMetrics {
     }
     pub fn inc_security_audits(&self) {
         self.security_audits_total.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn inc_copilot(&self) {
+        self.copilot_queries_total.fetch_add(1, Ordering::Relaxed);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -123,6 +128,9 @@ impl AppMetrics {
                 "# HELP vitifield_security_audits_total Total de auditorias de seguranca executadas.\n",
                 "# TYPE vitifield_security_audits_total counter\n",
                 "vitifield_security_audits_total {}\n",
+                "# HELP vitifield_copilot_queries_total Total de consultas respondidas pelo Copiloto Agronomico IA.\n",
+                "# TYPE vitifield_copilot_queries_total counter\n",
+                "vitifield_copilot_queries_total {}\n",
                 "# HELP vitifield_build_info Metadados da compilacao nativa Rust do VitiField Pro.\n",
                 "# TYPE vitifield_build_info gauge\n",
                 "vitifield_build_info{{version=\"{}\",engine=\"axum-0.8\"}} 1\n",
@@ -166,6 +174,7 @@ impl AppMetrics {
             self.spray_windows_queries_total.load(Ordering::Relaxed),
             self.edge_batches_ingested_total.load(Ordering::Relaxed),
             self.security_audits_total.load(Ordering::Relaxed),
+            self.copilot_queries_total.load(Ordering::Relaxed),
             env!("CARGO_PKG_VERSION"),
             active_backend,
             postgis_configured,

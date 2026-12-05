@@ -370,3 +370,42 @@ pub struct PostgisMigrateRequest {
     pub force: bool,
     pub timeout_ms: Option<u64>,
 }
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CopilotChatRequest {
+    pub message: String,
+    pub session_id: Option<String>,
+    pub parcel_id: Option<String>,
+    pub provider: Option<String>,
+    pub model: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CopilotToolTrace {
+    pub name: String,
+    pub ok: bool,
+    pub summary: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CopilotChatResponse {
+    pub session_id: String,
+    pub reply: String,
+    pub provider_used: String,
+    pub model_used: String,
+    pub elapsed_ms: f64,
+    pub tools_executed: Vec<CopilotToolTrace>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CopilotMessageOut {
+    pub id: i64,
+    pub session_id: String,
+    pub role: String,
+    pub content: String,
+    pub provider: String,
+    pub model: String,
+    pub tools_used: Vec<CopilotToolTrace>,
+    pub elapsed_ms: f64,
+    pub created_at: String,
+}

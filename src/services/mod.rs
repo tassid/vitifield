@@ -1,5 +1,6 @@
 pub mod alerts;
 pub mod backup;
+pub mod copilot;
 pub mod economics;
 pub mod edge;
 pub mod geo;

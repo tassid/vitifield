@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0E1412" />
-  <meta name="description" content="VitiField Pro v6.0 Final — Plataforma independente de fruticultura de precisão (uva e maçã) com Auditoria de Segurança &amp; Hardening HTTP/RBAC/WAL, Pacote Hardware Edge v2 (LoRaWAN AU915 Brasil 10B, Ponte MQTT-HTTP Offline &amp; Codec RF), Calculadora Agronômica de Calda &amp; Deriva 72h, Camada Dual-Backend SQLite/PostGIS, Multi-Propriedade, Chaves IoT SHA-256, Auditoria, Horas de Frio, WebGIS, Caderno de Campo, ROI, SSE e MCP (31 tools)." />
-  <title>VitiField Pro v6.0 — Plataforma Independente de Fruticultura de Precisão</title>
+  <meta name="description" content="VitiField Pro v6.1 — Plataforma independente de fruticultura de precisão (uva e maçã) com Copiloto IA Agronômico (Ollama / Router Local + 32 MCP tools), Auditoria de Segurança &amp; Hardening HTTP/RBAC/WAL, Pacote Hardware Edge v2 (LoRaWAN AU915 Brasil 10B, Ponte MQTT-HTTP Offline &amp; Codec RF), Calculadora Agronômica de Calda &amp; Deriva 72h, Camada Dual-Backend SQLite/PostGIS, Multi-Propriedade, Chaves IoT SHA-256, Auditoria, Horas de Frio, WebGIS, Caderno de Campo, ROI, SSE e MCP (32 tools)." />
+  <title>VitiField Pro v6.1 — Plataforma Independente de Fruticultura de Precisão</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
@@ -31,7 +31,7 @@
           <h1>VitiField Pro</h1>
           <span class="region-tag">Vacaria/RS · Campos de Cima da Serra · 970 m</span>
         </div>
-        <p class="provenance-seal">Produto independente · Motor nativo Rust · WebGIS v6.0 Final — Segurança &amp; Hardening, Hardware Edge AU915/MQTT, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS &amp; Governança · PWA · SSE Live · OpenAPI · Prometheus · MCP (31 tools)</p>
+        <p class="provenance-seal">Produto independente · Motor nativo Rust · WebGIS v6.1 — Copiloto IA Agronômico (Ollama &amp; Router Local), Segurança &amp; Hardening, Hardware Edge AU915/MQTT, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS · PWA · SSE Live · OpenAPI · Prometheus · MCP (32 tools)</p>
       </div>
     </div>
 
@@ -47,6 +47,11 @@
         <strong class="mono" id="latencyValue">— µs</strong>
         <span class="badge-sub mono" id="engineVersion">axum</span>
       </div>
+
+      <button type="button" class="btn-secondary btn-sm topbar-copilot-btn" id="btnOpenCopilotTab" title="Abrir Copiloto IA Agronômico integrado às 32 ferramentas MCP">
+        <span class="copilot-spark-dot" aria-hidden="true"></span>
+        Copiloto IA
+      </button>
 
       <a class="btn-ghost btn-sm topbar-link" href="/docs" target="_blank" rel="noopener" title="Documentação interativa OpenAPI 3.1 / Swagger">
         API Docs
@@ -344,6 +349,9 @@
         <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="meteo">
           Clima &amp; Alertas <span class="tab-badge mono hidden" id="alertsTabBadge">0</span>
         </button>
+        <button type="button" class="tab-btn tab-btn-copilot" role="tab" aria-selected="false" data-tab="copilot">
+          <span class="copilot-tab-dot" aria-hidden="true"></span>Copiloto IA
+        </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="satellite">Satélite STAC</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="vision">Visão IA</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="optimizer">Otimizador</button>
@@ -467,6 +475,90 @@
             <button type="button" class="btn-primary" id="btnImportCsv">Processar CSV no Rust</button>
           </div>
           <div id="csvResultBox" class="result-box hidden"></div>
+        </div>
+      </div>
+
+      <!-- ABA COPILOTO IA AGRONÔMICO (v6.1 — OLLAMA / ROUTER LOCAL + 32 MCP TOOLS) -->
+      <div class="tab-panel" id="panel-copilot" role="tabpanel">
+        <div class="copilot-shell">
+          <div class="panel-header copilot-header">
+            <div>
+              <div class="alerts-title-wrap">
+                <h3>Copiloto IA Agronômico</h3>
+                <span class="copilot-provider-pill is-local mono" id="copilotProviderPill" title="Verificando provedores de IA em GET /api/v1/ai/providers">
+                  Router Local (32 MCP)
+                </span>
+              </div>
+              <p class="panel-sub" id="copilotSubLine">Respostas fundamentadas em tempo real nas 32 ferramentas MCP Rust (<code class="mono">/api/v1/copilot/chat</code>)</p>
+            </div>
+            <div class="alerts-head-actions">
+              <button type="button" class="btn-secondary btn-sm" id="btnRefreshAiProviders" title="Atualizar status de provedores de IA (GET /api/v1/ai/providers)">
+                Atualizar IA
+              </button>
+              <button type="button" class="btn-ghost-sm" id="btnClearCopilot" title="Limpar histórico da sessão webgis-main (DELETE /api/v1/copilot/history)">
+                Limpar Chat
+              </button>
+            </div>
+          </div>
+
+          <div class="card-block copilot-controls-card">
+            <div class="copilot-controls-grid">
+              <label class="mini-field">
+                <span>Provedor IA</span>
+                <select id="copilotProviderSelect" class="select-input mono" aria-label="Selecionar provedor de IA do Copiloto">
+                  <option value="auto" selected>auto (recomendado)</option>
+                  <option value="local_router">local_router (32 MCP)</option>
+                  <option value="ollama">ollama (local)</option>
+                </select>
+              </label>
+              <label class="mini-field">
+                <span>Modelo (Opcional)</span>
+                <select id="copilotModelSelect" class="select-input mono" aria-label="Selecionar modelo de linguagem">
+                  <option value="">Modelo padrão do provedor</option>
+                </select>
+              </label>
+              <div class="copilot-parcel-ctx-box">
+                <label class="checkbox-inline copilot-ctx-check">
+                  <input type="checkbox" id="copilotUseParcelCtx" checked />
+                  <span>Usar talhão selecionado</span>
+                </label>
+                <span class="risk-pill mono" id="copilotParcelContextTag">p1 · VF-01</span>
+              </div>
+            </div>
+
+            <div class="copilot-prompts-wrap">
+              <span class="toolbar-label">Consultas Agronômicas Rápidas (clique para enviar)</span>
+              <div class="copilot-prompts-bar" id="copilotQuickPrompts">
+                <button type="button" class="copilot-prompt-chip" data-prompt="Quais alertas críticos estão ativos e qual a ação recomendada?">Quais alertas críticos estão ativos e qual a ação recomendada?</button>
+                <button type="button" class="copilot-prompt-chip" data-prompt="Posso pulverizar a parcela selecionada nas próximas 72h?">Posso pulverizar a parcela selecionada nas próximas 72h?</button>
+                <button type="button" class="copilot-prompt-chip" data-prompt="Como está o acúmulo sazonal de horas de frio?">Como está o acúmulo sazonal de horas de frio?</button>
+                <button type="button" class="copilot-prompt-chip" data-prompt="Qual a margem estimada e o ROI com 2 estações ESP32?">Qual a margem estimada e o ROI com 2 estações ESP32?</button>
+                <button type="button" class="copilot-prompt-chip" data-prompt="Resuma a saúde das estações edge e a segurança do sistema">Resuma a saúde das estações edge e a segurança do sistema</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="copilot-feed-card">
+            <div id="copilotMessages" class="copilot-messages" aria-live="polite">
+              <div class="copilot-empty">
+                <strong>Copiloto IA conectado ao motor nativo Rust</strong>
+                <p>Faça uma pergunta agronômica ou clique em um dos atalhos acima. Cada resposta consulta ferramentas reais do banco, clima, calda 72h, horas de frio, hardware Edge e auditoria.</p>
+              </div>
+            </div>
+
+            <form id="copilotForm" class="copilot-composer">
+              <textarea
+                id="copilotInput"
+                class="code-input copilot-input"
+                rows="2"
+                placeholder="Pergunte sobre alertas críticos, janela de pulverização 72h, horas de frio, ROI ou saúde dos nós Edge... (Enter envia · Shift+Enter quebra linha)"
+                required
+              ></textarea>
+              <button type="submit" class="btn-primary copilot-send-btn" id="btnSendCopilot">
+                Enviar
+              </button>
+            </form>
+          </div>
         </div>
       </div>
 
@@ -936,12 +1028,12 @@
         </div>
       </div>
 
-      <!-- ABA 7: MCP PLAYGROUND JSON-RPC 2.0 (30 FERRAMENTAS) -->
+      <!-- ABA 7: MCP PLAYGROUND JSON-RPC 2.0 (32 FERRAMENTAS) -->
       <div class="tab-panel" id="panel-mcp" role="tabpanel">
         <div class="panel-header">
           <div>
             <h3>MCP Playground · JSON-RPC 2.0 Real</h3>
-            <p class="panel-sub">Comunicação direta com <code class="mono">POST /mcp</code> · <span id="mcpToolsCountLabel" class="mono">30 ferramentas</span></p>
+            <p class="panel-sub">Comunicação direta com <code class="mono">POST /mcp</code> · <span id="mcpToolsCountLabel" class="mono">32 ferramentas</span></p>
           </div>
           <button type="button" class="btn-secondary" id="btnMcpList">Listar tools/list</button>
         </div>
@@ -978,6 +1070,7 @@
           <button type="button" class="chip-btn chip-accent" data-tool="codificar_decodificar_lorawan_10b" data-args='{"mode":"encode","temperature_c":-0.65,"relative_humidity_pct":95.5,"soil_moisture_pct":20.5,"leaf_wetness_hours":8.5,"precipitation_mm":11.25,"spreading_factor":9}'>codificar_decodificar_lorawan_10b</button>
           <button type="button" class="chip-btn chip-accent" data-tool="diagnosticar_nos_edge" data-args='{"include_provision":true}'>diagnosticar_nos_edge</button>
           <button type="button" class="chip-btn chip-accent" data-tool="auditar_seguranca_sistema" data-args="{}">auditar_seguranca_sistema</button>
+          <button type="button" class="chip-btn chip-accent" data-tool="perguntar_copiloto_agronomico" data-args='{"message":"Quais alertas críticos estão ativos e qual a ação recomendada?","parcel_id":"p1","session_id":"mcp-playground"}'>perguntar_copiloto_agronomico</button>
         </div>
 
         <div class="card-block">
@@ -1000,7 +1093,7 @@
             <h4>Resposta JSON-RPC 2.0</h4>
             <button type="button" class="btn-ghost-sm" id="btnCopyMcp">Copiar JSON</button>
           </div>
-          <pre id="mcpResponsePre" class="code-pre mono tall">Clique em "Listar tools/list" ou em uma das 30 ferramentas acima para testar o servidor MCP nativo.</pre>
+          <pre id="mcpResponsePre" class="code-pre mono tall">Clique em "Listar tools/list" ou em uma das 32 ferramentas acima para testar o servidor MCP nativo.</pre>
         </div>
       </div>
 
