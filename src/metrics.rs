@@ -17,6 +17,8 @@ pub struct AppMetrics {
     pub edge_batches_ingested_total: Arc<AtomicU64>,
     pub security_audits_total: Arc<AtomicU64>,
     pub copilot_queries_total: Arc<AtomicU64>,
+    pub copilot_streams_total: Arc<AtomicU64>,
+    pub copilot_react_steps_total: Arc<AtomicU64>,
 }
 
 impl AppMetrics {
@@ -35,6 +37,8 @@ impl AppMetrics {
             edge_batches_ingested_total: Arc::new(AtomicU64::new(0)),
             security_audits_total: Arc::new(AtomicU64::new(0)),
             copilot_queries_total: Arc::new(AtomicU64::new(0)),
+            copilot_streams_total: Arc::new(AtomicU64::new(0)),
+            copilot_react_steps_total: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -73,6 +77,12 @@ impl AppMetrics {
     }
     pub fn inc_copilot(&self) {
         self.copilot_queries_total.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn inc_copilot_stream(&self) {
+        self.copilot_streams_total.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn add_copilot_react_steps(&self, n: u64) {
+        self.copilot_react_steps_total.fetch_add(n, Ordering::Relaxed);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -131,6 +141,12 @@ impl AppMetrics {
                 "# HELP vitifield_copilot_queries_total Total de consultas respondidas pelo Copiloto Agronomico IA.\n",
                 "# TYPE vitifield_copilot_queries_total counter\n",
                 "vitifield_copilot_queries_total {}\n",
+                "# HELP vitifield_copilot_streams_total Total de sessoes de streaming SSE abertas no Copiloto Agronomico IA.\n",
+                "# TYPE vitifield_copilot_streams_total counter\n",
+                "vitifield_copilot_streams_total {}\n",
+                "# HELP vitifield_copilot_react_steps_total Total de passos ReAct (ferramentas MCP encadeadas) executados pelo Copiloto IA.\n",
+                "# TYPE vitifield_copilot_react_steps_total counter\n",
+                "vitifield_copilot_react_steps_total {}\n",
                 "# HELP vitifield_build_info Metadados da compilacao nativa Rust do VitiField Pro.\n",
                 "# TYPE vitifield_build_info gauge\n",
                 "vitifield_build_info{{version=\"{}\",engine=\"axum-0.8\"}} 1\n",
@@ -175,6 +191,8 @@ impl AppMetrics {
             self.edge_batches_ingested_total.load(Ordering::Relaxed),
             self.security_audits_total.load(Ordering::Relaxed),
             self.copilot_queries_total.load(Ordering::Relaxed),
+            self.copilot_streams_total.load(Ordering::Relaxed),
+            self.copilot_react_steps_total.load(Ordering::Relaxed),
             env!("CARGO_PKG_VERSION"),
             active_backend,
             postgis_configured,

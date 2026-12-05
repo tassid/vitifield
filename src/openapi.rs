@@ -463,8 +463,21 @@ pub fn build_openapi_spec() -> Value {
             "/api/v1/copilot/chat": {
                 "post": {
                     "tags": ["Copiloto IA & Modelos"],
-                    "summary": "Envia pergunta agronomica ao Copiloto IA conectado as 32 ferramentas MCP e persiste historico",
-                    "responses": {"200": {"description": "Resposta fundamentada + trilha de ferramentas MCP"}}
+                    "summary": "Envia pergunta agronomica ao Copiloto IA com orquestracao encadeada ReAct multi-ferramenta MCP, cartoes de evidencias, veredito operacional e persistencia no historico",
+                    "responses": {
+                        "200": {"description": "Resposta fundamentada + trilha ReAct + cartoes de evidencias + veredito"},
+                        "400": {"description": "Pergunta vazia"}
+                    }
+                }
+            },
+            "/api/v1/copilot/stream": {
+                "post": {
+                    "tags": ["Copiloto IA & Modelos"],
+                    "summary": "Streaming Server-Sent Events (SSE) progressivo do Copiloto IA ReAct: emite eventos session_start, thought, tool_start, tool_result (com cartao de evidencia), chain_planned, decision, token e done",
+                    "responses": {
+                        "200": {"description": "Fluxo text/event-stream com raciocinio ReAct, evidencias e tokens progressivos"},
+                        "400": {"description": "Pergunta vazia"}
+                    }
                 }
             },
             "/api/v1/copilot/history": {
@@ -598,7 +611,7 @@ pub fn build_openapi_spec() -> Value {
             "/mcp": {
                 "post": {
                     "tags": ["Servidor MCP Nativo"],
-                    "summary": "Endpoint JSON-RPC 2.0 Streamable HTTP expondo 31 ferramentas agronomicas, Hardware Edge AU915, calda antideriva, seguranca, governanca e storage para agentes de IA",
+                    "summary": "Endpoint JSON-RPC 2.0 Streamable HTTP expondo 32 ferramentas agronomicas, Copiloto IA ReAct, Hardware Edge AU915, calda antideriva, seguranca, governanca e storage para agentes de IA",
                     "responses": {"200": {"description": "Resposta JSON-RPC 2.0"}}
                 }
             }
@@ -612,7 +625,7 @@ pub fn render_docs_html() -> String {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VitiField Pro v6.0 — Documentacao Interativa OpenAPI 3.1</title>
+  <title>VitiField Pro v6.2 — Documentacao Interativa OpenAPI 3.1</title>
   <style>
     :root { --bg:#0e1412; --card:#151f1c; --border:#24352f; --text:#eef2ef; --muted:#9fb0a8; --accent:#35a177; --warn:#d4922a; }
     * { box-sizing:border-box; }
@@ -642,12 +655,12 @@ pub fn render_docs_html() -> String {
 <body>
   <header>
     <div>
-      <h1>VitiField Pro v6.0 · OpenAPI 3.1 Explorer</h1>
+      <h1>VitiField Pro v6.2 · OpenAPI 3.1 Explorer</h1>
       <p class="sub">Servido diretamente pelo binario unico Rust (Axum 0.8 + Tokio) sem dependencias externas.</p>
     </div>
     <div class="links">
       <a class="btn" href="/api/v1/openapi.json" target="_blank">Baixar openapi.json</a>
-      <a class="btn primary" href="/">Abrir WebGIS v6.0</a>
+      <a class="btn primary" href="/">Abrir WebGIS v6.2</a>
     </div>
   </header>
   <main id="app">Carregando especificacao OpenAPI 3.1...</main>

@@ -16,7 +16,7 @@ use axum::{
 use chrono::{Duration as ChronoDuration, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tokio_stream::{wrappers::BroadcastStream, StreamExt};
+use tokio_stream::{wrappers::BroadcastStream, wrappers::ReceiverStream, StreamExt};
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
 
@@ -241,6 +241,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/admin/security-audit", get(admin_security_audit))
         .route("/api/v1/ai/providers", get(ai_providers))
         .route("/api/v1/copilot/chat", post(copilot_chat))
+        .route("/api/v1/copilot/stream", post(copilot_stream))
         .route(
             "/api/v1/copilot/history",
             get(copilot_history).delete(copilot_clear_history),
@@ -356,6 +357,8 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "export_state_admin": "/api/v1/admin/export-state",
         "security_audit_admin": "/api/v1/admin/security-audit",
         "copilot_chat_api": "/api/v1/copilot/chat",
+        "copilot_stream_api": "/api/v1/copilot/stream",
+        "copilot_engine": "react_multi_tool_sse_v2",
         "ai_providers_api": "/api/v1/ai/providers",
         "rate_limiting": "bounded sliding-window per-IP (auth 20/min, iot 180/min, cap 4096 IPs)",
         "http_security_headers": ["X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy"],
@@ -2621,7 +2624,46 @@ async fn copilot_chat(
     let resp = crate::services::copilot::run_copilot_chat(&st.db, &st.http, &st.cfg, &req)
         .await
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    st.metrics.add_copilot_react_steps(resp.react_steps.len() as u64);
     Ok(Json(serde_json::to_value(resp).unwrap_or_else(|_| json!({}))))
+}
+
+async fn copilot_stream(
+    State(st): State<AppState>,
+    Json(req): Json<crate::models::CopilotChatRequest>,
+) -> Result<Sse<impl tokio_stream::Stream<Item = Result<Event, Infallible>>>, ApiErr> {
+    if req.message.trim().is_empty() {
+        return Err(err_resp(
+            StatusCode::BAD_REQUEST,
+            "Escreva uma pergunta agronomica para o Copiloto IA.",
+        ));
+    }
+    st.metrics.inc_copilot();
+    st.metrics.inc_copilot_stream();
+
+    let (tx, rx) = tokio::sync::mpsc::channel(64);
+    let db = st.db.clone();
+    let http = st.http.clone();
+    let cfg = st.cfg.clone();
+    let metrics = st.metrics.clone();
+
+    tokio::spawn(async move {
+        let steps =
+            crate::services::copilot::run_copilot_stream_task(db, http, cfg, req, tx).await;
+        if steps > 0 {
+            metrics.add_copilot_react_steps(steps as u64);
+        }
+    });
+
+    let stream = ReceiverStream::new(rx).map(|ev| {
+        Ok::<Event, Infallible>(Event::default().event(ev.event).data(ev.data.to_string()))
+    });
+
+    Ok(Sse::new(stream).keep_alive(
+        KeepAlive::new()
+            .interval(Duration::from_secs(15))
+            .text("keepalive"),
+    ))
 }
 
 #[derive(Deserialize)]

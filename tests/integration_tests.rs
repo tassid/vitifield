@@ -2871,3 +2871,245 @@ async fn test_v61_ai_copilot_chat_history_providers_and_mcp_32() {
     assert_eq!(mbody["result"]["isError"], false);
     assert!(mbody["result"]["structuredContent"]["tools_executed"].as_array().unwrap().len() >= 2);
 }
+
+fn parse_sse_events(raw: &str) -> Vec<(String, Value)> {
+    let mut events = Vec::new();
+    for block in raw.split("\n\n") {
+        let trimmed = block.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut ev_name = "message".to_string();
+        let mut data_lines: Vec<&str> = Vec::new();
+        for line in trimmed.lines() {
+            let l = line.trim_end_matches('\r');
+            if l.starts_with(':') || l.is_empty() {
+                continue;
+            }
+            if let Some(rest) = l.strip_prefix("event:") {
+                ev_name = rest.trim().to_string();
+            } else if let Some(rest) = l.strip_prefix("data:") {
+                data_lines.push(rest.trim_start());
+            }
+        }
+        if !data_lines.is_empty() {
+            let joined = data_lines.join("\n");
+            let val: Value = serde_json::from_str(&joined).unwrap_or_else(|_| json!({"raw": joined}));
+            events.push((ev_name, val));
+        }
+    }
+    events
+}
+
+#[tokio::test]
+async fn test_v62_copilot_sse_stream_react_chaining_evidence_and_verdicts() {
+    let app = test_app();
+
+    // 1. Empty message on /api/v1/copilot/stream -> 400 Bad Request (before opening SSE)
+    let bad = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/copilot/stream")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"message": "   "}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
+
+    // 2. Compound spraying query via SSE streaming with ReAct multi-tool chaining
+    let sse_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/copilot/stream")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "message": "Posso pulverizar a P3 amanha considerando vento, carencia e alertas?",
+                        "session_id": "test-sse-v62",
+                        "parcel_id": "p1",
+                        "provider": "local_router",
+                        "max_steps": 5,
+                        "offline": true
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(sse_resp.status(), StatusCode::OK);
+    let ct = sse_resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(ct.contains("text/event-stream"), "Expected SSE content-type, got {ct}");
+
+    let raw_bytes = sse_resp.into_body().collect().await.unwrap().to_bytes();
+    let raw_sse = String::from_utf8(raw_bytes.to_vec()).unwrap();
+    let events = parse_sse_events(&raw_sse);
+
+    // Verify full ReAct SSE lifecycle events
+    assert!(events.iter().any(|(e, d)| e == "session_start" && d["parcel_id"] == "p3"));
+    let thoughts: Vec<&Value> = events.iter().filter(|(e, _)| e == "thought").map(|(_, d)| d).collect();
+    let tool_results: Vec<&Value> = events.iter().filter(|(e, _)| e == "tool_result").map(|(_, d)| d).collect();
+    let chains: Vec<&Value> = events.iter().filter(|(e, _)| e == "chain_planned").map(|(_, d)| d).collect();
+    let decisions: Vec<&Value> = events.iter().filter(|(e, _)| e == "decision").map(|(_, d)| d).collect();
+    let tokens: Vec<&Value> = events.iter().filter(|(e, _)| e == "token").map(|(_, d)| d).collect();
+    let done = events.iter().find(|(e, _)| e == "done").map(|(_, d)| d).expect("missing done event");
+
+    assert!(thoughts.len() >= 4, "expected >=4 ReAct thoughts (3 initial + 1 chained)");
+    assert_eq!(tool_results.len(), thoughts.len());
+    assert!(
+        chains.iter().any(|c| c["added_tool"] == "planejar_calda_pulverizacao"),
+        "expected dynamic ReAct chaining of planejar_calda_pulverizacao"
+    );
+    assert_eq!(decisions.len(), 1);
+    assert_eq!(decisions[0]["parcel_id"], "p3");
+    assert!(
+        matches!(
+            decisions[0]["verdict"].as_str(),
+            Some("APROVADO") | Some("APROVADO_COM_RESSALVAS") | Some("BLOQUEADO")
+        )
+    );
+    assert!(tokens.len() >= 4, "expected progressive token chunks");
+
+    // Reconstructed stream tokens must equal done.reply losslessly
+    let reconstructed: String = tokens
+        .iter()
+        .filter_map(|t| t["delta"].as_str())
+        .collect();
+    assert_eq!(reconstructed, done["reply"].as_str().unwrap());
+    assert!(done["chained_followups"].as_u64().unwrap() >= 1);
+    assert!(done["evidence_cards"].as_array().unwrap().len() >= 4);
+    assert!(done["react_steps"].as_array().unwrap().len() >= 4);
+
+    // 3. History restores full ReAct trace, evidence cards & decision verdict
+    let hist = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/copilot/history?session_id=test-sse-v62&limit=10")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    let h_arr = hist.as_array().unwrap();
+    assert_eq!(h_arr.len(), 2);
+    assert_eq!(h_arr[1]["role"], "assistant");
+    assert!(h_arr[1]["react_steps"].as_array().unwrap().len() >= 4);
+    assert!(h_arr[1]["evidence_cards"].as_array().unwrap().len() >= 4);
+    assert_eq!(h_arr[1]["decision"]["parcel_id"], "p3");
+    assert!(h_arr[1]["chained_followups"].as_u64().unwrap() >= 1);
+
+    // 4. Harvest PHI query on P3 (seeded with active 7-day PHI) -> BLOQUEADO + chained listar_parcelas
+    let harv = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/copilot/chat")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "message": "Posso colher a P3 hoje verificando a carencia PHI?",
+                            "session_id": "test-harvest-v62",
+                            "provider": "local_router",
+                            "offline": true
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(harv["decision"]["verdict"], "BLOQUEADO");
+    assert!(harv["chained_followups"].as_u64().unwrap() >= 1);
+    assert!(harv["tools_executed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|t| t["name"] == "listar_parcelas"));
+
+    // 5. Prometheus metrics, OpenAPI 3.1 & Healthcheck reflect Sprint AI-2 v6.2
+    let m_txt = String::from_utf8(
+        app.clone()
+            .oneshot(Request::builder().uri("/metrics").body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(m_txt.contains("vitifield_copilot_streams_total 1"));
+    assert!(m_txt.contains("vitifield_copilot_react_steps_total "));
+
+    let oa = read_json(
+        app.clone()
+            .oneshot(Request::builder().uri("/api/v1/openapi.json").body(Body::empty()).unwrap())
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert!(oa["paths"]["/api/v1/copilot/stream"].is_object());
+
+    let health = read_json(
+        app.clone()
+            .oneshot(Request::builder().uri("/api/v1/health").body(Body::empty()).unwrap())
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(health["copilot_stream_api"], "/api/v1/copilot/stream");
+    assert_eq!(health["copilot_engine"], "react_multi_tool_sse_v2");
+
+    // 6. MCP tool #32 returns ReAct steps, evidence cards and decision over JSON-RPC 2.0
+    let mcp_react = read_json(
+        app.oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/mcp")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": 92,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "perguntar_copiloto_agronomico",
+                            "arguments": {
+                                "message": "Posso pulverizar a P3 amanha considerando vento, carencia e alertas?",
+                                "provider": "local_router",
+                                "offline": true,
+                                "max_steps": 5
+                            }
+                        }
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap(),
+    )
+    .await;
+    assert_eq!(mcp_react["result"]["isError"], false);
+    assert!(mcp_react["result"]["structuredContent"]["react_steps"].as_array().unwrap().len() >= 4);
+    assert!(mcp_react["result"]["structuredContent"]["evidence_cards"].as_array().unwrap().len() >= 4);
+    assert!(mcp_react["result"]["structuredContent"]["decision"].is_object());
+}

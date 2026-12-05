@@ -405,14 +405,16 @@ pub fn list_tools_schema() -> Value {
             },
             {
                 "name": "perguntar_copiloto_agronomico",
-                "description": "Envia uma pergunta em linguagem natural ao Copiloto Agronomico IA (Ollama Apple Silicon, OpenAI-compativel ou Router Local aterrado nas ferramentas MCP) e retorna resposta com trilha das ferramentas consultadas.",
+                "description": "Envia uma pergunta agronomica simples ou composta ao Copiloto IA ReAct Multi-Ferramenta (Ollama Apple Silicon, OpenAI-compativel ou Router Local aterrado nas 32 ferramentas MCP), retornando resposta, passos ReAct encadeados, cartoes de evidencias estruturados e veredito operacional.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "message": {"type": "string"},
                         "parcel_id": {"type": "string"},
                         "session_id": {"type": "string", "default": "mcp-session"},
-                        "provider": {"type": "string", "enum": ["auto", "local_router", "ollama", "openai"], "default": "auto"}
+                        "provider": {"type": "string", "enum": ["auto", "local_router", "ollama", "openai"], "default": "auto"},
+                        "max_steps": {"type": "integer", "minimum": 1, "maximum": 6, "default": 5},
+                        "offline": {"type": "boolean", "default": false}
                     },
                     "required": ["message"]
                 }

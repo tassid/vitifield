@@ -313,18 +313,22 @@ CREATE TABLE IF NOT EXISTS edge_nodes (
 CREATE INDEX IF NOT EXISTS idx_edge_nodes_parcel ON edge_nodes (parcel_id);
 CREATE INDEX IF NOT EXISTS idx_edge_nodes_seen ON edge_nodes (last_seen_at DESC);
 
--- 17. Histórico Conversacional do Copiloto IA Agronômico (v6.1.0)
+-- 17. Histórico Conversacional do Copiloto IA Agronômico & Trilha ReAct (v6.2.0)
 CREATE TABLE IF NOT EXISTS copilot_messages (
-    id              BIGSERIAL PRIMARY KEY,
-    session_id      TEXT NOT NULL,
-    role            TEXT NOT NULL,
-    content         TEXT NOT NULL,
-    provider        TEXT NOT NULL,
-    model           TEXT NOT NULL,
-    tools_used_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-    elapsed_ms      DOUBLE PRECISION NOT NULL DEFAULT 0,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    id               BIGSERIAL PRIMARY KEY,
+    session_id       TEXT NOT NULL,
+    role             TEXT NOT NULL,
+    content          TEXT NOT NULL,
+    provider         TEXT NOT NULL,
+    model            TEXT NOT NULL,
+    tools_used_json  JSONB NOT NULL DEFAULT '[]'::jsonb,
+    react_trace_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+    elapsed_ms       DOUBLE PRECISION NOT NULL DEFAULT 0,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE copilot_messages
+    ADD COLUMN IF NOT EXISTS react_trace_json JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 CREATE INDEX IF NOT EXISTS idx_copilot_messages_session_time
     ON copilot_messages (session_id, created_at DESC);

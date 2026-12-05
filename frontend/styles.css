@@ -2905,3 +2905,329 @@ button {
 [data-theme="light"] .copilot-tool-chip.is-err {
   background: rgba(122, 31, 61, 0.08);
 }
+
+/* --- Sprint AI-2 (v6.2): Streaming SSE, Plano ReAct Encadeado & Cartões de Evidências --- */
+.copilot-prompt-chip.is-featured {
+  border-color: rgba(53, 161, 119, 0.7);
+  background: rgba(53, 161, 119, 0.12);
+  font-weight: 600;
+}
+
+.copilot-abort-btn {
+  align-self: flex-end;
+  height: 40px;
+  min-width: 64px;
+}
+
+.copilot-meta-tag.is-live {
+  border-color: rgba(53, 161, 119, 0.7);
+  background: rgba(53, 161, 119, 0.18);
+  color: var(--forest-bright);
+  font-weight: 600;
+}
+
+.copilot-stream-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 13px;
+  margin-left: 3px;
+  vertical-align: -2px;
+  background: var(--forest-bright);
+  border-radius: 1px;
+  animation: vf-copilot-pulse 0.8s ease-in-out infinite;
+}
+
+.copilot-verdict-card {
+  margin-bottom: 9px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--forest-bright);
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.42;
+}
+
+.copilot-verdict-card.verdict-approved {
+  border-left-color: var(--forest-bright);
+  background: rgba(53, 161, 119, 0.1);
+}
+
+.copilot-verdict-card.verdict-caution {
+  border-left-color: var(--amber);
+  background: rgba(201, 122, 22, 0.12);
+}
+
+.copilot-verdict-card.verdict-blocked {
+  border-left-color: var(--burgundy-bright);
+  background: rgba(196, 66, 109, 0.14);
+}
+
+.copilot-verdict-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.copilot-verdict-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  letter-spacing: 0.03em;
+}
+
+.copilot-verdict-card.verdict-approved .copilot-verdict-badge {
+  color: var(--forest-bright);
+  border-color: rgba(53, 161, 119, 0.65);
+}
+
+.copilot-verdict-card.verdict-caution .copilot-verdict-badge {
+  color: var(--amber-bright);
+  border-color: rgba(201, 122, 22, 0.7);
+}
+
+.copilot-verdict-card.verdict-blocked .copilot-verdict-badge {
+  color: var(--burgundy-bright);
+  border-color: rgba(212, 82, 125, 0.7);
+}
+
+.copilot-verdict-parcel,
+.copilot-verdict-conf {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.copilot-verdict-conf {
+  margin-left: auto;
+}
+
+.copilot-verdict-headline {
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.copilot-verdict-row,
+.copilot-verdict-list {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.copilot-verdict-list.is-blocker strong {
+  color: var(--burgundy-bright);
+}
+
+.copilot-verdict-list.is-caution strong {
+  color: var(--amber-bright);
+}
+
+.copilot-react-details {
+  margin-top: 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+}
+
+.copilot-react-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  list-style: none;
+}
+
+.copilot-react-summary::-webkit-details-marker {
+  display: none;
+}
+
+.copilot-react-toggle-hint {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.copilot-react-list {
+  margin: 7px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.copilot-react-step {
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--forest-bright);
+  background: var(--surface);
+  font-size: 11.5px;
+}
+
+.copilot-react-step.is-running {
+  border-left-color: var(--amber);
+}
+
+.copilot-react-step.is-err {
+  border-left-color: var(--burgundy-bright);
+}
+
+.copilot-react-step-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.copilot-step-num {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--forest-bright);
+}
+
+.copilot-plan-badge,
+.copilot-chain-badge {
+  font-size: 9.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+}
+
+.copilot-chain-badge {
+  border-color: rgba(201, 122, 22, 0.7);
+  background: rgba(201, 122, 22, 0.14);
+  color: var(--amber-bright);
+  font-weight: 600;
+}
+
+.copilot-react-dur {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.copilot-react-thought {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.38;
+}
+
+.copilot-react-obs {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.copilot-evidence-wrap {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+}
+
+.copilot-evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 7px;
+}
+
+.copilot-evidence-card {
+  border: 1px solid var(--border-strong);
+  border-top: 2px solid var(--forest-bright);
+  border-radius: 5px;
+  background: var(--bg);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.copilot-evidence-card.status-warning {
+  border-top-color: var(--amber);
+}
+
+.copilot-evidence-card.status-critical,
+.copilot-evidence-card.status-error {
+  border-top-color: var(--burgundy-bright);
+}
+
+.copilot-ev-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.copilot-ev-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.copilot-ev-dur {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.copilot-ev-tool {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.copilot-ev-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 6px;
+  margin-top: 2px;
+}
+
+.copilot-ev-metric {
+  display: flex;
+  flex-direction: column;
+  padding: 3px 5px;
+  border-radius: 3px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.copilot-ev-k {
+  font-size: 9.5px;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.copilot-ev-v {
+  font-size: 10.5px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-theme="light"] .copilot-verdict-card.verdict-approved {
+  background: rgba(30, 77, 59, 0.08);
+}
+
+[data-theme="light"] .copilot-verdict-card.verdict-caution {
+  background: rgba(201, 122, 22, 0.1);
+}
+
+[data-theme="light"] .copilot-verdict-card.verdict-blocked {
+  background: rgba(122, 31, 61, 0.09);
+}
+
+[data-theme="light"] .copilot-prompt-chip.is-featured {
+  background: rgba(30, 77, 59, 0.08);
+}

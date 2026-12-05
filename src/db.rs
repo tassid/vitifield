@@ -266,6 +266,7 @@ impl Database {
                 provider TEXT NOT NULL DEFAULT 'local_grounded_router',
                 model TEXT NOT NULL DEFAULT '',
                 tools_used_json TEXT NOT NULL DEFAULT '[]',
+                react_trace_json TEXT NOT NULL DEFAULT '{}',
                 elapsed_ms REAL NOT NULL DEFAULT 0.0,
                 created_at TEXT NOT NULL
             );
@@ -274,6 +275,30 @@ impl Database {
             ",
         )
         .map_err(|e| format!("Erro criando schema: {e}"))?;
+
+        // Migracao retrocompativel: garantir coluna react_trace_json em copilot_messages
+        let mut has_react_trace_col = false;
+        {
+            let mut pragma = conn
+                .prepare("PRAGMA table_info(copilot_messages)")
+                .map_err(|e| format!("Erro PRAGMA table_info(copilot_messages): {e}"))?;
+            let cols = pragma
+                .query_map([], |r| r.get::<_, String>(1))
+                .map_err(|e| format!("Erro lendo colunas copilot_messages: {e}"))?;
+            for c in cols.flatten() {
+                if c == "react_trace_json" {
+                    has_react_trace_col = true;
+                    break;
+                }
+            }
+        }
+        if !has_react_trace_col {
+            conn.execute(
+                "ALTER TABLE copilot_messages ADD COLUMN react_trace_json TEXT NOT NULL DEFAULT '{}'",
+                [],
+            )
+            .map_err(|e| format!("Erro migrando coluna react_trace_json em copilot_messages: {e}"))?;
+        }
 
         // Migracao retrocompativel: garantir coluna property_id em bancos SQLite ja existentes
         let mut has_property_col = false;
@@ -2043,14 +2068,25 @@ impl Database {
         provider: &str,
         model: &str,
         tools_used_json: &str,
+        react_trace_json: &str,
         elapsed_ms: f64,
     ) -> Result<i64, String> {
         let now = Utc::now().to_rfc3339();
         let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
         conn.execute(
-            "INSERT INTO copilot_messages (session_id, role, content, provider, model, tools_used_json, elapsed_ms, created_at)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
-            params![session_id, role, content, provider, model, tools_used_json, elapsed_ms, now],
+            "INSERT INTO copilot_messages (session_id, role, content, provider, model, tools_used_json, react_trace_json, elapsed_ms, created_at)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+            params![
+                session_id,
+                role,
+                content,
+                provider,
+                model,
+                tools_used_json,
+                react_trace_json,
+                elapsed_ms,
+                now
+            ],
         )
         .map_err(|e| format!("Erro salvando mensagem do copiloto: {e}"))?;
         Ok(conn.last_insert_rowid())
@@ -2064,7 +2100,7 @@ impl Database {
         let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
         let mut stmt = conn
             .prepare(
-                "SELECT id, session_id, role, content, provider, model, tools_used_json, elapsed_ms, created_at
+                "SELECT id, session_id, role, content, provider, model, tools_used_json, react_trace_json, elapsed_ms, created_at
                  FROM copilot_messages
                  WHERE session_id = ?1
                  ORDER BY id DESC LIMIT ?2",
@@ -2074,6 +2110,9 @@ impl Database {
             .query_map(params![session_id, limit as i64], |r| {
                 let tools_raw: String = r.get(6)?;
                 let tools_used = serde_json::from_str(&tools_raw).unwrap_or_default();
+                let react_raw: String = r.get(7)?;
+                let react: crate::models::CopilotReactTracePayload =
+                    serde_json::from_str(&react_raw).unwrap_or_default();
                 Ok(crate::models::CopilotMessageOut {
                     id: r.get(0)?,
                     session_id: r.get(1)?,
@@ -2082,8 +2121,12 @@ impl Database {
                     provider: r.get(4)?,
                     model: r.get(5)?,
                     tools_used,
-                    elapsed_ms: r.get(7)?,
-                    created_at: r.get(8)?,
+                    react_steps: react.react_steps,
+                    evidence_cards: react.evidence_cards,
+                    decision: react.decision,
+                    chained_followups: react.chained_followups,
+                    elapsed_ms: r.get(8)?,
+                    created_at: r.get(9)?,
                 })
             })
             .map_err(|e| format!("Erro query copilot_messages: {e}"))?;

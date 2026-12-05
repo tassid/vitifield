@@ -378,6 +378,10 @@ pub struct CopilotChatRequest {
     pub parcel_id: Option<String>,
     pub provider: Option<String>,
     pub model: Option<String>,
+    #[serde(default)]
+    pub max_steps: Option<usize>,
+    #[serde(default)]
+    pub offline: Option<bool>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -385,6 +389,69 @@ pub struct CopilotToolTrace {
     pub name: String,
     pub ok: bool,
     pub summary: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thought: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<f64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CopilotEvidenceMetric {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CopilotEvidenceCard {
+    pub id: String,
+    pub step: usize,
+    pub tool_name: String,
+    pub category: String,
+    pub title: String,
+    pub status: String,
+    pub summary: String,
+    pub metrics: Vec<CopilotEvidenceMetric>,
+    pub duration_ms: f64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CopilotReactStep {
+    pub step: usize,
+    pub phase: String,
+    pub thought: String,
+    pub tool_name: String,
+    pub arguments: Value,
+    pub ok: bool,
+    pub observation: String,
+    pub duration_ms: f64,
+    pub evidence: CopilotEvidenceCard,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CopilotDecisionVerdict {
+    pub verdict: String,
+    pub headline: String,
+    pub parcel_id: String,
+    pub blockers: Vec<String>,
+    pub cautions: Vec<String>,
+    pub recommended_window: Option<String>,
+    pub confidence_pct: u8,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CopilotReactTracePayload {
+    #[serde(default)]
+    pub react_steps: Vec<CopilotReactStep>,
+    #[serde(default)]
+    pub evidence_cards: Vec<CopilotEvidenceCard>,
+    #[serde(default)]
+    pub decision: Option<CopilotDecisionVerdict>,
+    #[serde(default)]
+    pub chained_followups: usize,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -395,6 +462,14 @@ pub struct CopilotChatResponse {
     pub model_used: String,
     pub elapsed_ms: f64,
     pub tools_executed: Vec<CopilotToolTrace>,
+    #[serde(default)]
+    pub react_steps: Vec<CopilotReactStep>,
+    #[serde(default)]
+    pub evidence_cards: Vec<CopilotEvidenceCard>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision: Option<CopilotDecisionVerdict>,
+    #[serde(default)]
+    pub chained_followups: usize,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -406,6 +481,14 @@ pub struct CopilotMessageOut {
     pub provider: String,
     pub model: String,
     pub tools_used: Vec<CopilotToolTrace>,
+    #[serde(default)]
+    pub react_steps: Vec<CopilotReactStep>,
+    #[serde(default)]
+    pub evidence_cards: Vec<CopilotEvidenceCard>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision: Option<CopilotDecisionVerdict>,
+    #[serde(default)]
+    pub chained_followups: usize,
     pub elapsed_ms: f64,
     pub created_at: String,
 }

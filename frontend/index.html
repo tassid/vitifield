@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0E1412" />
-  <meta name="description" content="VitiField Pro v6.1 — Plataforma independente de fruticultura de precisão (uva e maçã) com Copiloto IA Agronômico (Ollama / Router Local + 32 MCP tools), Auditoria de Segurança &amp; Hardening HTTP/RBAC/WAL, Pacote Hardware Edge v2 (LoRaWAN AU915 Brasil 10B, Ponte MQTT-HTTP Offline &amp; Codec RF), Calculadora Agronômica de Calda &amp; Deriva 72h, Camada Dual-Backend SQLite/PostGIS, Multi-Propriedade, Chaves IoT SHA-256, Auditoria, Horas de Frio, WebGIS, Caderno de Campo, ROI, SSE e MCP (32 tools)." />
-  <title>VitiField Pro v6.1 — Plataforma Independente de Fruticultura de Precisão</title>
+  <meta name="description" content="VitiField Pro v6.2 — Plataforma independente de fruticultura de precisão (uva e maçã) com Copiloto IA ReAct Streaming SSE (Ollama / Router Local + 32 MCP tools), Auditoria de Segurança &amp; Hardening HTTP/RBAC/WAL, Pacote Hardware Edge v2 (LoRaWAN AU915 Brasil 10B, Ponte MQTT-HTTP Offline &amp; Codec RF), Calculadora Agronômica de Calda &amp; Deriva 72h, Camada Dual-Backend SQLite/PostGIS, Multi-Propriedade, Chaves IoT SHA-256, Auditoria, Horas de Frio, WebGIS, Caderno de Campo, ROI, SSE e MCP (32 tools)." />
+  <title>VitiField Pro v6.2 — Plataforma Independente de Fruticultura de Precisão</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
@@ -31,7 +31,7 @@
           <h1>VitiField Pro</h1>
           <span class="region-tag">Vacaria/RS · Campos de Cima da Serra · 970 m</span>
         </div>
-        <p class="provenance-seal">Produto independente · Motor nativo Rust · WebGIS v6.1 — Copiloto IA Agronômico (Ollama &amp; Router Local), Segurança &amp; Hardening, Hardware Edge AU915/MQTT, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS · PWA · SSE Live · OpenAPI · Prometheus · MCP (32 tools)</p>
+        <p class="provenance-seal">Produto independente · Motor nativo Rust · WebGIS v6.2 — Copiloto IA ReAct Streaming SSE (Ollama &amp; Router Local), Segurança &amp; Hardening, Hardware Edge AU915/MQTT, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS · PWA · SSE Live · OpenAPI · Prometheus · MCP (32 tools)</p>
       </div>
     </div>
 
@@ -478,18 +478,18 @@
         </div>
       </div>
 
-      <!-- ABA COPILOTO IA AGRONÔMICO (v6.1 — OLLAMA / ROUTER LOCAL + 32 MCP TOOLS) -->
+      <!-- ABA COPILOTO IA AGRONÔMICO (v6.2 — STREAMING SSE + REACT MULTI-FERRAMENTA + CARTÕES DE EVIDÊNCIAS) -->
       <div class="tab-panel" id="panel-copilot" role="tabpanel">
         <div class="copilot-shell">
           <div class="panel-header copilot-header">
             <div>
               <div class="alerts-title-wrap">
-                <h3>Copiloto IA Agronômico</h3>
+                <h3>Copiloto IA Agronômico · ReAct SSE</h3>
                 <span class="copilot-provider-pill is-local mono" id="copilotProviderPill" title="Verificando provedores de IA em GET /api/v1/ai/providers">
-                  Router Local (32 MCP)
+                  Router Local ReAct (32 MCP)
                 </span>
               </div>
-              <p class="panel-sub" id="copilotSubLine">Respostas fundamentadas em tempo real nas 32 ferramentas MCP Rust (<code class="mono">/api/v1/copilot/chat</code>)</p>
+              <p class="panel-sub" id="copilotSubLine">Streaming progressivo SSE com plano ReAct encadeado e cartões de evidências (<code class="mono">POST /api/v1/copilot/stream</code>)</p>
             </div>
             <div class="alerts-head-actions">
               <button type="button" class="btn-secondary btn-sm" id="btnRefreshAiProviders" title="Atualizar status de provedores de IA (GET /api/v1/ai/providers)">
@@ -507,8 +507,8 @@
                 <span>Provedor IA</span>
                 <select id="copilotProviderSelect" class="select-input mono" aria-label="Selecionar provedor de IA do Copiloto">
                   <option value="auto" selected>auto (recomendado)</option>
-                  <option value="local_router">local_router (32 MCP)</option>
-                  <option value="ollama">ollama (local)</option>
+                  <option value="local_router">local_router (ReAct 32 MCP)</option>
+                  <option value="ollama">ollama (local streaming)</option>
                 </select>
               </label>
               <label class="mini-field">
@@ -522,16 +522,21 @@
                   <input type="checkbox" id="copilotUseParcelCtx" checked />
                   <span>Usar talhão selecionado</span>
                 </label>
+                <label class="checkbox-inline copilot-ctx-check" title="Ativa renderização progressiva via POST /api/v1/copilot/stream">
+                  <input type="checkbox" id="copilotUseStream" checked />
+                  <span>Streaming SSE + ReAct</span>
+                </label>
                 <span class="risk-pill mono" id="copilotParcelContextTag">p1 · VF-01</span>
               </div>
             </div>
 
             <div class="copilot-prompts-wrap">
-              <span class="toolbar-label">Consultas Agronômicas Rápidas (clique para enviar)</span>
+              <span class="toolbar-label">Consultas Agronômicas Compostas &amp; Rápidas (clique para enviar)</span>
               <div class="copilot-prompts-bar" id="copilotQuickPrompts">
+                <button type="button" class="copilot-prompt-chip is-featured" data-prompt="Posso pulverizar a P3 amanhã considerando vento, carência e alertas?">Posso pulverizar a P3 amanhã considerando vento, carência e alertas?</button>
                 <button type="button" class="copilot-prompt-chip" data-prompt="Quais alertas críticos estão ativos e qual a ação recomendada?">Quais alertas críticos estão ativos e qual a ação recomendada?</button>
-                <button type="button" class="copilot-prompt-chip" data-prompt="Posso pulverizar a parcela selecionada nas próximas 72h?">Posso pulverizar a parcela selecionada nas próximas 72h?</button>
                 <button type="button" class="copilot-prompt-chip" data-prompt="Como está o acúmulo sazonal de horas de frio?">Como está o acúmulo sazonal de horas de frio?</button>
+                <button type="button" class="copilot-prompt-chip" data-prompt="Posso colher a P3 hoje verificando a carência PHI?">Posso colher a P3 hoje verificando a carência PHI?</button>
                 <button type="button" class="copilot-prompt-chip" data-prompt="Qual a margem estimada e o ROI com 2 estações ESP32?">Qual a margem estimada e o ROI com 2 estações ESP32?</button>
                 <button type="button" class="copilot-prompt-chip" data-prompt="Resuma a saúde das estações edge e a segurança do sistema">Resuma a saúde das estações edge e a segurança do sistema</button>
               </div>
@@ -541,8 +546,8 @@
           <div class="copilot-feed-card">
             <div id="copilotMessages" class="copilot-messages" aria-live="polite">
               <div class="copilot-empty">
-                <strong>Copiloto IA conectado ao motor nativo Rust</strong>
-                <p>Faça uma pergunta agronômica ou clique em um dos atalhos acima. Cada resposta consulta ferramentas reais do banco, clima, calda 72h, horas de frio, hardware Edge e auditoria.</p>
+                <strong>Copiloto IA ReAct conectado ao motor nativo Rust (SSE)</strong>
+                <p>Faça uma pergunta composta (ex.: "posso pulverizar a P3 amanhã considerando vento, carência e alertas?"). O Copiloto planeja e encadeia múltiplas ferramentas MCP em sequência, exibe os cartões de evidências e emite o veredito em tempo real.</p>
               </div>
             </div>
 
@@ -551,9 +556,12 @@
                 id="copilotInput"
                 class="code-input copilot-input"
                 rows="2"
-                placeholder="Pergunte sobre alertas críticos, janela de pulverização 72h, horas de frio, ROI ou saúde dos nós Edge... (Enter envia · Shift+Enter quebra linha)"
+                placeholder="Ex.: Posso pulverizar a P3 amanhã considerando vento, carência e alertas? (Enter envia · Shift+Enter quebra linha)"
                 required
               ></textarea>
+              <button type="button" class="btn-danger-sm copilot-abort-btn hidden" id="btnAbortCopilot" title="Interromper streaming SSE em andamento">
+                Parar
+              </button>
               <button type="submit" class="btn-primary copilot-send-btn" id="btnSendCopilot">
                 Enviar
               </button>

@@ -1,8 +1,8 @@
 [package]
 name = "vitifield-rs"
-version = "6.1.0"
+version = "6.2.0"
 edition = "2021"
-description = "Plataforma independente v6.0 Final em Rust (Axum/Tokio) para fruticultura de clima temperado com Auditoria de Seguranca & Hardening HTTP/RBAC/WAL, Pacote Hardware Edge v2 (LoRaWAN AU915 Brasil 10B, ChirpStack/TTN, Ponte MQTT-HTTP Offline Batch, Codec & RF Airtime), Calculadora Agronomica de Calda & Deriva 72h, Camada Dual-Backend SQLite/PostGIS, Multi-Propriedade, Chaves IoT SHA-256, Auditoria, Horas de Frio, WebGIS PWA, OpenAPI 3.1, Prometheus e MCP (31 tools)."
+description = "Plataforma independente v6.2 em Rust (Axum/Tokio) para fruticultura de clima temperado com Copiloto IA ReAct Multi-Ferramenta & Streaming SSE, Auditoria de Seguranca & Hardening HTTP/RBAC/WAL, Pacote Hardware Edge v2 (LoRaWAN AU915 Brasil 10B, ChirpStack/TTN, Ponte MQTT-HTTP Offline Batch, Codec & RF Airtime), Calculadora Agronomica de Calda & Deriva 72h, Camada Dual-Backend SQLite/PostGIS, Multi-Propriedade, Chaves IoT SHA-256, Auditoria, Horas de Frio, WebGIS PWA, OpenAPI 3.1, Prometheus e MCP (32 tools)."
 
 [dependencies]
 axum = "0.8"

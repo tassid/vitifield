@@ -1,7 +1,7 @@
 /* ==========================================================================
-   VitiField Pro v6.1 — WebGIS Copiloto IA Agronômico, Segurança, Hardware Edge AU915, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS & Governança (Rust)
-   Integra 100% com vitifield-rs v6.1.0:
-     - Copiloto IA Agronômico com Ollama / OpenAI-compatible / Router Local Grounded (/api/v1/ai/providers, /api/v1/copilot/chat, /api/v1/copilot/history)
+   VitiField Pro v6.2 — WebGIS Copiloto IA ReAct Streaming SSE, Segurança, Hardware Edge AU915, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS & Governança (Rust)
+   Integra 100% com vitifield-rs v6.2.0:
+     - Copiloto IA Agronômico com Streaming SSE (/api/v1/copilot/stream), Plano ReAct Encadeado Multi-Ferramenta, Cartões de Evidências & Veredito Operacional (/api/v1/ai/providers, /api/v1/copilot/chat, /api/v1/copilot/history)
      - Auditoria de Segurança & Prontidão de Produção (/api/v1/admin/security-audit + headers HTTP + RBAC hardening)
      - Pacote Hardware Edge v2: LoRaWAN AU915 10B, ChirpStack/TTN, Ponte MQTT-HTTP Batch (/api/v1/iot/edge/*)
      - Calculadora Agronômica de Calda & Janela Climática Antideriva 72h (/api/v1/spray/windows, /plan, /plans)
@@ -160,6 +160,7 @@
       messages: [],
       loading: false,
       historyLoaded: false,
+      abortController: null,
     },
   };
 
@@ -3003,6 +3004,13 @@
     if ($("btnClearCopilot")) {
       $("btnClearCopilot").addEventListener("click", clearCopilotHistory);
     }
+    if ($("btnAbortCopilot")) {
+      $("btnAbortCopilot").addEventListener("click", () => {
+        if (state.copilot.abortController) {
+          state.copilot.abortController.abort();
+        }
+      });
+    }
     if ($("copilotUseParcelCtx")) {
       $("copilotUseParcelCtx").addEventListener("change", updateCopilotParcelContextTag);
     }
@@ -4945,11 +4953,11 @@
 
     if (sub) {
       const modeHint = ollama.reachable
-        ? `Ollama ativo (${installedModels.length} modelo(s)) + grounding em ${mcpCount} ferramentas MCP Rust`
+        ? `Ollama ativo (${installedModels.length} modelo(s)) + ReAct SSE em ${mcpCount} ferramentas MCP Rust`
         : openai.configured
-          ? `Endpoint OpenAI-compatible (${openai.model}) + grounding em ${mcpCount} ferramentas MCP Rust`
-          : `Modo zero-dep ativo: Router Local fundamentado nas ${mcpCount} ferramentas MCP Rust`;
-      sub.innerHTML = `${escapeHtml(modeHint)} (<code class="mono">/api/v1/copilot/chat</code>)`;
+          ? `Endpoint OpenAI-compatible (${openai.model}) + ReAct SSE em ${mcpCount} ferramentas MCP Rust`
+          : `Modo zero-dep ativo: Router Local ReAct encadeado nas ${mcpCount} ferramentas MCP Rust`;
+      sub.innerHTML = `${escapeHtml(modeHint)} (<code class="mono">POST /api/v1/copilot/stream</code>)`;
     }
 
     if (provSel) {
@@ -5012,15 +5020,152 @@
     }
   }
 
+  function renderCopilotDecisionHtml(decision) {
+    if (!decision || !decision.verdict) return "";
+    const v = String(decision.verdict).toUpperCase();
+    const cls =
+      v === "APROVADO"
+        ? "verdict-approved"
+        : v === "BLOQUEADO"
+          ? "verdict-blocked"
+          : "verdict-caution";
+    const labelMap = {
+      APROVADO: "APROVADO",
+      APROVADO_COM_RESSALVAS: "APROVADO COM RESSALVAS",
+      BLOQUEADO: "BLOQUEADO",
+      INFORMATIVO: "INFORMATIVO",
+    };
+    const badge = labelMap[v] || v;
+    const winHtml = decision.recommended_window
+      ? `<div class="copilot-verdict-row"><strong>Janela recomendada:</strong> <span>${escapeHtml(decision.recommended_window)}</span></div>`
+      : "";
+    const blockers = Array.isArray(decision.blockers) ? decision.blockers : [];
+    const cautions = Array.isArray(decision.cautions) ? decision.cautions : [];
+    const blockersHtml = blockers.length
+      ? `<div class="copilot-verdict-list is-blocker"><strong>Impedimentos:</strong> ${blockers.map((b) => `<span>${escapeHtml(b)}</span>`).join(" · ")}</div>`
+      : "";
+    const cautionsHtml = cautions.length
+      ? `<div class="copilot-verdict-list is-caution"><strong>Ressalvas:</strong> ${cautions.map((c) => `<span>${escapeHtml(c)}</span>`).join(" · ")}</div>`
+      : "";
+    const conf = Number.isFinite(Number(decision.confidence_pct))
+      ? `<span class="copilot-verdict-conf mono">${Number(decision.confidence_pct)}% conf.</span>`
+      : "";
+
+    return `
+      <div class="copilot-verdict-card ${cls}">
+        <div class="copilot-verdict-head">
+          <span class="copilot-verdict-badge mono">${escapeHtml(badge)}</span>
+          <span class="copilot-verdict-parcel mono">${escapeHtml(decision.parcel_id || "")}</span>
+          ${conf}
+        </div>
+        <div class="copilot-verdict-headline">${escapeHtml(decision.headline || "")}</div>
+        ${winHtml}
+        ${blockersHtml}
+        ${cautionsHtml}
+      </div>
+    `;
+  }
+
+  function renderCopilotReactStepsHtml(steps, chainedCount, isStreaming) {
+    if (!Array.isArray(steps) || steps.length === 0) return "";
+    const chainNote =
+      Number(chainedCount || 0) > 0
+        ? ` · ${Number(chainedCount)} encadeado(s)`
+        : "";
+    const openAttr = isStreaming ? " open" : "";
+    return `
+      <details class="copilot-react-details"${openAttr}>
+        <summary class="copilot-react-summary mono">
+          <span>Plano ReAct (${steps.length} passo${steps.length > 1 ? "s" : ""}${escapeHtml(chainNote)})</span>
+          <span class="copilot-react-toggle-hint">${isStreaming ? "executando..." : "ver raciocínio"}</span>
+        </summary>
+        <ol class="copilot-react-list">
+          ${steps
+            .map((s) => {
+              const isChain = s.phase === "chain_followup";
+              const isRunning = s.status === "running";
+              const stCls = isRunning ? "is-running" : s.ok === false ? "is-err" : "is-ok";
+              const dur =
+                Number.isFinite(Number(s.duration_ms)) && Number(s.duration_ms) > 0
+                  ? `<span class="copilot-react-dur mono">${Number(s.duration_ms).toFixed(1)} ms</span>`
+                  : isRunning
+                    ? `<span class="copilot-react-dur mono">em curso...</span>`
+                    : "";
+              const phaseBadge = isChain
+                ? `<span class="copilot-chain-badge mono">encadeado ReAct</span>`
+                : `<span class="copilot-plan-badge mono">plano</span>`;
+              const obsHtml = s.observation
+                ? `<div class="copilot-react-obs"><strong>Observação:</strong> ${escapeHtml(s.observation)}</div>`
+                : "";
+              return `
+                <li class="copilot-react-step ${stCls}">
+                  <div class="copilot-react-step-head">
+                    <span class="copilot-step-num mono">#${Number(s.step || 1)}</span>
+                    <code class="mono">${escapeHtml(s.tool_name || "")}</code>
+                    ${phaseBadge}
+                    ${dur}
+                  </div>
+                  ${s.thought ? `<div class="copilot-react-thought">${escapeHtml(s.thought)}</div>` : ""}
+                  ${obsHtml}
+                </li>
+              `;
+            })
+            .join("")}
+        </ol>
+      </details>
+    `;
+  }
+
+  function renderCopilotEvidenceCardsHtml(cards) {
+    if (!Array.isArray(cards) || cards.length === 0) return "";
+    return `
+      <div class="copilot-evidence-wrap">
+        <span class="copilot-tools-label mono">Cartões de Evidências MCP (${cards.length})</span>
+        <div class="copilot-evidence-grid">
+          ${cards
+            .map((c) => {
+              const st = String(c.status || "ok").toLowerCase();
+              const metrics = Array.isArray(c.metrics) ? c.metrics : [];
+              const metricsHtml = metrics
+                .map(
+                  (mt) => `
+                    <div class="copilot-ev-metric">
+                      <span class="copilot-ev-k">${escapeHtml(mt.label)}</span>
+                      <strong class="copilot-ev-v mono">${escapeHtml(mt.value)}</strong>
+                    </div>
+                  `
+                )
+                .join("");
+              return `
+                <div class="copilot-evidence-card status-${escapeHtml(st)}">
+                  <div class="copilot-ev-head">
+                    <span class="copilot-ev-title">${escapeHtml(c.title || c.tool_name)}</span>
+                    <span class="copilot-ev-dur mono">${Number(c.duration_ms || 0).toFixed(1)} ms</span>
+                  </div>
+                  <div class="copilot-ev-tool mono">${escapeHtml(c.tool_name || "")}</div>
+                  ${metricsHtml ? `<div class="copilot-ev-metrics">${metricsHtml}</div>` : ""}
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      </div>
+    `;
+  }
+
   function renderCopilotMessages() {
     const host = $("copilotMessages");
     if (!host) return;
 
     const msgs = Array.isArray(state.copilot.messages) ? state.copilot.messages : [];
     const sendBtn = $("btnSendCopilot");
+    const abortBtn = $("btnAbortCopilot");
     if (sendBtn) {
       sendBtn.disabled = state.copilot.loading;
-      sendBtn.textContent = state.copilot.loading ? "Enviando..." : "Enviar";
+      sendBtn.textContent = state.copilot.loading ? "Streaming..." : "Enviar";
+    }
+    if (abortBtn) {
+      abortBtn.classList.toggle("hidden", !state.copilot.loading || !state.copilot.abortController);
     }
     if ($("copilotQuickPrompts")) {
       $("copilotQuickPrompts").querySelectorAll(".copilot-prompt-chip").forEach((c) => {
@@ -5031,19 +5176,29 @@
     if (msgs.length === 0 && !state.copilot.loading) {
       host.innerHTML = `
         <div class="copilot-empty">
-          <strong>Copiloto IA conectado ao motor nativo Rust</strong>
-          <p>Faça uma pergunta agronômica ou clique em um dos atalhos acima. Cada resposta consulta ferramentas reais do banco, clima, calda 72h, horas de frio, hardware Edge e auditoria.</p>
+          <strong>Copiloto IA ReAct conectado ao motor nativo Rust (SSE)</strong>
+          <p>Faça uma pergunta composta (ex.: "posso pulverizar a P3 amanhã considerando vento, carência e alertas?"). O Copiloto planeja e encadeia múltiplas ferramentas MCP em sequência, exibe os cartões de evidências e emite o veredito em tempo real.</p>
         </div>
       `;
       return;
     }
 
+    const hasLiveStreamingMsg = msgs.some((m) => m.is_streaming);
+
     const html = msgs
       .map((m) => {
         const isUser = String(m.role || "").toLowerCase() === "user";
         const tools = isUser ? [] : normalizeCopilotTools(m.tools_used || m.tools_executed);
+        const reactSteps = !isUser && Array.isArray(m.react_steps) ? m.react_steps : [];
+        const evidenceCards = !isUser && Array.isArray(m.evidence_cards) ? m.evidence_cards : [];
+        const decisionHtml = !isUser ? renderCopilotDecisionHtml(m.decision) : "";
+        const reactHtml = !isUser
+          ? renderCopilotReactStepsHtml(reactSteps, m.chained_followups, !!m.is_streaming)
+          : "";
+        const evidenceHtml = !isUser ? renderCopilotEvidenceCardsHtml(evidenceCards) : "";
+
         const toolsHtml =
-          tools.length > 0
+          tools.length > 0 && evidenceCards.length === 0
             ? `
               <div class="copilot-tools-wrap">
                 <span class="copilot-tools-label mono">MCP Tools Executed (${tools.length})</span>
@@ -5063,6 +5218,12 @@
             `
             : "";
 
+        const bodyHtml = m.content
+          ? `${formatCopilotMarkdown(m.content)}${m.is_streaming ? '<span class="copilot-stream-cursor" aria-hidden="true"></span>' : ""}`
+          : m.is_streaming
+            ? `<div class="copilot-typing mono"><span class="copilot-typing-dot" aria-hidden="true"></span><span>${escapeHtml(m.stream_status || "Planejando etapas ReAct e consultando ferramentas MCP...")}</span></div>`
+            : "<p>—</p>";
+
         const metaParts = [];
         if (isUser) {
           metaParts.push("<span>Você</span>");
@@ -5070,11 +5231,17 @@
             metaParts.push(`<span class="copilot-meta-tag mono">talhão: ${escapeHtml(m.parcel_id)}</span>`);
           }
         } else {
+          if (m.is_streaming) {
+            metaParts.push(`<span class="copilot-meta-tag mono is-live">SSE ao vivo</span>`);
+          }
           if (m.provider) {
             metaParts.push(`<span class="copilot-meta-tag mono">${escapeHtml(formatCopilotProviderLabel(m.provider))}</span>`);
           }
           if (m.model) {
             metaParts.push(`<span class="copilot-meta-tag mono">${escapeHtml(m.model)}</span>`);
+          }
+          if (Number(m.chained_followups || 0) > 0) {
+            metaParts.push(`<span class="copilot-meta-tag mono">+${Number(m.chained_followups)} ReAct</span>`);
           }
           if (Number.isFinite(Number(m.elapsed_ms)) && Number(m.elapsed_ms) > 0) {
             metaParts.push(`<span class="copilot-meta-tag mono">${Number(m.elapsed_ms).toFixed(1)} ms</span>`);
@@ -5085,9 +5252,12 @@
         }
 
         return `
-          <article class="copilot-msg ${isUser ? "copilot-msg-user" : "copilot-msg-assistant"}${m.is_error ? " is-error" : ""}">
+          <article class="copilot-msg ${isUser ? "copilot-msg-user" : "copilot-msg-assistant"}${m.is_error ? " is-error" : ""}${m.is_streaming ? " is-streaming" : ""}">
             <div class="copilot-msg-bubble">
-              <div class="copilot-msg-body">${formatCopilotMarkdown(m.content)}</div>
+              ${decisionHtml}
+              <div class="copilot-msg-body">${bodyHtml}</div>
+              ${reactHtml}
+              ${evidenceHtml}
               ${toolsHtml}
             </div>
             <div class="copilot-msg-meta">${metaParts.join("")}</div>
@@ -5096,8 +5266,9 @@
       })
       .join("");
 
-    const loadingHtml = state.copilot.loading
-      ? `
+    const loadingHtml =
+      state.copilot.loading && !hasLiveStreamingMsg
+        ? `
         <article class="copilot-msg copilot-msg-assistant">
           <div class="copilot-msg-bubble">
             <div class="copilot-typing mono">
@@ -5107,7 +5278,7 @@
           </div>
         </article>
       `
-      : "";
+        : "";
 
     host.innerHTML = html + loadingHtml;
     host.scrollTop = host.scrollHeight;
@@ -5132,6 +5303,10 @@
         provider: item.provider || "",
         model: item.model || "",
         tools_used: normalizeCopilotTools(item.tools_used || item.tools_used_json),
+        react_steps: Array.isArray(item.react_steps) ? item.react_steps : [],
+        evidence_cards: Array.isArray(item.evidence_cards) ? item.evidence_cards : [],
+        decision: item.decision || null,
+        chained_followups: Number(item.chained_followups || 0),
         elapsed_ms: Number(item.elapsed_ms || 0),
         created_at: item.created_at || "",
       }));
@@ -5140,6 +5315,75 @@
     } catch (_err) {
       state.copilot.historyLoaded = true;
       renderCopilotMessages();
+    }
+  }
+
+  async function streamCopilotSse(payload, onEvent, signal) {
+    const res = await fetch("/api/v1/copilot/stream", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+      },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try {
+        const j = await res.json();
+        if (j && j.detail) detail = j.detail;
+      } catch (_e) {
+        // ignore parse error
+      }
+      throw new Error(detail);
+    }
+    if (!res.body || typeof res.body.getReader !== "function") {
+      throw new Error("Streaming SSE não suportado neste navegador.");
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+
+    const dispatchFrame = (rawFrame) => {
+      const lines = rawFrame.split(/\r?\n/);
+      let evName = "message";
+      const dataLines = [];
+      for (const line of lines) {
+        if (!line || line.startsWith(":")) continue;
+        if (line.startsWith("event:")) {
+          evName = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trimStart());
+        }
+      }
+      if (dataLines.length === 0) return;
+      const rawData = dataLines.join("\n");
+      let parsed = rawData;
+      try {
+        parsed = JSON.parse(rawData);
+      } catch (_e) {
+        // keep raw text
+      }
+      onEvent(evName, parsed);
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (value) {
+        buffer += decoder.decode(value, { stream: !done });
+        const parts = buffer.split(/\r?\n\r?\n/);
+        buffer = parts.pop() || "";
+        for (const frame of parts) {
+          if (frame.trim()) dispatchFrame(frame);
+        }
+      }
+      if (done) {
+        buffer += decoder.decode();
+        if (buffer.trim()) dispatchFrame(buffer);
+        break;
+      }
     }
   }
 
@@ -5153,6 +5397,7 @@
     const provider = $("copilotProviderSelect") ? $("copilotProviderSelect").value : "auto";
     const modelRaw = $("copilotModelSelect") ? $("copilotModelSelect").value.trim() : "";
     const useParcel = $("copilotUseParcelCtx") ? $("copilotUseParcelCtx").checked : true;
+    const useStream = $("copilotUseStream") ? $("copilotUseStream").checked : true;
     const parcelId = useParcel ? state.selectedParcelId || "p1" : null;
 
     if (inputEl && overrideText === null) {
@@ -5166,44 +5411,174 @@
       created_at: new Date().toISOString(),
     });
     state.copilot.loading = true;
+
+    const payload = {
+      message: text,
+      session_id: sid,
+      parcel_id: parcelId,
+      provider: provider || "auto",
+      model: modelRaw || null,
+      max_steps: 5,
+    };
+
+    if (!useStream) {
+      renderCopilotMessages();
+      try {
+        const { data } = await apiFetchJson("/api/v1/copilot/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        state.copilot.messages.push({
+          role: "assistant",
+          content: data.reply || "Sem resposta do copiloto.",
+          provider: data.provider_used || provider || "local_grounded_router",
+          model: data.model_used || modelRaw || "vitifield-react-v2",
+          elapsed_ms: Number(data.elapsed_ms || 0),
+          tools_used: normalizeCopilotTools(data.tools_executed || data.tools_used),
+          react_steps: Array.isArray(data.react_steps) ? data.react_steps : [],
+          evidence_cards: Array.isArray(data.evidence_cards) ? data.evidence_cards : [],
+          decision: data.decision || null,
+          chained_followups: Number(data.chained_followups || 0),
+          created_at: new Date().toISOString(),
+        });
+      } catch (err) {
+        state.copilot.messages.push({
+          role: "assistant",
+          content: `Não foi possível obter resposta do Copiloto IA: ${err.message}`,
+          provider: "erro",
+          model: "",
+          elapsed_ms: 0,
+          tools_used: [],
+          react_steps: [],
+          evidence_cards: [],
+          decision: null,
+          chained_followups: 0,
+          created_at: new Date().toISOString(),
+          is_error: true,
+        });
+        showToast(`Erro no Copiloto IA: ${err.message}`);
+      } finally {
+        state.copilot.loading = false;
+        renderCopilotMessages();
+        if (inputEl) inputEl.focus();
+      }
+      return;
+    }
+
+    // Modo Streaming SSE progressivo (POST /api/v1/copilot/stream)
+    const liveMsg = {
+      role: "assistant",
+      content: "",
+      provider: provider || "auto",
+      model: modelRaw || "vitifield-react-v2",
+      elapsed_ms: 0,
+      tools_used: [],
+      react_steps: [],
+      evidence_cards: [],
+      decision: null,
+      chained_followups: 0,
+      created_at: new Date().toISOString(),
+      is_streaming: true,
+      stream_status: "Iniciando plano ReAct multi-ferramenta...",
+    };
+    state.copilot.messages.push(liveMsg);
+    const controller = new AbortController();
+    state.copilot.abortController = controller;
     renderCopilotMessages();
 
     try {
-      const payload = {
-        message: text,
-        session_id: sid,
-        parcel_id: parcelId,
-        provider: provider || "auto",
-        model: modelRaw || null,
-      };
-      const { data } = await apiFetchJson("/api/v1/copilot/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      state.copilot.messages.push({
-        role: "assistant",
-        content: data.reply || "Sem resposta do copiloto.",
-        provider: data.provider_used || provider || "local_grounded_router",
-        model: data.model_used || modelRaw || "vitifield-grounded-v1",
-        elapsed_ms: Number(data.elapsed_ms || 0),
-        tools_used: normalizeCopilotTools(data.tools_executed || data.tools_used),
-        created_at: new Date().toISOString(),
-      });
+      await streamCopilotSse(
+        payload,
+        (evName, data) => {
+          if (!data || typeof data !== "object") return;
+          if (evName === "session_start") {
+            const count = Array.isArray(data.planned_initial_tools) ? data.planned_initial_tools.length : 0;
+            liveMsg.stream_status = `Plano inicial traçado (${count} ferramenta(s) MCP) para ${data.parcel_id || "propriedade"}...`;
+          } else if (evName === "thought") {
+            liveMsg.stream_status = `Passo #${data.step}: ${data.thought || data.tool_name}`;
+            const existing = liveMsg.react_steps.find((s) => s.step === data.step);
+            if (!existing) {
+              liveMsg.react_steps.push({
+                step: data.step,
+                phase: data.phase || "plan",
+                thought: data.thought || "",
+                tool_name: data.tool_name || "",
+                arguments: data.arguments || {},
+                status: "running",
+                ok: true,
+                observation: "",
+                duration_ms: 0,
+              });
+            }
+          } else if (evName === "chain_planned") {
+            liveMsg.chained_followups = Number(liveMsg.chained_followups || 0) + 1;
+            liveMsg.stream_status = `Encadeamento ReAct: adicionando ${data.added_tool}...`;
+          } else if (evName === "tool_result") {
+            const stepObj = liveMsg.react_steps.find((s) => s.step === data.step);
+            if (stepObj) {
+              stepObj.status = data.ok ? "done" : "error";
+              stepObj.ok = data.ok !== false;
+              stepObj.observation = data.observation || data.summary || "";
+              stepObj.duration_ms = Number(data.duration_ms || 0);
+            }
+            if (data.evidence) {
+              liveMsg.evidence_cards.push(data.evidence);
+            }
+            liveMsg.tools_used.push({
+              name: data.tool_name || "mcp_tool",
+              ok: data.ok !== false,
+              summary: data.summary || "",
+            });
+          } else if (evName === "decision") {
+            liveMsg.decision = data;
+            liveMsg.stream_status = `Veredito cruzado emitido (${data.verdict}); redigindo síntese...`;
+          } else if (evName === "token") {
+            if (typeof data.delta === "string") {
+              liveMsg.content += data.delta;
+            }
+            if (data.provider) liveMsg.provider = data.provider;
+            if (data.model) liveMsg.model = data.model;
+          } else if (evName === "done") {
+            liveMsg.is_streaming = false;
+            liveMsg.content = data.reply || liveMsg.content || "Sem resposta do copiloto.";
+            liveMsg.provider = data.provider_used || liveMsg.provider;
+            liveMsg.model = data.model_used || liveMsg.model;
+            liveMsg.elapsed_ms = Number(data.elapsed_ms || 0);
+            liveMsg.tools_used = normalizeCopilotTools(data.tools_executed || liveMsg.tools_used);
+            if (Array.isArray(data.react_steps) && data.react_steps.length > 0) {
+              liveMsg.react_steps = data.react_steps;
+            }
+            if (Array.isArray(data.evidence_cards) && data.evidence_cards.length > 0) {
+              liveMsg.evidence_cards = data.evidence_cards;
+            }
+            if (data.decision) liveMsg.decision = data.decision;
+            liveMsg.chained_followups = Number(data.chained_followups ?? liveMsg.chained_followups ?? 0);
+          } else if (evName === "error") {
+            liveMsg.is_streaming = false;
+            liveMsg.is_error = true;
+            liveMsg.content = `Erro no Copiloto IA: ${data.detail || "falha no stream SSE"}`;
+          }
+          renderCopilotMessages();
+        },
+        controller.signal
+      );
+      liveMsg.is_streaming = false;
     } catch (err) {
-      state.copilot.messages.push({
-        role: "assistant",
-        content: `Não foi possível obter resposta do Copiloto IA: ${err.message}`,
-        provider: "erro",
-        model: "",
-        elapsed_ms: 0,
-        tools_used: [],
-        created_at: new Date().toISOString(),
-        is_error: true,
-      });
-      showToast(`Erro no Copiloto IA: ${err.message}`);
+      liveMsg.is_streaming = false;
+      if (err && err.name === "AbortError") {
+        liveMsg.content = liveMsg.content
+          ? `${liveMsg.content}\n\n_(Streaming interrompido pelo usuário.)_`
+          : "Streaming interrompido pelo usuário.";
+      } else {
+        liveMsg.is_error = true;
+        liveMsg.provider = "erro";
+        liveMsg.content = `Não foi possível concluir o streaming SSE do Copiloto IA: ${err.message}`;
+        showToast(`Erro no streaming do Copiloto IA: ${err.message}`);
+      }
     } finally {
+      state.copilot.abortController = null;
       state.copilot.loading = false;
       renderCopilotMessages();
       if (inputEl) inputEl.focus();
