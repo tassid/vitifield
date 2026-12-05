@@ -1,0 +1,145 @@
+{
+  "suite": "VitiField Pro AI-11 benchmark cientifico",
+  "version": "6.11.0",
+  "generated_at": "2026-12-05T18:09:44.575653+00:00",
+  "host": {
+    "os": "Windows",
+    "machine": "AMD64",
+    "python": "3.13.6",
+    "cpu_count": 16
+  },
+  "binary_size_mb": 16.44,
+  "mcp_tools": 44,
+  "ml_models": {
+    "yield_cv_r2": 0.9955,
+    "yield_cv_mae_t_ha": 0.89,
+    "yield_samples": 30,
+    "disease_macro_roc_auc": 0.9955,
+    "disease_samples": 90,
+    "grade_a_models": 6,
+    "models_trained": 6,
+    "total_train_ms": 3.02,
+    "first_status_with_training_http_ms": 31.44,
+    "catalog_http_ms_mean": 19.09
+  },
+  "iot_anomalies": {
+    "readings": 660,
+    "stations": 7,
+    "detected_by_fault": {
+      "est-pico": true,
+      "est-congelado": true,
+      "est-deriva": true,
+      "est-faixa": true,
+      "est-lacuna": true
+    },
+    "recall": 1.0,
+    "false_positive_kinds_on_clean": {
+      "est-limpa-a": [],
+      "est-limpa-b": []
+    },
+    "clean_stations_specificity": true,
+    "reliability_scores": {
+      "est-congelado": 67.5,
+      "est-deriva": 75.0,
+      "est-lacuna": 93.87,
+      "est-faixa": 93.96,
+      "est-pico": 98.96,
+      "est-limpa-a": 100.0,
+      "est-limpa-b": 100.0
+    },
+    "engine_compute_us": 4089,
+    "scan_http_ms_mean": 21.34
+  },
+  "rag_bm25": {
+    "queries": 20,
+    "hit_at_1": 0.9,
+    "hit_at_3": 1.0,
+    "mrr": 0.9417,
+    "engine_us_mean": 127.9,
+    "http_ms_mean": 11.38,
+    "misses": [
+      {
+        "query": "quanto tempo de folha molhada a sarna precisa para infectar a macieira",
+        "expected": "kb-sarna-mills",
+        "got": [
+          "kb-sarna-manejo",
+          "kb-sarna-mills",
+          "kb-cobre"
+        ]
+      },
+      {
+        "query": "quantas horas abaixo de 7,2 graus a fuji precisa",
+        "expected": "kb-horas-frio",
+        "got": [
+          "safra:25",
+          "safra:29",
+          "kb-horas-frio"
+        ]
+      }
+    ]
+  },
+  "yolov8_decoder": {
+    "channels_first_1x5x8400": {
+      "detections": 2,
+      "suppressed_by_nms": 1,
+      "max_bbox_error_px": 0,
+      "decode_ms": 0.029,
+      "http_ms_mean": 9.03
+    },
+    "transposed_1x8400x5": {
+      "detections": 2,
+      "suppressed_by_nms": 1,
+      "max_bbox_error_px": 0,
+      "decode_ms": 0.023,
+      "http_ms_mean": 9.56
+    },
+    "invalid_shape_status": 400
+  },
+  "copilot_multi_tool": {
+    "tools_executed": [
+      "listar_alertas_ativos",
+      "consultar_clima_ao_vivo",
+      "diagnosticar_nos_edge",
+      "prever_produtividade_ml",
+      "prever_risco_doencas_ml"
+    ],
+    "distinct_tools": 5,
+    "citations": 3,
+    "reply_chars": 1402,
+    "http_ms": 607.86
+  },
+  "ram_before_load_mb": 17.68,
+  "concurrent_load": {
+    "workers": 24,
+    "requests": 1200,
+    "errors": 0,
+    "error_samples": [],
+    "wall_s": 0.552,
+    "throughput_rps": 2172.8,
+    "p50_ms": 10.07,
+    "p95_ms": 13.92,
+    "p99_ms": 21.84,
+    "max_ms": 26.34,
+    "per_route_p95_ms": {
+      "/api/v1/rag/search": 12.93,
+      "/api/v1/ai/status?probe=false": 12.49,
+      "/api/v1/ml/models": 13.07,
+      "/api/v1/ml/what-if": 18.43,
+      "/api/v1/ml/anomalies": 16.49,
+      "/api/v1/vision/onnx/decode-test": 12.28
+    }
+  },
+  "ram_after_load_mb": 20.0,
+  "checks": {
+    "r2_cv_above_0_95": true,
+    "roc_auc_above_0_90": true,
+    "anomaly_recall_100": true,
+    "anomaly_zero_false_positive": true,
+    "rag_hit3_at_least_0_9": true,
+    "yolo_bbox_error_le_1px": true,
+    "yolo_invalid_400": true,
+    "copilot_3_tools": true,
+    "load_zero_errors": true
+  },
+  "all_checks_passed": true
+}

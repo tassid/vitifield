@@ -1,5 +1,5 @@
 /* ==========================================================================
-   VitiField Pro v6.10 — Service Worker PWA (Offline no Vinhedo / Pomar)
+   VitiField Pro v6.11 — Service Worker PWA (Offline no Vinhedo / Pomar)
    - Cache-first para casca estática (/, /styles.css, /app.js, /ai_lab.js, /ai_anomaly.js, /ai_rag.js, /ai_status.js, /manifest.json, /icon.svg)
    - Network-first com fallback em cache para /api/v1/properties, /api/v1/parcels, /api/v1/meteo/season-chill, /api/v1/spray/windows, /api/v1/iot/edge/nodes, /api/v1/vision/history e /api/v1/ml/what-if/presets (presets do Laboratório de IA)
    - Nunca intercepta ou armazena em cache /api/v1/events/stream (SSE), /metrics, /api/v1/copilot/*, /api/v1/ai/*, /api/v1/vision/onnx/*, /api/v1/ml/* ou /api/v1/admin/*
@@ -7,8 +7,8 @@
 
 "use strict";
 
-const STATIC_CACHE = "vitifield-shell-v6.10";
-const DATA_CACHE = "vitifield-data-v6.10";
+const STATIC_CACHE = "vitifield-shell-v6.11";
+const DATA_CACHE = "vitifield-data-v6.11";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
