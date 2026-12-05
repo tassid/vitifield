@@ -4159,3 +4159,15 @@ button {
 .copilot-cite { display: grid; grid-template-columns: 30px 1fr; gap: 6px; font-size: 0.8rem; }
 .copilot-cite-rank { color: var(--amber-bright); }
 .copilot-cite-snippet { color: var(--text-muted); }
+
+/* ==========================================================================
+   Sprint AI-10 (v6.10) — Diagnóstico da IA Local
+   ========================================================================== */
+.lab-ais-grid { display: grid; grid-template-columns: 120px 1fr; gap: 14px; align-items: start; margin: 8px 0; }
+.lab-ais-checks { display: flex; flex-direction: column; gap: 6px; }
+.lab-ais-check { display: grid; grid-template-columns: 14px 1fr; gap: 8px; font-size: 0.82rem; align-items: start; }
+.lab-ais-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; background: var(--border-strong); }
+.lab-ais-check.is-ok .lab-ais-dot { background: var(--forest-bright); }
+.lab-ais-check.is-pending .lab-ais-dot { background: var(--amber-bright); }
+.lab-ais-fix { color: var(--amber-bright); font-size: 0.76rem; }
+@media (max-width: 720px) { .lab-ais-grid { grid-template-columns: 1fr; } }

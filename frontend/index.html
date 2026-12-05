@@ -1196,6 +1196,22 @@
             <div id="labRagDocList" class="ml-history-rows"></div>
           </details>
         </div>
+
+        <!-- Sprint AI-10: Diagnóstico da IA Local (Apple Silicon · Ollama · ONNX/CoreML) -->
+        <div class="card-block" id="labAiStatusSection">
+          <div class="block-head">
+            <h4>Diagnóstico da IA Local</h4>
+            <span class="lab-ano-series-ctrl">
+              <span class="mono muted-sm" id="labAiStatusTag">—</span>
+              <button type="button" class="btn-secondary" id="btnLabAiStatus">Verificar agora</button>
+            </span>
+          </div>
+          <div class="lab-ais-grid">
+            <div id="labAiStatusGauge" class="lab-ais-gauge"></div>
+            <div id="labAiStatusChecks" class="lab-ais-checks"><div class="muted-sm">Abra a aba para diagnosticar Ollama, ONNX/CoreML, modelos ML e índice RAG.</div></div>
+          </div>
+          <div id="labAiStatusModels" class="muted-sm"></div>
+        </div>
       </div>
 
       <!-- ABA 4: OTIMIZADOR VITIGEOSS -->      <div class="tab-panel" id="panel-optimizer" role="tabpanel">
@@ -2073,5 +2089,6 @@
     <script src="./ai_lab.js"></script>
     <script src="./ai_anomaly.js"></script>
     <script src="./ai_rag.js"></script>
+    <script src="./ai_status.js"></script>
 </body>
 </html>

@@ -30,6 +30,16 @@ pub fn extra_plan_steps(norm: &str, parcel_id_opt: Option<&str>) -> Vec<(String,
             "Consultando o RAG agronômico local (BM25 sobre base técnica, registros da fazenda e documentos) para fundamentar a resposta com citações.".to_string(),
         ));
     }
+    if contains_any(
+        norm,
+        &["ollama", "modelo local", "ia local", "diagnostico da ia", "status da ia", "apple silicon", "coreml", "neural engine", "llm local", "onnx"],
+    ) {
+        steps.push((
+            "diagnosticar_ia_local".to_string(),
+            json!({"probe_ollama": true}),
+            "Diagnosticando a pilha de IA local (Ollama, modelos baixados, ONNX/CoreML, acurácia ML e índice RAG).".to_string(),
+        ));
+    }
     steps
 }
 

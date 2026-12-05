@@ -251,5 +251,19 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
                 }
             }),
         ),
+        (
+            "/api/v1/ai/status".into(),
+            json!({
+                "get": {
+                    "tags": ["IA Local"],
+                    "summary": "Painel de diagnostico da IA local: plataforma (Apple Silicon), Ollama e modelos baixados, ONNX Runtime/CoreML, acuracia dos modelos ML, indice RAG, ultima varredura de sensores, MCP e checklist de prontidao 0-100 com proximos passos",
+                    "parameters": [{"name": "probe", "in": "query", "description": "false evita a sondagem de rede do Ollama", "schema": {"type": "boolean", "default": true}}],
+                    "responses": {
+                        "200": {"description": "Diagnostico completo"},
+                        "400": {"description": "Parametro probe invalido"}
+                    }
+                }
+            }),
+        ),
     ]
 }

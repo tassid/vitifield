@@ -70,6 +70,16 @@ pub fn ai_tool_schemas() -> Vec<Value> {
                 }
             }
         }),
+        json!({
+            "name": "diagnosticar_ia_local",
+            "description": "Diagnostica a pilha de IA local: plataforma (Apple Silicon M1-M4), servidor Ollama e modelos LLM baixados, modelo configurado, ONNX Runtime/CoreML e modelo YOLOv8, acuracia dos modelos ML (R2, ROC-AUC, notas), indice RAG BM25 e ultima varredura de sensores, com proximos passos.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "probe_ollama": {"type": "boolean", "default": true, "description": "Sondar o Ollama pela rede (timeout 600 ms); aceita tambem o alias probe"}
+                }
+            }
+        }),
     ]
 }
 
@@ -82,7 +92,7 @@ pub async fn execute_ai_tool(
     name: &str,
     args: &Value,
     db: &Database,
-    _http: &reqwest::Client,
+    http: &reqwest::Client,
     cfg: &AppConfig,
 ) -> Option<Result<Value, String>> {
     match name {
@@ -90,6 +100,7 @@ pub async fn execute_ai_tool(
         "simular_cenario_what_if" => Some(tool_what_if(args, db)),
         "detectar_anomalias_sensores" => Some(tool_anomalies(args, db)),
         "buscar_conhecimento_agronomico" => Some(tool_rag(args, db)),
+        "diagnosticar_ia_local" => Some(tool_ai_status(args, db, http, cfg).await),
         _ => None,
     }
 }
@@ -260,4 +271,64 @@ fn tool_rag(args: &Value, db: &Database) -> Result<Value, String> {
     v["citations"] = json!(resp.results.iter().map(|h| h.citation.clone()).collect::<Vec<_>>());
     v["copilot_card"] = card;
     Ok(v)
+}
+async fn tool_ai_status(args: &Value, db: &Database, http: &reqwest::Client, cfg: &AppConfig) -> Result<Value, String> {
+    let probe = args.get("probe_ollama").or_else(|| args.get("probe")).and_then(|v| v.as_bool()).unwrap_or(true);
+    let providers = if probe {
+        crate::services::copilot::detect_ai_providers(http, cfg).await
+    } else {
+        json!({"ollama": {"url": cfg.ollama_url, "reachable": Value::Null, "configured_model": cfg.ollama_model, "installed_models": []}})
+    };
+    let onnx = onnx_engine::probe_onnx_runtime_status(cfg);
+    let (ym, ds) = ml_lab::train_models_from_db(db)?;
+    let (ix, _) = rag::index_for(db);
+    let rs = ix.stats();
+    let platform = crate::controllers::ai_status::platform_info();
+    let ollama_ok = providers["ollama"]["reachable"].as_bool() == Some(true);
+    let installed: Vec<String> = providers["ollama"]["installed_models"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|m| m.as_str().map(ToString::to_string)).collect())
+        .unwrap_or_default();
+    let model_ready = installed.iter().any(|m| m == &cfg.ollama_model || m.starts_with(&format!("{}:", cfg.ollama_model)));
+    let mut steps = Vec::new();
+    if probe && !ollama_ok {
+        steps.push(format!("Inicie o Ollama ('ollama serve') ou rode scripts/setup_mac_ollama_ai.sh; URL atual {}", cfg.ollama_url));
+    }
+    if probe && ollama_ok && !model_ready {
+        steps.push(format!("Baixe o modelo configurado: ollama pull {}", cfg.ollama_model));
+    }
+    if !(onnx.model_exists && onnx.model_onnx_header_valid) {
+        steps.push("Gere models/vitifield_wgisd.onnx com ml_training/train_wgisd_yolov8_onnx.py e compile com --features onnx-coreml no Mac.".into());
+    }
+    let status = if (!probe || (ollama_ok && model_ready)) && onnx.model_exists { "ok" } else { "warning" };
+    let card = json!({
+        "category": "ia",
+        "title": "Diagnóstico da IA Local",
+        "status": status,
+        "summary": format!(
+            "{} {}: Ollama {}{}; ONNX {}; R² {:.4}; ROC-AUC {:.4}; RAG {} documentos",
+            platform["os"].as_str().unwrap_or("?"), platform["arch"].as_str().unwrap_or("?"),
+            if !probe { "não sondado" } else if ollama_ok { "ativo" } else { "inacessível" },
+            if ollama_ok { format!(" ({} modelo(s))", installed.len()) } else { String::new() },
+            if onnx.model_exists && onnx.model_onnx_header_valid { "pronto" } else { "sem modelo .onnx" },
+            ym.cv_metrics.r2, ds.macro_roc_auc, rs.documents
+        ),
+        "metrics": [
+            metric("Apple Silicon", if platform["apple_silicon"].as_bool() == Some(true) { "sim" } else { "não" }),
+            metric("Ollama", if ollama_ok { "ativo" } else { "inativo" }),
+            metric("R² Safra", format!("{:.4}", ym.cv_metrics.r2)),
+            metric("Docs RAG", rs.documents.to_string()),
+        ]
+    });
+    Ok(json!({
+        "platform": platform,
+        "ollama": providers["ollama"],
+        "configured_model_ready": model_ready,
+        "onnx": {"model_exists": onnx.model_exists, "model_valid": onnx.model_onnx_header_valid, "compiled_with_onnx": onnx.compiled_with_onnx_feature, "compiled_with_coreml": onnx.compiled_with_coreml_feature, "execution_provider": onnx.execution_provider_active},
+        "ml": {"yield_cv_r2": ym.cv_metrics.r2, "disease_macro_roc_auc": ds.macro_roc_auc},
+        "rag": {"documents": rs.documents, "chunks": rs.chunks, "vocabulary": rs.vocabulary},
+        "recommended_models": crate::controllers::ai_status::recommended_llms(),
+        "next_steps": steps,
+        "copilot_card": card
+    }))
 }
