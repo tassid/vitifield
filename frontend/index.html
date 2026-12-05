@@ -1105,6 +1105,54 @@
           </div>
           <div id="labWhatIfRunsList" class="ml-history-rows"></div>
         </div>
+
+        <!-- Sprint AI-8: Anomalias IoT & Confiabilidade das Estações -->
+        <div class="card-block" id="labAnomalySection">
+          <div class="block-head">
+            <h4>Anomalias IoT &amp; Confiabilidade das Estações</h4>
+            <span class="mono muted-sm" id="labAnoTag">MAD · pico · congelado · deriva Theil-Sen</span>
+          </div>
+          <div class="lab-ano-toolbar">
+            <label class="lab-field">Talhão
+              <select id="labAnoParcel"><option value="">Todas as estações</option></select>
+            </label>
+            <label class="lab-field">Janela
+              <select id="labAnoHours">
+                <option value="24">24 h</option>
+                <option value="72">72 h</option>
+                <option value="168" selected>7 dias</option>
+                <option value="720">30 dias</option>
+              </select>
+            </label>
+            <label class="lab-field">Severidade mínima
+              <select id="labAnoSeverity">
+                <option value="">Todas</option>
+                <option value="media">Média+</option>
+                <option value="alta">Alta+</option>
+                <option value="critica">Crítica</option>
+              </select>
+            </label>
+            <button type="button" class="btn-secondary" id="btnLabAnoRefresh">Analisar</button>
+            <button type="button" class="btn-primary" id="btnLabAnoScan" title="Grava a varredura e cria alertas de sensor (admin/agrônomo)">Varrer e gerar alertas</button>
+          </div>
+          <div class="kpi-grid" id="labAnoKpis"></div>
+          <div class="lab-ano-stations" id="labAnoStations"><div class="muted-sm">Abra a aba para analisar as séries IoT.</div></div>
+          <div class="vision-chart-box">
+            <div class="vision-chart-title">
+              <span id="labAnoSeriesTitle">Série da estação com anomalias marcadas</span>
+              <span class="lab-ano-series-ctrl">
+                <select id="labAnoStationSel"></select>
+                <select id="labAnoVarSel">
+                  <option value="temperature_c">Temperatura</option>
+                  <option value="relative_humidity_pct">Umidade relativa</option>
+                  <option value="soil_moisture_pct">Umidade do solo</option>
+                </select>
+              </span>
+            </div>
+            <div id="labAnoSeriesSvg" class="vision-svg-host"><div class="muted-sm">Selecione uma estação.</div></div>
+          </div>
+          <div id="labAnoList" class="ml-history-rows"></div>
+        </div>
       </div>
 
       <!-- ABA 4: OTIMIZADOR VITIGEOSS -->      <div class="tab-panel" id="panel-optimizer" role="tabpanel">
@@ -1980,5 +2028,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="./app.js"></script>
     <script src="./ai_lab.js"></script>
+    <script src="./ai_anomaly.js"></script>
 </body>
 </html>

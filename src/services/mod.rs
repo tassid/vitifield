@@ -1,4 +1,4 @@
-pub mod alerts;
+﻿pub mod alerts;
 pub mod backup;
 pub mod copilot;
 pub mod economics;
@@ -9,6 +9,8 @@ pub mod kml;
 pub mod lorawan;
 pub mod meteo;
 pub mod ml_disease;
+pub mod copilot_ext;
+pub mod ml_anomaly;
 pub mod ml_lab;
 pub mod ml_yield;
 pub mod onnx_engine;

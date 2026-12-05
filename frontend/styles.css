@@ -4014,3 +4014,114 @@ button {
   .lab-run-row { grid-template-columns: 1fr 1fr; }
   .lab-risk-row { grid-template-columns: 80px 1fr 56px; }
 }
+
+/* ==========================================================================
+   Sprint AI-8 (v6.8) — Anomalias IoT & Confiabilidade das Estações
+   ========================================================================== */
+.lab-ano-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.lab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.lab-field select {
+  min-width: 150px;
+}
+.lab-ano-stations {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.lab-ano-station {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+.lab-ano-station:hover,
+.lab-ano-station:focus-visible {
+  border-color: var(--border-strong);
+  outline: none;
+}
+.lab-ano-station-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.lab-ano-station-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.lab-ano-label {
+  font-size: 0.7rem;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+}
+.lab-ano-label-confiavel { color: var(--forest-bright); border-color: var(--forest-bright); }
+.lab-ano-label-atencao { color: var(--amber-bright); border-color: var(--amber-bright); }
+.lab-ano-label-nao_confiavel { color: var(--burgundy-bright); border-color: var(--burgundy-bright); }
+.lab-ano-vars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.lab-ano-var {
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+}
+.lab-ano-var-ok { color: var(--forest-bright); }
+.lab-ano-var-suspeito { color: var(--amber-bright); }
+.lab-ano-var-falha { color: var(--burgundy-bright); }
+.lab-ano-var-dados_insuficientes { color: var(--text-muted); }
+.lab-ano-series-ctrl {
+  display: inline-flex;
+  gap: 6px;
+}
+.lab-ano-row {
+  display: grid;
+  grid-template-columns: 70px 1fr auto auto;
+  gap: 10px;
+  align-items: start;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+.lab-sev {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-align: center;
+  border: 1px solid var(--border-strong);
+}
+.lab-sev-crit { color: #fff; background: var(--burgundy); border-color: var(--burgundy); }
+.lab-sev-high { color: var(--burgundy-bright); border-color: var(--burgundy-bright); }
+.lab-sev-med { color: var(--amber-bright); border-color: var(--amber-bright); }
+.lab-sev-low { color: var(--text-muted); }
+@media (max-width: 720px) {
+  .lab-ano-row { grid-template-columns: 60px 1fr; }
+}

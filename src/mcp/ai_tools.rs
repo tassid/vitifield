@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use crate::config::AppConfig;
 use crate::db::Database;
-use crate::services::{ml_lab, onnx_engine};
+use crate::services::{ml_anomaly, ml_lab, onnx_engine};
 
 pub fn ai_tool_schemas() -> Vec<Value> {
     vec![
@@ -42,6 +42,19 @@ pub fn ai_tool_schemas() -> Vec<Value> {
                 }
             }
         }),
+        json!({
+            "name": "detectar_anomalias_sensores",
+            "description": "Detecta anomalias nao-supervisionadas nos sensores IoT das estacoes (Z-score robusto MAD estilo Hampel, pico irreal, salto em degrau, sensor congelado, deriva Theil-Sen contra o consenso das estacoes, valor implausivel e lacuna de transmissao) e devolve escore de confiabilidade 0-100 por estacao. Somente leitura: nao grava varredura nem cria alertas.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "parcel_id": {"type": "string", "description": "Talhao (ex.: p2). Ausente = todas as estacoes"},
+                    "hours": {"type": "number", "minimum": 1, "maximum": 2160, "default": 168, "description": "Janela de analise em horas ate a leitura mais recente"},
+                    "severity_min": {"type": "string", "enum": ["baixa", "media", "alta", "critica"]},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 25}
+                }
+            }
+        }),
     ]
 }
 
@@ -60,6 +73,7 @@ pub async fn execute_ai_tool(
     match name {
         "listar_modelos_ml" => Some(tool_list_models(args, db, cfg)),
         "simular_cenario_what_if" => Some(tool_what_if(args, db)),
+        "detectar_anomalias_sensores" => Some(tool_anomalies(args, db)),
         _ => None,
     }
 }
@@ -147,6 +161,54 @@ fn tool_what_if(args: &Value, db: &Database) -> Result<Value, String> {
         ]
     });
     let mut v = serde_json::to_value(&resp).map_err(|e| e.to_string())?;
+    v["copilot_card"] = card;
+    Ok(v)
+}
+
+fn tool_anomalies(args: &Value, db: &Database) -> Result<Value, String> {
+    let sev = args.get("severity_min").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty());
+    if let Some(s) = sev {
+        if !ml_anomaly::SEVERITIES.contains(&s) {
+            return Err(format!("severity_min invalida '{s}'. Use baixa, media, alta ou critica."));
+        }
+    }
+    let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(25);
+    if limit == 0 || limit > 200 {
+        return Err("limit deve estar entre 1 e 200.".into());
+    }
+    let cfg = ml_anomaly::ScanRequest {
+        hours: args.get("hours").and_then(|v| v.as_f64()),
+        ..Default::default()
+    }
+    .to_config()?;
+    let pid = args.get("parcel_id").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty());
+    let mut rep = ml_anomaly::scan_database(db, pid, &cfg).map_err(|e| e.to_string())?;
+    ml_anomaly::filter_report(&mut rep, pid, None, sev, limit as usize);
+    let s = &rep.summary;
+    let status = if s.stations_unreliable > 0 || s.by_severity.get("critica").copied().unwrap_or(0) > 0 {
+        "critical"
+    } else if s.stations_attention > 0 || s.anomalies_total > 0 {
+        "warning"
+    } else {
+        "ok"
+    };
+    let card = json!({
+        "category": "iot",
+        "title": "Anomalias IoT & Confiabilidade das Estações",
+        "status": status,
+        "summary": format!(
+            "{} estação(ões), {} leituras: {} anomalia(s); confiabilidade média {:.1}/100; pior {} ({:.1})",
+            s.stations, s.readings_analyzed, s.anomalies_total, s.mean_reliability,
+            s.worst_station.clone().unwrap_or_else(|| "-".into()), s.worst_score
+        ),
+        "metrics": [
+            metric("Estações", s.stations.to_string()),
+            metric("Anomalias", s.anomalies_total.to_string()),
+            metric("Confiab. Média", format!("{:.1}", s.mean_reliability)),
+            metric("Não Confiáveis", s.stations_unreliable.to_string()),
+        ]
+    });
+    let mut v = serde_json::to_value(&rep).map_err(|e| e.to_string())?;
     v["copilot_card"] = card;
     Ok(v)
 }

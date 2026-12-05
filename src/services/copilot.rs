@@ -778,6 +778,17 @@ pub fn ai_lab_plan_steps(norm: &str, parcel_id_opt: Option<&str>) -> Vec<(String
             "Consultando o catálogo de modelos de IA com métricas de validação cruzada e nota de qualidade A-D.".to_string(),
         ));
     }
+    if contains_any(
+        norm,
+        &["anomalia", "sensor congelado", "sensor travado", "deriva", "sensor com defeito", "sensor defeituoso", "confiabilidade", "leitura estranha", "leituras estranhas", "pico irreal", "estacao confiavel", "sensores confiaveis"],
+    ) {
+        steps.push((
+            "detectar_anomalias_sensores".to_string(),
+            with_parcel(json!({"limit": 15})),
+            "Varrendo as séries IoT com Z-score robusto (MAD), detecção de pico, sensor congelado e deriva Theil-Sen para pontuar a confiabilidade das estações.".to_string(),
+        ));
+    }
+    steps.extend(crate::services::copilot_ext::extra_plan_steps(norm, parcel_id_opt));
     steps
 }
 

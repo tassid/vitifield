@@ -360,6 +360,24 @@ impl Database {
 
             CREATE INDEX IF NOT EXISTS idx_whatif_runs_created ON ml_whatif_runs (id DESC);
             CREATE INDEX IF NOT EXISTS idx_whatif_runs_scenario ON ml_whatif_runs (scenario_key, id DESC);
+
+            CREATE TABLE IF NOT EXISTS ml_anomaly_scans (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                scope TEXT NOT NULL,
+                readings_analyzed INTEGER NOT NULL,
+                stations_count INTEGER NOT NULL,
+                anomalies_count INTEGER NOT NULL,
+                critical_count INTEGER NOT NULL DEFAULT 0,
+                mean_reliability REAL NOT NULL,
+                worst_station TEXT NOT NULL DEFAULT '',
+                worst_score REAL NOT NULL DEFAULT 100,
+                stations_json TEXT NOT NULL,
+                compute_us INTEGER NOT NULL DEFAULT 0,
+                actor TEXT NOT NULL DEFAULT 'anonimo',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_anomaly_scans_created ON ml_anomaly_scans (id DESC);
             ",
         )
         .map_err(|e| format!("Erro criando schema: {e}"))?;
@@ -2405,6 +2423,7 @@ impl Database {
                 harvest_history: count_of("harvest_history"),
                 disease_observations: count_of("disease_observations"),
                 ml_whatif_runs: count_of("ml_whatif_runs"),
+                ml_anomaly_scans: count_of("ml_anomaly_scans"),
             },
         })
     }
@@ -3011,6 +3030,100 @@ impl Database {
             .map_err(|e| format!("Erro contando ml_whatif_runs: {e}"))?;
         Ok(c.max(0) as usize)
     }
+
+    // --- Sprint AI-8 (v6.8.0): Varreduras de anomalias IoT (ml_anomaly_scans) ---
+
+    pub fn insert_anomaly_scan(
+        &self,
+        rep: &crate::services::ml_anomaly::AnomalyReport,
+        scope: &str,
+        actor: &str,
+    ) -> Result<i64, String> {
+        let stations: Vec<serde_json::Value> = rep
+            .stations
+            .iter()
+            .map(|s| {
+                serde_json::json!({
+                    "station_id": s.station_id, "parcel_id": s.parcel_id, "readings": s.readings,
+                    "reliability_score": s.reliability_score, "reliability_label": s.reliability_label,
+                    "anomalies": s.anomalies
+                })
+            })
+            .collect();
+        let stations_json = serde_json::to_string(&stations).map_err(|e| e.to_string())?;
+        let critical = rep.anomalies.iter().filter(|a| a.severity == "critica").count() as i64;
+        let now = Utc::now().to_rfc3339();
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        conn.execute(
+            "INSERT INTO ml_anomaly_scans (
+                scope, readings_analyzed, stations_count, anomalies_count, critical_count,
+                mean_reliability, worst_station, worst_score, stations_json, compute_us, actor, created_at
+             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+            params![
+                scope,
+                rep.summary.readings_analyzed as i64,
+                rep.summary.stations as i64,
+                rep.summary.anomalies_total as i64,
+                critical,
+                rep.summary.mean_reliability,
+                rep.summary.worst_station.clone().unwrap_or_default(),
+                rep.summary.worst_score,
+                stations_json,
+                rep.compute_us as i64,
+                actor,
+                now
+            ],
+        )
+        .map_err(|e| format!("Erro inserindo ml_anomaly_scans: {e}"))?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    pub fn list_anomaly_scans(
+        &self,
+        limit: usize,
+    ) -> Result<Vec<crate::services::ml_anomaly::AnomalyScanOut>, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, scope, readings_analyzed, stations_count, anomalies_count, critical_count,
+                        mean_reliability, worst_station, worst_score, stations_json, compute_us, actor, created_at
+                 FROM ml_anomaly_scans ORDER BY id DESC LIMIT ?1",
+            )
+            .map_err(|e| format!("Erro prepare ml_anomaly_scans: {e}"))?;
+        let rows = stmt
+            .query_map(params![limit as i64], |r| {
+                let raw: String = r.get(9)?;
+                Ok(crate::services::ml_anomaly::AnomalyScanOut {
+                    id: r.get(0)?,
+                    scope: r.get(1)?,
+                    readings_analyzed: r.get(2)?,
+                    stations_count: r.get(3)?,
+                    anomalies_count: r.get(4)?,
+                    critical_count: r.get(5)?,
+                    mean_reliability: r.get(6)?,
+                    worst_station: r.get(7)?,
+                    worst_score: r.get(8)?,
+                    stations: serde_json::from_str(&raw).unwrap_or(serde_json::Value::Null),
+                    compute_us: r.get(10)?,
+                    actor: r.get(11)?,
+                    created_at: r.get(12)?,
+                })
+            })
+            .map_err(|e| format!("Erro query ml_anomaly_scans: {e}"))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.map_err(|e| format!("Erro row ml_anomaly_scans: {e}"))?);
+        }
+        Ok(out)
+    }
+
+    pub fn count_anomaly_scans(&self) -> Result<usize, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let c: i64 = conn
+            .query_row("SELECT COUNT(*) FROM ml_anomaly_scans", [], |r| r.get(0))
+            .map_err(|e| format!("Erro contando ml_anomaly_scans: {e}"))?;
+        Ok(c.max(0) as usize)
+    }
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -3041,6 +3154,7 @@ pub struct TableCountsRaw {
     pub harvest_history: usize,
     pub disease_observations: usize,
     pub ml_whatif_runs: usize,
+    pub ml_anomaly_scans: usize,
 }
 
 #[derive(Clone, Debug, serde::Serialize)]

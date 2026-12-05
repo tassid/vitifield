@@ -1,5 +1,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 #[derive(Clone)]
@@ -32,7 +33,22 @@ pub struct AppMetrics {
     pub ml_whatif_simulations_total: Arc<AtomicU64>,
     pub ml_models_catalog_queries_total: Arc<AtomicU64>,
     pub ml_models_retrains_total: Arc<AtomicU64>,
+    /// Contadores genericos das rotas de IA (Sprints AI-8+): nome Prometheus -> valor
+    pub ai_counters: Arc<Mutex<BTreeMap<&'static str, u64>>>,
 }
+
+/// Contadores de IA registrados (nome, descricao) — sempre exportados, mesmo zerados.
+pub const AI_COUNTERS: [(&str, &str); 9] = [
+    ("vitifield_ml_anomaly_scans_total", "Total de varreduras de anomalias IoT (MAD, pico, congelamento, deriva)."),
+    ("vitifield_ml_anomalies_detected_total", "Total de anomalias de sensores detectadas em varreduras."),
+    ("vitifield_ml_anomaly_alerts_total", "Total de alertas de sensor nao confiavel gerados pelas varreduras."),
+    ("vitifield_rag_searches_total", "Total de buscas BM25 no RAG agronomico local."),
+    ("vitifield_rag_documents_ingested_total", "Total de documentos adicionados ao indice RAG."),
+    ("vitifield_rag_index_rebuilds_total", "Total de reconstrucoes do indice BM25."),
+    ("vitifield_copilot_rag_citations_total", "Total de citacoes RAG injetadas no Copiloto IA."),
+    ("vitifield_ai_status_queries_total", "Total de consultas ao painel de diagnostico de IA (/api/v1/ai/status)."),
+    ("vitifield_ai_ollama_probes_total", "Total de sondagens do servidor Ollama local."),
+];
 
 impl AppMetrics {
     pub fn new() -> Self {
@@ -65,6 +81,7 @@ impl AppMetrics {
             ml_whatif_simulations_total: Arc::new(AtomicU64::new(0)),
             ml_models_catalog_queries_total: Arc::new(AtomicU64::new(0)),
             ml_models_retrains_total: Arc::new(AtomicU64::new(0)),
+            ai_counters: Arc::new(Mutex::new(BTreeMap::new())),
         }
     }
 
@@ -149,6 +166,40 @@ impl AppMetrics {
     }
     pub fn inc_ml_models_retrain(&self) {
         self.ml_models_retrains_total.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Incrementa um contador generico de IA registrado em `AI_COUNTERS`.
+    pub fn add_ai(&self, name: &'static str, n: u64) {
+        if let Ok(mut m) = self.ai_counters.lock() {
+            *m.entry(name).or_insert(0) += n;
+        }
+    }
+
+    pub fn ai_counter(&self, name: &str) -> u64 {
+        self.ai_counters
+            .lock()
+            .ok()
+            .and_then(|m| m.get(name).copied())
+            .unwrap_or(0)
+    }
+
+    /// Bloco Prometheus dos contadores genericos de IA + gauges adicionais `(nome, help, linhas)`.
+    pub fn render_ai_generic(&self, gauges: &[(&str, &str, Vec<String>)]) -> String {
+        let mut out = String::new();
+        for (name, help) in AI_COUNTERS.iter() {
+            out.push_str(&format!(
+                "# HELP {name} {help}\n# TYPE {name} counter\n{name} {}\n",
+                self.ai_counter(name)
+            ));
+        }
+        for (name, help, lines) in gauges {
+            out.push_str(&format!("# HELP {name} {help}\n# TYPE {name} gauge\n"));
+            for l in lines {
+                out.push_str(l);
+                out.push('\n');
+            }
+        }
+        out
     }
 
     /// Bloco Prometheus adicional do Laboratorio de IA (Sprints AI-7+), anexado ao /metrics.

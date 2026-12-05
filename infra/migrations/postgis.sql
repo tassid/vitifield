@@ -455,6 +455,26 @@ CREATE INDEX IF NOT EXISTS idx_whatif_runs_created
 CREATE INDEX IF NOT EXISTS idx_whatif_runs_scenario
     ON ml_whatif_runs (scenario_key, created_at DESC);
 
+-- 21. Varreduras de Anomalias IoT (v6.8.0 — Z-score robusto MAD, pico, congelamento, deriva Theil-Sen)
+CREATE TABLE IF NOT EXISTS ml_anomaly_scans (
+    id                 BIGSERIAL PRIMARY KEY,
+    scope              TEXT NOT NULL,
+    readings_analyzed  INTEGER NOT NULL CHECK (readings_analyzed >= 0),
+    stations_count     INTEGER NOT NULL CHECK (stations_count >= 0),
+    anomalies_count    INTEGER NOT NULL CHECK (anomalies_count >= 0),
+    critical_count     INTEGER NOT NULL DEFAULT 0 CHECK (critical_count >= 0),
+    mean_reliability   DOUBLE PRECISION NOT NULL CHECK (mean_reliability BETWEEN 0 AND 100),
+    worst_station      TEXT NOT NULL DEFAULT '',
+    worst_score        DOUBLE PRECISION NOT NULL DEFAULT 100 CHECK (worst_score BETWEEN 0 AND 100),
+    stations_json      JSONB NOT NULL,
+    compute_us         BIGINT NOT NULL DEFAULT 0,
+    actor              TEXT NOT NULL DEFAULT 'anonimo',
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_anomaly_scans_created
+    ON ml_anomaly_scans (created_at DESC);
+
 -- =============================================================================
 -- Seed ilustrativo independente (Vacaria/RS — Campos de Cima da Serra, 970 m)
 -- =============================================================================

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   VitiField Pro v6.7 — WebGIS (Laboratório de IA em ai_lab.js) · Copiloto IA ReAct Streaming SSE, Segurança, Hardware Edge AU915, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS & Governança (Rust)
+   VitiField Pro v6.8 — WebGIS (Laboratório de IA em ai_lab.js · Anomalias IoT em ai_anomaly.js) · Copiloto IA ReAct Streaming SSE, Segurança, Hardware Edge AU915, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS & Governança (Rust)
    Integra 100% com vitifield-rs v6.2.0:
      - Copiloto IA Agronômico com Streaming SSE (/api/v1/copilot/stream), Plano ReAct Encadeado Multi-Ferramenta, Cartões de Evidências & Veredito Operacional (/api/v1/ai/providers, /api/v1/copilot/chat, /api/v1/copilot/history)
      - Auditoria de Segurança & Prontidão de Produção (/api/v1/admin/security-audit + headers HTTP + RBAC hardening)

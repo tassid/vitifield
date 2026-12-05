@@ -1,7 +1,7 @@
 {
   "name": "VitiField Pro",
   "short_name": "VitiField",
-  "description": "Plataforma independente de fruticultura de precisão (uva e maçã) — WebGIS v6.7 PWA com Laboratório de IA & Simulador What-If, Classificador Probabilístico ML de Doenças & Estresse 72h (Logística L2 + Platt), Motor ML de Produtividade (Ridge + GBDS 5-Fold CV & IC 90%), Visão Avançada (Horsfall-Barratt), ONNX/CoreML, Copiloto IA ReAct SSE, Segurança, Hardware Edge v2, Calda Antideriva 72h, SQLite/PostGIS e MCP (41 tools).",
+  "description": "Plataforma independente de fruticultura de precisão (uva e maçã) — WebGIS v6.8 PWA com Laboratório de IA & Simulador What-If, Anomalias IoT com Confiabilidade por Estação, Classificador Probabilístico ML de Doenças & Estresse 72h (Logística L2 + Platt), Motor ML de Produtividade (Ridge + GBDS 5-Fold CV & IC 90%), Visão Avançada (Horsfall-Barratt), ONNX/CoreML, Copiloto IA ReAct SSE, Segurança, Hardware Edge v2, Calda Antideriva 72h, SQLite/PostGIS e MCP (42 tools).",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

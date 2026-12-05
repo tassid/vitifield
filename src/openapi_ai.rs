@@ -90,5 +90,80 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
                 }
             }),
         ),
+        (
+            "/api/v1/ml/anomalies".into(),
+            json!({
+                "get": {
+                    "tags": [tag],
+                    "summary": "Anomalias nao-supervisionadas dos sensores IoT (Z-score robusto MAD/Hampel, pico irreal, salto em degrau, sensor congelado, deriva Theil-Sen contra o consenso, valor implausivel, lacuna) e escore de confiabilidade 0-100 por estacao (somente leitura)",
+                    "parameters": [
+                        {"name": "parcel_id", "in": "query", "schema": {"type": "string"}},
+                        {"name": "kind", "in": "query", "schema": {"type": "string", "enum": ["fora_faixa_plausivel", "outlier_mad", "pico_irreal", "salto_degrau", "sensor_congelado", "deriva", "lacuna_transmissao"]}},
+                        {"name": "severity", "in": "query", "description": "Severidade minima", "schema": {"type": "string", "enum": ["baixa", "media", "alta", "critica"]}},
+                        {"name": "hours", "in": "query", "schema": {"type": "number", "minimum": 1, "maximum": 2160, "default": 168}},
+                        {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 2000, "default": 200}}
+                    ],
+                    "responses": {
+                        "200": {"description": "Resumo, estacoes com confiabilidade, anomalias e ultima varredura persistida"},
+                        "400": {"description": "Filtro invalido"},
+                        "404": {"description": "Parcela nao encontrada"}
+                    }
+                }
+            }),
+        ),
+        (
+            "/api/v1/ml/anomalies/scan".into(),
+            json!({
+                "post": {
+                    "tags": [tag],
+                    "security": [{"BearerJWT": []}],
+                    "summary": "Executa varredura de anomalias sobre o historico iot_readings (persiste em ml_anomaly_scans e cria alertas de sensor nao confiavel) ou sobre leituras inline (verificacao de qualidade pre-ingestao, sem persistencia). Requer admin ou agronomo",
+                    "requestBody": {"content": {"application/json": {"schema": {
+                        "type": "object",
+                        "properties": {
+                            "parcel_id": {"type": "string"},
+                            "hours": {"type": "number", "minimum": 1, "maximum": 2160, "default": 168},
+                            "mad_threshold": {"type": "number", "minimum": 2.5, "maximum": 10, "default": 3.5},
+                            "frozen_min_run": {"type": "integer", "minimum": 3, "maximum": 96, "default": 6},
+                            "drift_min_points": {"type": "integer", "minimum": 6, "maximum": 500, "default": 12},
+                            "persist": {"type": "boolean", "default": true},
+                            "create_alerts": {"type": "boolean", "default": true},
+                            "readings": {"type": "array", "maxItems": 5000, "items": {
+                                "type": "object",
+                                "required": ["parcel_id", "recorded_at", "temperature_c", "relative_humidity_pct", "soil_moisture_pct"],
+                                "properties": {
+                                    "parcel_id": {"type": "string"},
+                                    "recorded_at": {"type": "string", "format": "date-time"},
+                                    "temperature_c": {"type": "number"},
+                                    "relative_humidity_pct": {"type": "number"},
+                                    "soil_moisture_pct": {"type": "number"},
+                                    "leaf_wetness_hours": {"type": "number"},
+                                    "precipitation_mm": {"type": "number"},
+                                    "source": {"type": "string"}
+                                }
+                            }}
+                        }
+                    }}}},
+                    "responses": {
+                        "200": {"description": "Relatorio da varredura com scan_id e alertas criados"},
+                        "400": {"description": "Parametros ou leituras inline invalidos"},
+                        "401": {"description": "JWT obrigatorio"},
+                        "403": {"description": "Requer perfil admin ou agronomo"},
+                        "404": {"description": "Parcela nao encontrada"}
+                    }
+                }
+            }),
+        ),
+        (
+            "/api/v1/ml/anomalies/scans".into(),
+            json!({
+                "get": {
+                    "tags": [tag],
+                    "summary": "Historico de varreduras de anomalias persistidas (ml_anomaly_scans)",
+                    "parameters": [{"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 500, "default": 20}}],
+                    "responses": {"200": {"description": "Lista de varreduras"}, "400": {"description": "limit fora da faixa"}}
+                }
+            }),
+        ),
     ]
 }
