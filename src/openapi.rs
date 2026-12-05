@@ -550,6 +550,70 @@ pub fn build_openapi_spec() -> Value {
                     "responses": {"200": {"description": "Historico limpo"}}
                 }
             },
+            "/api/v1/ml/yield/history": {
+                "get": {
+                    "tags": ["Machine Learning Preditivo"],
+                    "summary": "Lista registros historicos de safras (harvest_history) com filtros por parcela e cultura, resumo por safra e modelo de CSV",
+                    "parameters": [
+                        {"name": "parcel_id", "in": "query", "schema": {"type": "string"}},
+                        {"name": "crop_type", "in": "query", "schema": {"type": "string", "enum": ["uva", "maca"]}},
+                        {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 2000, "default": 200}}
+                    ],
+                    "responses": {
+                        "200": {"description": "Historico de safras e estatisticas resumidas"},
+                        "400": {"description": "Parametros invalidos"},
+                        "404": {"description": "Parcela nao encontrada"}
+                    }
+                }
+            },
+            "/api/v1/ml/import-history-csv": {
+                "post": {
+                    "tags": ["Machine Learning Preditivo"],
+                    "security": [{"BearerJWT": []}],
+                    "summary": "Importa CSV de safras reais (delimitador ';' ou ',', suporta virgula decimal PT-BR) para harvest_history e re-treina automaticamente o modelo Ridge + GBDS (requer admin ou agronomo)",
+                    "parameters": [
+                        {"name": "replace_existing", "in": "query", "schema": {"type": "boolean", "default": false}}
+                    ],
+                    "responses": {
+                        "201": {"description": "Registros importados e modelo ML re-treinado com metricas 5-fold CV"},
+                        "400": {"description": "CSV vazio, cabecalho ausente ou nenhuma linha valida"},
+                        "401": {"description": "JWT obrigatorio"},
+                        "403": {"description": "Requer perfil admin ou agronomo"}
+                    }
+                }
+            },
+            "/api/v1/ml/yield/train": {
+                "post": {
+                    "tags": ["Machine Learning Preditivo"],
+                    "summary": "Treina e valida em 5-fold CV o motor de previsao de produtividade em Rust puro (Regressao Ridge L2 + Gradient Boosted Decision Stumps), retornando R2, MAE, RMSE, comparativo de modelos e importancia de variaveis",
+                    "responses": {
+                        "200": {"description": "Relatorio completo de treino, validacao cruzada 5-fold e importancia de variaveis"},
+                        "400": {"description": "Hiperparametros invalidos ou historico insuficiente (<5 registros)"}
+                    }
+                }
+            },
+            "/api/v1/ml/yield/predict": {
+                "get": {
+                    "tags": ["Machine Learning Preditivo"],
+                    "summary": "Preve produtividade (t/ha, toneladas totais e intervalo de confianca conformal 90% + explicabilidade aditiva) para uma parcela (?parcel_id=p1) ou para todas as parcelas cadastradas",
+                    "parameters": [
+                        {"name": "parcel_id", "in": "query", "schema": {"type": "string"}}
+                    ],
+                    "responses": {
+                        "200": {"description": "Previsoes de produtividade com IC 90% e contribuicoes por variavel"},
+                        "404": {"description": "Parcela nao encontrada"}
+                    }
+                },
+                "post": {
+                    "tags": ["Machine Learning Preditivo"],
+                    "summary": "Preve produtividade (t/ha + IC 90% + decomposicao aditiva) a partir de vetor de variaveis customizado ou overrides sobre uma parcela",
+                    "responses": {
+                        "200": {"description": "Previsao de produtividade calculada pelo modelo Ridge + GBDS"},
+                        "400": {"description": "Variaveis agronomicas fora da faixa fisica"},
+                        "404": {"description": "Parcela informada nao encontrada"}
+                    }
+                }
+            },
             "/api/v1/admin/backup": {
                 "post": {
                     "tags": ["Administracao & Backup"],
@@ -669,7 +733,7 @@ pub fn build_openapi_spec() -> Value {
             "/mcp": {
                 "post": {
                     "tags": ["Servidor MCP Nativo"],
-                    "summary": "Endpoint JSON-RPC 2.0 Streamable HTTP expondo 33 ferramentas agronomicas, Motor Neural ONNX/CoreML, Copiloto IA ReAct, Hardware Edge AU915, calda antideriva, seguranca, governanca e storage para agentes de IA",
+                    "summary": "Endpoint JSON-RPC 2.0 Streamable HTTP expondo 37 ferramentas agronomicas, ML Preditivo de Produtividade (Ridge + GBDS), Visao Avancada (Horsfall-Barratt), Motor Neural ONNX/CoreML, Copiloto IA ReAct, Hardware Edge AU915, calda antideriva, seguranca, governanca e storage para agentes de IA",
                     "responses": {"200": {"description": "Resposta JSON-RPC 2.0"}}
                 }
             }
@@ -683,7 +747,7 @@ pub fn render_docs_html() -> String {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VitiField Pro v6.3 — Documentacao Interativa OpenAPI 3.1</title>
+  <title>VitiField Pro v6.5 — Documentacao Interativa OpenAPI 3.1</title>
   <style>
     :root { --bg:#0e1412; --card:#151f1c; --border:#24352f; --text:#eef2ef; --muted:#9fb0a8; --accent:#35a177; --warn:#d4922a; }
     * { box-sizing:border-box; }

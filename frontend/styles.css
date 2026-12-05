@@ -3529,3 +3529,179 @@ button {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+
+/* --- Sprint AI-5 (v6.5): Motor ML Preditivo de Produtividade (Ridge + GBDS + 5-Fold CV + IC 90%) --- */
+.ml-kpi-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 12px;
+}
+
+.ml-compare-block {
+  border-left: 3px solid var(--forest-bright);
+}
+
+.ml-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ml-compare-card {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ml-compare-card.is-selected {
+  border-color: var(--forest-bright);
+  background: rgba(53, 161, 119, 0.09);
+}
+
+.ml-compare-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.ml-compare-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.ml-compare-stats strong {
+  color: var(--text);
+}
+
+.ml-crop-cv-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.ml-crop-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.ml-pred-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.ml-pred-card {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--forest-bright);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ml-pred-card.is-selected-parcel {
+  border-color: var(--amber);
+  border-left-color: var(--amber);
+}
+
+.ml-pred-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ml-pred-main {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--forest-bright);
+}
+
+.ml-pred-ci {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.ml-drivers-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.ml-driver-chip {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.ml-driver-chip.is-pos {
+  border-color: rgba(53, 161, 119, 0.55);
+  color: var(--forest-bright);
+}
+
+.ml-driver-chip.is-neg {
+  border-color: rgba(212, 82, 125, 0.55);
+  color: var(--burgundy-bright);
+}
+
+.ml-csv-card {
+  border-left: 3px solid var(--amber);
+}
+
+.ml-csv-actions {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.ml-history-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.ml-history-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  padding: 6px 9px;
+  font-size: 11px;
+}
+
+@media (max-width: 960px) {
+  .ml-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ml-compare-grid {
+    grid-template-columns: 1fr;
+  }
+}

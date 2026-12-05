@@ -1,8 +1,9 @@
 -- =============================================================================
--- VitiField Pro v6.4.0 — Schema Espacial PostgreSQL 16 + PostGIS 3.4
+-- VitiField Pro v6.5.0 — Schema Espacial PostgreSQL 16 + PostGIS 3.4
 -- Plataforma 100% própria e independente para fruticultura de clima temperado
--- (uva e maçã) — compatível com o modelo SQLite v6.4 + índices PostGIS/B-tree,
--- controle idempotente de migrações (schema_migrations), Copiloto IA e Visão Avançada (Horsfall-Barratt)
+-- (uva e maçã) — compatível com o modelo SQLite v6.5 + índices PostGIS/B-tree,
+-- controle idempotente de migrações (schema_migrations), Copiloto IA, Visão Avançada
+-- (Horsfall-Barratt) e Histórico de Safras para ML Preditivo (harvest_history)
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS postgis;
@@ -374,6 +375,33 @@ ALTER TABLE copilot_messages
 CREATE INDEX IF NOT EXISTS idx_copilot_messages_session_time
     ON copilot_messages (session_id, created_at DESC);
 
+-- 18. Histórico de Safras Reais para Motor ML Preditivo de Produtividade (v6.5.0 — Ridge + GBDS)
+CREATE TABLE IF NOT EXISTS harvest_history (
+    id                   BIGSERIAL PRIMARY KEY,
+    parcel_id            TEXT NOT NULL REFERENCES parcels(id) ON DELETE CASCADE,
+    season_year          INTEGER NOT NULL CHECK (season_year BETWEEN 1980 AND 2100),
+    crop_type            TEXT NOT NULL CHECK (crop_type IN ('uva', 'maca')),
+    cultivar             TEXT NOT NULL,
+    ndvi_mean            DOUBLE PRECISION NOT NULL CHECK (ndvi_mean BETWEEN 0.05 AND 0.99),
+    ndre_mean            DOUBLE PRECISION NOT NULL CHECK (ndre_mean BETWEEN 0.02 AND 0.95),
+    chilling_hours       DOUBLE PRECISION NOT NULL CHECK (chilling_hours >= 0),
+    gdd_accumulated      DOUBLE PRECISION NOT NULL CHECK (gdd_accumulated > 0),
+    rainfall_mm          DOUBLE PRECISION NOT NULL CHECK (rainfall_mm >= 0),
+    disease_severity_pct DOUBLE PRECISION NOT NULL DEFAULT 0.0 CHECK (disease_severity_pct BETWEEN 0 AND 100),
+    clusters_per_plant   DOUBLE PRECISION NOT NULL CHECK (clusters_per_plant > 0),
+    soil_moisture_pct    DOUBLE PRECISION NOT NULL CHECK (soil_moisture_pct BETWEEN 0 AND 100),
+    altitude_m           INTEGER NOT NULL CHECK (altitude_m BETWEEN 0 AND 3500),
+    actual_yield_t_ha    DOUBLE PRECISION NOT NULL CHECK (actual_yield_t_ha > 0),
+    source               TEXT NOT NULL DEFAULT 'seed_historico',
+    notes                TEXT NOT NULL DEFAULT '',
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_harvest_history_parcel_year
+    ON harvest_history (parcel_id, season_year DESC);
+CREATE INDEX IF NOT EXISTS idx_harvest_history_crop_year
+    ON harvest_history (crop_type, season_year DESC);
+
 -- =============================================================================
 -- Seed ilustrativo independente (Vacaria/RS — Campos de Cima da Serra, 970 m)
 -- =============================================================================
@@ -449,3 +477,18 @@ SELECT
     NOW() - INTERVAL '2 days',
     NOW() + INTERVAL '5 days'
 WHERE NOT EXISTS (SELECT 1 FROM field_logs LIMIT 1);
+
+INSERT INTO harvest_history (
+    parcel_id, season_year, crop_type, cultivar,
+    ndvi_mean, ndre_mean, chilling_hours, gdd_accumulated,
+    rainfall_mm, disease_severity_pct, clusters_per_plant,
+    soil_moisture_pct, altitude_m, actual_yield_t_ha, source, notes
+)
+SELECT * FROM (VALUES
+    ('p1', 2024, 'uva',  'Chardonnay',         0.80, 0.51, 452.0, 1545.0, 695.0, 2.0,  18.9, 29.1, 972, 11.85, 'seed_historico', 'Safra 2024 bom equilíbrio vegetativo'),
+    ('p2', 2024, 'uva',  'Cabernet Sauvignon', 0.75, 0.46, 490.0, 1565.0, 710.0, 4.1,  17.9, 28.4, 985, 10.95, 'seed_historico', 'Safra 2024 manejo VRA efetivo'),
+    ('p3', 2024, 'uva',  'Syrah',              0.82, 0.53, 435.0, 1560.0, 690.0, 1.9,  20.3, 29.6, 968, 12.75, 'seed_historico', 'Safra 2024 conduzida em lira com raleio'),
+    ('p4', 2024, 'maca', 'Gala',               0.79, 0.49, 675.0, 1385.0, 705.0, 3.2, 128.0, 29.4, 978, 49.10, 'seed_historico', 'Safra 2024 calibre uniforme'),
+    ('p5', 2024, 'maca', 'Fuji',               0.77, 0.48, 845.0, 1360.0, 700.0, 2.6, 140.0, 29.7, 992, 53.50, 'seed_historico', 'Safra 2024 tela antigranizo e frio pleno')
+) AS seed_rows
+WHERE NOT EXISTS (SELECT 1 FROM harvest_history LIMIT 1);

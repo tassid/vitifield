@@ -24,6 +24,9 @@ pub struct AppMetrics {
     pub vision_yolov8_decodes_total: Arc<AtomicU64>,
     pub vision_analytics_computed_total: Arc<AtomicU64>,
     pub vision_history_queries_total: Arc<AtomicU64>,
+    pub ml_yield_trains_total: Arc<AtomicU64>,
+    pub ml_yield_predictions_total: Arc<AtomicU64>,
+    pub ml_csv_imports_total: Arc<AtomicU64>,
 }
 
 impl AppMetrics {
@@ -49,6 +52,9 @@ impl AppMetrics {
             vision_yolov8_decodes_total: Arc::new(AtomicU64::new(0)),
             vision_analytics_computed_total: Arc::new(AtomicU64::new(0)),
             vision_history_queries_total: Arc::new(AtomicU64::new(0)),
+            ml_yield_trains_total: Arc::new(AtomicU64::new(0)),
+            ml_yield_predictions_total: Arc::new(AtomicU64::new(0)),
+            ml_csv_imports_total: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -109,6 +115,15 @@ impl AppMetrics {
     pub fn inc_vision_history(&self) {
         self.vision_history_queries_total.fetch_add(1, Ordering::Relaxed);
     }
+    pub fn inc_ml_yield_train(&self) {
+        self.ml_yield_trains_total.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn inc_ml_yield_predict(&self) {
+        self.ml_yield_predictions_total.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn inc_ml_csv_import(&self) {
+        self.ml_csv_imports_total.fetch_add(1, Ordering::Relaxed);
+    }
 
     #[allow(clippy::too_many_arguments)]
     pub fn render_prometheus(
@@ -122,6 +137,9 @@ impl AppMetrics {
         spray_plans_saved: usize,
         edge_nodes_count: usize,
         vision_logs_count: usize,
+        harvest_history_count: usize,
+        ml_yield_cv_r2: f64,
+        ml_yield_cv_rmse: f64,
         active_backend: &str,
         postgis_configured: bool,
         onnx_model_present: bool,
@@ -190,6 +208,15 @@ impl AppMetrics {
                 "# HELP vitifield_vision_history_queries_total Total de consultas ao historico temporal comparativo de visao computacional.\n",
                 "# TYPE vitifield_vision_history_queries_total counter\n",
                 "vitifield_vision_history_queries_total {}\n",
+                "# HELP vitifield_ml_yield_trains_total Total de treinos/validacoes cruzadas 5-fold do motor ML de produtividade (Ridge + GBDS).\n",
+                "# TYPE vitifield_ml_yield_trains_total counter\n",
+                "vitifield_ml_yield_trains_total {}\n",
+                "# HELP vitifield_ml_yield_predictions_total Total de previsoes de produtividade (t/ha + IC 90%) executadas pelo motor ML.\n",
+                "# TYPE vitifield_ml_yield_predictions_total counter\n",
+                "vitifield_ml_yield_predictions_total {}\n",
+                "# HELP vitifield_ml_csv_imports_total Total de importacoes CSV de safras historicas (harvest_history).\n",
+                "# TYPE vitifield_ml_csv_imports_total counter\n",
+                "vitifield_ml_csv_imports_total {}\n",
                 "# HELP vitifield_onnx_engine_info Metadados do motor neural ONNX Runtime e suporte CoreML compilados.\n",
                 "# TYPE vitifield_onnx_engine_info gauge\n",
                 "vitifield_onnx_engine_info{{feature_onnx=\"{}\",feature_coreml=\"{}\",model_present=\"{}\",model_valid=\"{}\"}} 1\n",
@@ -225,7 +252,16 @@ impl AppMetrics {
                 "vitifield_edge_nodes_total {}\n",
                 "# HELP vitifield_vision_logs_total Numero total de inspecoes de visao computacional armazenadas no historico.\n",
                 "# TYPE vitifield_vision_logs_total gauge\n",
-                "vitifield_vision_logs_total {}\n"
+                "vitifield_vision_logs_total {}\n",
+                "# HELP vitifield_harvest_history_total Numero total de registros historicos de safra armazenados em harvest_history.\n",
+                "# TYPE vitifield_harvest_history_total gauge\n",
+                "vitifield_harvest_history_total {}\n",
+                "# HELP vitifield_ml_yield_cv_r2 Coeficiente de determinacao R2 obtido na validacao cruzada 5-fold do modelo ML de produtividade.\n",
+                "# TYPE vitifield_ml_yield_cv_r2 gauge\n",
+                "vitifield_ml_yield_cv_r2 {:.4}\n",
+                "# HELP vitifield_ml_yield_cv_rmse_t_ha Erro quadratico medio RMSE (t/ha) na validacao cruzada 5-fold do modelo ML de produtividade.\n",
+                "# TYPE vitifield_ml_yield_cv_rmse_t_ha gauge\n",
+                "vitifield_ml_yield_cv_rmse_t_ha {:.2}\n"
             ),
             uptime_s,
             self.http_requests_total.load(Ordering::Relaxed),
@@ -247,6 +283,9 @@ impl AppMetrics {
             self.vision_yolov8_decodes_total.load(Ordering::Relaxed),
             self.vision_analytics_computed_total.load(Ordering::Relaxed),
             self.vision_history_queries_total.load(Ordering::Relaxed),
+            self.ml_yield_trains_total.load(Ordering::Relaxed),
+            self.ml_yield_predictions_total.load(Ordering::Relaxed),
+            self.ml_csv_imports_total.load(Ordering::Relaxed),
             cfg!(feature = "onnx"),
             cfg!(feature = "onnx-coreml"),
             onnx_model_present,
@@ -262,7 +301,10 @@ impl AppMetrics {
             audit_logs_count,
             spray_plans_saved,
             edge_nodes_count,
-            vision_logs_count
+            vision_logs_count,
+            harvest_history_count,
+            ml_yield_cv_r2,
+            ml_yield_cv_rmse
         )
     }
 }

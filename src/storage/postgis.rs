@@ -999,7 +999,8 @@ mod tests {
         assert!(plan.tables.iter().any(|t| t == "parcels"));
         assert!(plan.tables.iter().any(|t| t == "api_keys"));
         assert!(plan.tables.iter().any(|t| t == "audit_logs"));
-        assert!(plan.indexes.len() >= 10);
-        assert!(plan.seed_inserts >= 5);
+        assert!(plan.tables.iter().any(|t| t == "harvest_history"));
+        assert!(plan.indexes.len() >= 12);
+        assert!(plan.seed_inserts >= 6);
     }
 }

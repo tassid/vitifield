@@ -312,6 +312,63 @@ pub fn build_initial_react_plan(
     if contains_any(
         &norm,
         &[
+            "produtividade",
+            "previsao de safra",
+            "prever safra",
+            "t/ha",
+            "tonelada",
+            "ridge",
+            "boosting",
+            "decision stump",
+            "modelo ml",
+            "machine learning",
+            "intervalo de confianca",
+            "importancia de variaveis",
+            "r2",
+            "rmse",
+        ],
+    ) {
+        let mut p_args = json!({});
+        if let Some(pid) = parcel_id_opt.filter(|s| !s.trim().is_empty()) {
+            p_args["parcel_id"] = json!(pid);
+        }
+        push_unique_step(
+            &mut plan,
+            cap,
+            "prever_produtividade_ml",
+            p_args,
+            "Executando motor ML de produtividade em Rust puro (Ridge L2 + Gradient Boosted Decision Stumps) para prever t/ha e intervalo de confianca 90%.",
+            "plan",
+        );
+        if contains_any(
+            &norm,
+            &[
+                "r2",
+                "rmse",
+                "mae",
+                "5-fold",
+                "validacao cruzada",
+                "importancia",
+                "treinar",
+                "acuracia",
+                "ridge",
+                "boosting",
+            ],
+        ) {
+            push_unique_step(
+                &mut plan,
+                cap,
+                "treinar_modelo_produtividade_ml",
+                json!({}),
+                "Validando modelo Ridge + GBDS em 5-fold CV (R2, MAE, RMSE e importancia de variaveis).",
+                "plan",
+            );
+        }
+    }
+
+    if contains_any(
+        &norm,
+        &[
             "horsfall",
             "barratt",
             "visao",
@@ -551,6 +608,31 @@ fn summarize_tool_output(tool_name: &str, val: &Value) -> String {
                 .or_else(|| val["grade"].as_str())
                 .unwrap_or("N/D");
             format!("Auditoria de seguranca: {score}% ({level})")
+        }
+        "prever_produtividade_ml" => {
+            if let Some(pred) = val.get("prediction") {
+                let y = pred["predicted_yield_t_ha"].as_f64().unwrap_or(0.0);
+                let lo = pred["ci90_low_t_ha"].as_f64().unwrap_or(0.0);
+                let hi = pred["ci90_high_t_ha"].as_f64().unwrap_or(0.0);
+                let cv_r2 = val["model_cv"]["r2"].as_f64().unwrap_or(0.0);
+                format!(
+                    "Previsao ML Ridge+GBDS: {y:.2} t/ha (IC 90%: {lo:.2}-{hi:.2} t/ha; CV R2={cv_r2:.4})"
+                )
+            } else {
+                let n = val["count"].as_u64().unwrap_or(0);
+                let tons = val["predicted_total_tons"].as_f64().unwrap_or(0.0);
+                let cv_r2 = val["model_cv"]["r2"].as_f64().unwrap_or(0.0);
+                format!("Previsao ML de {n} parcela(s): {tons:.1} t totais (CV R2={cv_r2:.4})")
+            }
+        }
+        "treinar_modelo_produtividade_ml" => {
+            let r2 = val["cv_metrics"]["r2"].as_f64().unwrap_or(0.0);
+            let mae = val["cv_metrics"]["mae_t_ha"].as_f64().unwrap_or(0.0);
+            let rmse = val["cv_metrics"]["rmse_t_ha"].as_f64().unwrap_or(0.0);
+            let samples = val["sample_count"].as_u64().unwrap_or(0);
+            format!(
+                "Modelo Ridge+GBDS validado em 5-fold CV ({samples} registros): R2={r2:.4}, MAE={mae:.2} t/ha, RMSE={rmse:.2} t/ha"
+            )
         }
         _ => "Ferramenta executada com sucesso".to_string(),
     }
@@ -929,6 +1011,80 @@ pub fn build_evidence_card(
                         metric("Média Prod.", format!("{mean_y:.2} t/ha")),
                         metric("Sev. Dossel", format!("{mean_sev:.1}%")),
                         metric("Maior HB", format!("Grau {max_hb} ({top_sev_pid})")),
+                    ],
+                    duration_ms,
+                }
+            }
+            "prever_produtividade_ml" => {
+                let r2 = val["model_cv"]["r2"].as_f64().unwrap_or(0.0);
+                let rmse = val["model_cv"]["rmse_t_ha"].as_f64().unwrap_or(0.0);
+                if let Some(pred) = val.get("prediction") {
+                    let y = pred["predicted_yield_t_ha"].as_f64().unwrap_or(0.0);
+                    let lo = pred["ci90_low_t_ha"].as_f64().unwrap_or(0.0);
+                    let hi = pred["ci90_high_t_ha"].as_f64().unwrap_or(0.0);
+                    let tons = pred["predicted_total_tons"].as_f64().unwrap_or(0.0);
+                    let conf = pred["confidence_level"].as_str().unwrap_or("alta");
+                    let status = if conf == "extrapolacao" { "warning" } else { "ok" };
+                    CopilotEvidenceCard {
+                        id,
+                        step,
+                        tool_name: tool_name.into(),
+                        category: "ml".into(),
+                        title: format!("Previsão ML Produtividade ({parcel_id})"),
+                        status: status.into(),
+                        summary,
+                        metrics: vec![
+                            metric("Previsto", format!("{y:.2} t/ha")),
+                            metric("IC 90%", format!("{lo:.2}–{hi:.2} t/ha")),
+                            metric("Safra Est.", format!("{tons:.1} t")),
+                            metric("CV R² / RMSE", format!("{r2:.3} / {rmse:.2}")),
+                        ],
+                        duration_ms,
+                    }
+                } else {
+                    let count = val["count"].as_u64().unwrap_or(0);
+                    let tons = val["predicted_total_tons"].as_f64().unwrap_or(0.0);
+                    CopilotEvidenceCard {
+                        id,
+                        step,
+                        tool_name: tool_name.into(),
+                        category: "ml".into(),
+                        title: "Previsão ML Produtividade (Fazenda)".into(),
+                        status: "ok".into(),
+                        summary,
+                        metrics: vec![
+                            metric("Talhões", format!("{count}")),
+                            metric("Safra Total", format!("{tons:.1} t")),
+                            metric("CV R²", format!("{r2:.4}")),
+                            metric("CV RMSE", format!("{rmse:.2} t/ha")),
+                        ],
+                        duration_ms,
+                    }
+                }
+            }
+            "treinar_modelo_produtividade_ml" => {
+                let r2 = val["cv_metrics"]["r2"].as_f64().unwrap_or(0.0);
+                let mae = val["cv_metrics"]["mae_t_ha"].as_f64().unwrap_or(0.0);
+                let rmse = val["cv_metrics"]["rmse_t_ha"].as_f64().unwrap_or(0.0);
+                let samples = val["sample_count"].as_u64().unwrap_or(0);
+                let top_feat = val["feature_importance"]
+                    .as_array()
+                    .and_then(|a| a.first())
+                    .and_then(|f| f["agronomic_label"].as_str())
+                    .unwrap_or("—");
+                CopilotEvidenceCard {
+                    id,
+                    step,
+                    tool_name: tool_name.into(),
+                    category: "ml".into(),
+                    title: "Validação 5-Fold CV (Ridge + GBDS)".into(),
+                    status: if r2 >= 0.85 { "ok" } else { "warning" }.into(),
+                    summary,
+                    metrics: vec![
+                        metric("CV R²", format!("{r2:.4}")),
+                        metric("MAE / RMSE", format!("{mae:.2} / {rmse:.2} t/ha")),
+                        metric("Amostras", format!("{samples}")),
+                        metric("Top Variável", top_feat.to_string()),
                     ],
                     duration_ms,
                 }
@@ -1462,7 +1618,7 @@ pub async fn detect_ai_providers(http: &reqwest::Client, cfg: &AppConfig) -> Val
         },
         "local_router": {
             "available": true,
-            "mcp_tools_connected": 35,
+            "mcp_tools_connected": 37,
             "mode": "react_multi_tool_orchestrator_v2",
             "streaming_sse": true
         },

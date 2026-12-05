@@ -16,6 +16,7 @@ use crate::services::governance::{
     compute_audit_entry_hash, verify_audit_chain, NormalizedPropertyCreate, NormalizedPropertyUpdate,
     GENESIS_AUDIT_HASH,
 };
+use crate::services::ml_yield::{self, HarvestRecordIn, HarvestRecordOut};
 use crate::services::spray::{SavedSprayPlanOut, SprayPlanResult};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -287,6 +288,30 @@ impl Database {
             );
 
             CREATE INDEX IF NOT EXISTS idx_copilot_messages_session ON copilot_messages (session_id, id DESC);
+
+            CREATE TABLE IF NOT EXISTS harvest_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                parcel_id TEXT NOT NULL,
+                season_year INTEGER NOT NULL,
+                crop_type TEXT NOT NULL,
+                cultivar TEXT NOT NULL,
+                ndvi_mean REAL NOT NULL,
+                ndre_mean REAL NOT NULL,
+                chilling_hours REAL NOT NULL,
+                gdd_accumulated REAL NOT NULL,
+                rainfall_mm REAL NOT NULL,
+                disease_severity_pct REAL NOT NULL,
+                clusters_per_plant REAL NOT NULL,
+                soil_moisture_pct REAL NOT NULL,
+                altitude_m INTEGER NOT NULL,
+                actual_yield_t_ha REAL NOT NULL,
+                source TEXT NOT NULL DEFAULT 'seed_historico',
+                notes TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_harvest_history_parcel_year ON harvest_history (parcel_id, season_year DESC);
+            CREATE INDEX IF NOT EXISTS idx_harvest_history_crop_year ON harvest_history (crop_type, season_year DESC);
             ",
         )
         .map_err(|e| format!("Erro criando schema: {e}"))?;
@@ -609,6 +634,44 @@ impl Database {
                         .map_err(|e| format!("Erro seed vision_logs ({pid}): {e}"))?;
                     }
                 }
+            }
+        }
+
+        // Seed inicial de historico de safras (30 registros: 2020-2025 x 5 parcelas) para treino ML imediato (v6.5.0)
+        let harvest_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM harvest_history", [], |r| r.get(0))
+            .map_err(|e| format!("Erro contando harvest_history: {e}"))?;
+        if harvest_count == 0 {
+            for rec in ml_yield::default_seed_harvest_history() {
+                conn.execute(
+                    "INSERT INTO harvest_history (
+                        parcel_id, season_year, crop_type, cultivar,
+                        ndvi_mean, ndre_mean, chilling_hours, gdd_accumulated,
+                        rainfall_mm, disease_severity_pct, clusters_per_plant,
+                        soil_moisture_pct, altitude_m, actual_yield_t_ha,
+                        source, notes, created_at
+                     ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)",
+                    params![
+                        rec.parcel_id,
+                        rec.season_year,
+                        rec.crop_type,
+                        rec.cultivar,
+                        rec.ndvi_mean,
+                        rec.ndre_mean,
+                        rec.chilling_hours,
+                        rec.gdd_accumulated,
+                        rec.rainfall_mm,
+                        rec.disease_severity_pct,
+                        rec.clusters_per_plant,
+                        rec.soil_moisture_pct,
+                        rec.altitude_m,
+                        rec.actual_yield_t_ha,
+                        rec.source,
+                        rec.notes,
+                        now
+                    ],
+                )
+                .map_err(|e| format!("Erro seed harvest_history: {e}"))?;
             }
         }
         Ok(())
@@ -2249,6 +2312,7 @@ impl Database {
                 audit_logs: count_of("audit_logs"),
                 spray_plans: count_of("spray_plans"),
                 edge_nodes: count_of("edge_nodes"),
+                harvest_history: count_of("harvest_history"),
             },
         })
     }
@@ -2374,6 +2438,184 @@ impl Database {
             .map_err(|e| format!("Erro limpando copilot_messages: {e}"))?;
         Ok(n)
     }
+
+    // --- Sprint AI-5 (v6.5.0): Historico de Safras para ML Preditivo (harvest_history) ---
+
+    pub fn list_harvest_history(
+        &self,
+        parcel_id: Option<&str>,
+        crop_type: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<HarvestRecordOut>, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let lim = limit.clamp(1, 2000) as i64;
+        let map_row = |r: &rusqlite::Row<'_>| -> rusqlite::Result<HarvestRecordOut> {
+            Ok(HarvestRecordOut {
+                id: r.get(0)?,
+                parcel_id: r.get(1)?,
+                season_year: r.get(2)?,
+                crop_type: r.get(3)?,
+                cultivar: r.get(4)?,
+                ndvi_mean: r.get(5)?,
+                ndre_mean: r.get(6)?,
+                chilling_hours: r.get(7)?,
+                gdd_accumulated: r.get(8)?,
+                rainfall_mm: r.get(9)?,
+                disease_severity_pct: r.get(10)?,
+                clusters_per_plant: r.get(11)?,
+                soil_moisture_pct: r.get(12)?,
+                altitude_m: r.get(13)?,
+                actual_yield_t_ha: r.get(14)?,
+                source: r.get(15)?,
+                notes: r.get(16)?,
+                created_at: r.get(17)?,
+            })
+        };
+
+        let mut out = Vec::new();
+        match (parcel_id, crop_type) {
+            (Some(pid), Some(crop)) => {
+                let mut stmt = conn
+                    .prepare(
+                        "SELECT id, parcel_id, season_year, crop_type, cultivar, ndvi_mean, ndre_mean,
+                                chilling_hours, gdd_accumulated, rainfall_mm, disease_severity_pct,
+                                clusters_per_plant, soil_moisture_pct, altitude_m, actual_yield_t_ha,
+                                source, notes, created_at
+                         FROM harvest_history
+                         WHERE parcel_id = ?1 AND crop_type = ?2
+                         ORDER BY season_year DESC, id DESC LIMIT ?3",
+                    )
+                    .map_err(|e| format!("Erro prepare harvest_history (parcel+crop): {e}"))?;
+                let rows = stmt
+                    .query_map(params![pid, crop, lim], map_row)
+                    .map_err(|e| format!("Erro query harvest_history: {e}"))?;
+                for item in rows {
+                    out.push(item.map_err(|e| format!("Erro row harvest_history: {e}"))?);
+                }
+            }
+            (Some(pid), None) => {
+                let mut stmt = conn
+                    .prepare(
+                        "SELECT id, parcel_id, season_year, crop_type, cultivar, ndvi_mean, ndre_mean,
+                                chilling_hours, gdd_accumulated, rainfall_mm, disease_severity_pct,
+                                clusters_per_plant, soil_moisture_pct, altitude_m, actual_yield_t_ha,
+                                source, notes, created_at
+                         FROM harvest_history
+                         WHERE parcel_id = ?1
+                         ORDER BY season_year DESC, id DESC LIMIT ?2",
+                    )
+                    .map_err(|e| format!("Erro prepare harvest_history (parcel): {e}"))?;
+                let rows = stmt
+                    .query_map(params![pid, lim], map_row)
+                    .map_err(|e| format!("Erro query harvest_history: {e}"))?;
+                for item in rows {
+                    out.push(item.map_err(|e| format!("Erro row harvest_history: {e}"))?);
+                }
+            }
+            (None, Some(crop)) => {
+                let mut stmt = conn
+                    .prepare(
+                        "SELECT id, parcel_id, season_year, crop_type, cultivar, ndvi_mean, ndre_mean,
+                                chilling_hours, gdd_accumulated, rainfall_mm, disease_severity_pct,
+                                clusters_per_plant, soil_moisture_pct, altitude_m, actual_yield_t_ha,
+                                source, notes, created_at
+                         FROM harvest_history
+                         WHERE crop_type = ?1
+                         ORDER BY season_year DESC, id DESC LIMIT ?2",
+                    )
+                    .map_err(|e| format!("Erro prepare harvest_history (crop): {e}"))?;
+                let rows = stmt
+                    .query_map(params![crop, lim], map_row)
+                    .map_err(|e| format!("Erro query harvest_history: {e}"))?;
+                for item in rows {
+                    out.push(item.map_err(|e| format!("Erro row harvest_history: {e}"))?);
+                }
+            }
+            (None, None) => {
+                let mut stmt = conn
+                    .prepare(
+                        "SELECT id, parcel_id, season_year, crop_type, cultivar, ndvi_mean, ndre_mean,
+                                chilling_hours, gdd_accumulated, rainfall_mm, disease_severity_pct,
+                                clusters_per_plant, soil_moisture_pct, altitude_m, actual_yield_t_ha,
+                                source, notes, created_at
+                         FROM harvest_history
+                         ORDER BY season_year DESC, id DESC LIMIT ?1",
+                    )
+                    .map_err(|e| format!("Erro prepare harvest_history: {e}"))?;
+                let rows = stmt
+                    .query_map(params![lim], map_row)
+                    .map_err(|e| format!("Erro query harvest_history: {e}"))?;
+                for item in rows {
+                    out.push(item.map_err(|e| format!("Erro row harvest_history: {e}"))?);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn insert_harvest_records(
+        &self,
+        records: &[HarvestRecordIn],
+        replace_existing: bool,
+    ) -> Result<usize, String> {
+        let now = Utc::now().to_rfc3339();
+        let mut conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Erro iniciando transacao harvest_history: {e}"))?;
+        if replace_existing {
+            tx.execute("DELETE FROM harvest_history", [])
+                .map_err(|e| format!("Erro limpando harvest_history: {e}"))?;
+        }
+        let mut inserted = 0usize;
+        {
+            let mut stmt = tx
+                .prepare(
+                    "INSERT INTO harvest_history (
+                        parcel_id, season_year, crop_type, cultivar,
+                        ndvi_mean, ndre_mean, chilling_hours, gdd_accumulated,
+                        rainfall_mm, disease_severity_pct, clusters_per_plant,
+                        soil_moisture_pct, altitude_m, actual_yield_t_ha,
+                        source, notes, created_at
+                     ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)",
+                )
+                .map_err(|e| format!("Erro prepare insert harvest_history: {e}"))?;
+            for rec in records {
+                stmt.execute(params![
+                    rec.parcel_id,
+                    rec.season_year,
+                    rec.crop_type,
+                    rec.cultivar,
+                    rec.ndvi_mean,
+                    rec.ndre_mean,
+                    rec.chilling_hours,
+                    rec.gdd_accumulated,
+                    rec.rainfall_mm,
+                    rec.disease_severity_pct,
+                    rec.clusters_per_plant,
+                    rec.soil_moisture_pct,
+                    rec.altitude_m,
+                    rec.actual_yield_t_ha,
+                    rec.source,
+                    rec.notes,
+                    now
+                ])
+                .map_err(|e| format!("Erro inserindo harvest_history: {e}"))?;
+                inserted += 1;
+            }
+        }
+        tx.commit()
+            .map_err(|e| format!("Erro commit transacao harvest_history: {e}"))?;
+        Ok(inserted)
+    }
+
+    pub fn count_harvest_history(&self) -> Result<usize, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let c: i64 = conn
+            .query_row("SELECT COUNT(*) FROM harvest_history", [], |r| r.get(0))
+            .map_err(|e| format!("Erro contando harvest_history: {e}"))?;
+        Ok(c.max(0) as usize)
+    }
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -2401,6 +2643,7 @@ pub struct TableCountsRaw {
     pub audit_logs: usize,
     pub spray_plans: usize,
     pub edge_nodes: usize,
+    pub harvest_history: usize,
 }
 
 #[derive(Clone, Debug, serde::Serialize)]

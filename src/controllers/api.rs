@@ -1,4 +1,5 @@
 use std::convert::Infallible;
+use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use axum::{
@@ -34,7 +35,7 @@ use crate::models::{
 use crate::openapi;
 use crate::rate_limit::RateLimiter;
 use crate::services::{
-    alerts, backup, economics, edge, geo, governance, kml, lorawan, meteo, onnx_engine,
+    alerts, backup, economics, edge, geo, governance, kml, lorawan, meteo, ml_yield, onnx_engine,
     prescription, report, satellite, season, security, spray, vision, vision_analytics, vitigeoss,
 };
 use crate::storage::{
@@ -51,6 +52,7 @@ pub struct AppState {
     pub metrics: AppMetrics,
     pub auth_limiter: RateLimiter,
     pub iot_limiter: RateLimiter,
+    pub ml_yield_model: Arc<RwLock<Option<ml_yield::TrainedYieldModel>>>,
 }
 
 type ApiErr = (StatusCode, Json<Value>);
@@ -250,6 +252,13 @@ pub fn build_router(state: AppState) -> Router {
             "/api/v1/copilot/history",
             get(copilot_history).delete(copilot_clear_history),
         )
+        .route("/api/v1/ml/yield/history", get(ml_yield_history))
+        .route("/api/v1/ml/import-history-csv", post(ml_import_history_csv))
+        .route("/api/v1/ml/yield/train", post(ml_yield_train))
+        .route(
+            "/api/v1/ml/yield/predict",
+            get(ml_yield_predict_get).post(ml_yield_predict_post),
+        )
         .route("/mcp", post(mcp_http_endpoint))
         .with_state(state.clone());
 
@@ -282,6 +291,13 @@ async fn prometheus_metrics(State(st): State<AppState>) -> Response {
     let spray_plans_saved = st.db.count_spray_plans().unwrap_or(0);
     let edge_nodes_count = st.db.count_edge_nodes().unwrap_or(0);
     let vision_logs_count = st.db.count_vision_logs().unwrap_or(0);
+    let harvest_history_count = st.db.count_harvest_history().unwrap_or(0);
+    let (ml_yield_cv_r2, ml_yield_cv_rmse) = st
+        .ml_yield_model
+        .read()
+        .ok()
+        .and_then(|g| g.as_ref().map(|m| (m.cv_metrics.r2, m.cv_metrics.rmse_t_ha)))
+        .unwrap_or((0.0, 0.0));
     let onnx_file = onnx_engine::inspect_onnx_file(&st.cfg.onnx_model_path);
     let body = st.metrics.render_prometheus(
         parcels_count,
@@ -293,6 +309,9 @@ async fn prometheus_metrics(State(st): State<AppState>) -> Response {
         spray_plans_saved,
         edge_nodes_count,
         vision_logs_count,
+        harvest_history_count,
+        ml_yield_cv_r2,
+        ml_yield_cv_rmse,
         st.storage.active_backend().as_str(),
         st.storage.postgis().is_configured(),
         onnx_file.exists,
@@ -340,6 +359,7 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
     let spray_plans_count = st.db.count_spray_plans().unwrap_or(0);
     let edge_nodes_count = st.db.count_edge_nodes().unwrap_or(0);
     let vision_logs_count = st.db.count_vision_logs().unwrap_or(0);
+    let harvest_history_count = st.db.count_harvest_history().unwrap_or(0);
     let onnx_status = onnx_engine::probe_onnx_runtime_status(&st.cfg);
     Json(json!({
         "status": "ok",
@@ -380,6 +400,11 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "vision_history_api": "/api/v1/vision/history",
         "vision_calibration_api": "/api/v1/vision/calibration",
         "vision_analytics_scale": "Horsfall-Barratt (1945) 1-12 + cultivar yield calibration",
+        "ml_yield_predict_api": "/api/v1/ml/yield/predict",
+        "ml_yield_train_api": "/api/v1/ml/yield/train",
+        "ml_yield_history_api": "/api/v1/ml/yield/history",
+        "ml_import_history_csv_api": "/api/v1/ml/import-history-csv",
+        "ml_yield_engine": "Pure Rust Ridge L2 + Gradient Boosted Decision Stumps (5-fold CV + IC 90% conformal)",
         "onnx_feature_compiled": onnx_status.compiled_with_onnx_feature,
         "onnx_coreml_compiled": onnx_status.compiled_with_coreml_feature,
         "onnx_execution_provider": onnx_status.execution_provider_active,
@@ -392,7 +417,8 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "spray_plans_count": spray_plans_count,
         "edge_nodes_count": edge_nodes_count,
         "vision_logs_count": vision_logs_count,
-        "mcp_tools_count": 35,
+        "harvest_history_count": harvest_history_count,
+        "mcp_tools_count": 37,
         "mcp_transports": ["stdio (--mcp-stdio)", "streamable-http (POST /mcp)"],
         "default_coordinates": {"lat": st.cfg.default_lat, "lon": st.cfg.default_lon, "altitude_m": st.cfg.default_altitude_m}
     }))
@@ -2987,6 +3013,477 @@ async fn copilot_clear_history(
         "cleared": true,
         "session_id": q.session_id,
         "deleted_rows": deleted
+    })))
+}
+
+// --- Sprint AI-5 (v6.5.0): Motor de Machine Learning Preditivo de Produtividade (Rust Puro) ---
+
+fn train_and_cache_yield_model(
+    st: &AppState,
+    cfg: &ml_yield::YieldTrainingConfig,
+) -> Result<ml_yield::TrainedYieldModel, ApiErr> {
+    cfg.validate()
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    let records = st
+        .db
+        .list_harvest_history(None, None, 2000)
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let parcels = st
+        .db
+        .list_parcels()
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let model = ml_yield::train_yield_model(&records, &parcels, cfg)
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    if let Ok(mut guard) = st.ml_yield_model.write() {
+        *guard = Some(model.clone());
+    }
+    st.metrics.inc_ml_yield_train();
+    Ok(model)
+}
+
+fn ensure_trained_yield_model(st: &AppState) -> Result<ml_yield::TrainedYieldModel, ApiErr> {
+    if let Ok(guard) = st.ml_yield_model.read() {
+        if let Some(ref model) = *guard {
+            return Ok(model.clone());
+        }
+    }
+    train_and_cache_yield_model(st, &ml_yield::YieldTrainingConfig::default())
+}
+
+#[derive(Deserialize)]
+struct MlHistoryQuery {
+    parcel_id: Option<String>,
+    crop_type: Option<String>,
+    #[serde(default = "def_ml_history_limit")]
+    limit: usize,
+}
+fn def_ml_history_limit() -> usize {
+    200
+}
+
+async fn ml_yield_history(
+    State(st): State<AppState>,
+    Query(q): Query<MlHistoryQuery>,
+) -> Result<Json<Value>, ApiErr> {
+    if q.limit == 0 || q.limit > 2000 {
+        return Err(err_resp(
+            StatusCode::BAD_REQUEST,
+            "Parametro limit deve estar entre 1 e 2000.",
+        ));
+    }
+    let parcel_filter = q
+        .parcel_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    if let Some(ref pid) = parcel_filter {
+        if st
+            .db
+            .get_parcel(pid)
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
+            .is_none()
+        {
+            return Err(err_resp(
+                StatusCode::NOT_FOUND,
+                format!("Parcela '{pid}' nao encontrada."),
+            ));
+        }
+    }
+    let crop_filter = match q.crop_type.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(raw) => Some(
+            ml_yield::normalize_crop_type(raw)
+                .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?,
+        ),
+        None => None,
+    };
+
+    let records = st
+        .db
+        .list_harvest_history(parcel_filter.as_deref(), crop_filter.as_deref(), q.limit)
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let total_all = st
+        .db
+        .count_harvest_history()
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    let uva_vals: Vec<f64> = records
+        .iter()
+        .filter(|r| r.crop_type == "uva")
+        .map(|r| r.actual_yield_t_ha)
+        .collect();
+    let maca_vals: Vec<f64> = records
+        .iter()
+        .filter(|r| r.crop_type == "maca")
+        .map(|r| r.actual_yield_t_ha)
+        .collect();
+    let mean_of = |vals: &[f64]| -> f64 {
+        if vals.is_empty() {
+            0.0
+        } else {
+            ml_yield::round2(vals.iter().sum::<f64>() / vals.len() as f64)
+        }
+    };
+
+    Ok(Json(json!({
+        "count": records.len(),
+        "total_in_database": total_all,
+        "parcel_filter": parcel_filter,
+        "crop_filter": crop_filter,
+        "summary": {
+            "uva_records": uva_vals.len(),
+            "uva_mean_yield_t_ha": mean_of(&uva_vals),
+            "maca_records": maca_vals.len(),
+            "maca_mean_yield_t_ha": mean_of(&maca_vals)
+        },
+        "sample_csv": ml_yield::sample_harvest_csv(),
+        "records": records
+    })))
+}
+
+#[derive(Deserialize)]
+struct MlCsvImportQuery {
+    #[serde(default)]
+    replace_existing: bool,
+}
+
+#[derive(Deserialize)]
+struct MlCsvImportJsonBody {
+    csv_text: String,
+    #[serde(default)]
+    replace_existing: Option<bool>,
+}
+
+async fn ml_import_history_csv(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<MlCsvImportQuery>,
+    body: Bytes,
+) -> Result<(StatusCode, Json<Value>), ApiErr> {
+    let claims = extract_jwt(&headers, &st.cfg)?;
+    if claims.role != "admin" && claims.role != "agronomo" {
+        return Err(err_resp(
+            StatusCode::FORBIDDEN,
+            "Importacao de CSV de safras reais exige perfil 'admin' ou 'agronomo'.",
+        ));
+    }
+
+    let raw_str = String::from_utf8_lossy(&body).to_string();
+    let trimmed = raw_str.trim();
+    if trimmed.is_empty() {
+        return Err(err_resp(
+            StatusCode::BAD_REQUEST,
+            "Corpo CSV vazio. Envie text/csv ou JSON {\"csv_text\": \"...\"}.",
+        ));
+    }
+
+    let (csv_text, replace_existing) = if trimmed.starts_with('{') {
+        let parsed: MlCsvImportJsonBody = serde_json::from_str(trimmed).map_err(|e| {
+            err_resp(
+                StatusCode::BAD_REQUEST,
+                format!("JSON invalido para importacao de CSV: {e}"),
+            )
+        })?;
+        (
+            parsed.csv_text,
+            parsed.replace_existing.unwrap_or(q.replace_existing),
+        )
+    } else {
+        (raw_str, q.replace_existing)
+    };
+
+    let parcels = st
+        .db
+        .list_parcels()
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let outcome = ml_yield::parse_harvest_history_csv(&csv_text, &parcels)
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+
+    if replace_existing && outcome.valid_records.len() < 5 {
+        return Err(err_resp(
+            StatusCode::BAD_REQUEST,
+            format!(
+                "replace_existing=true exige pelo menos 5 registros validos no CSV para manter validacao cruzada 5-fold (recebidos: {}).",
+                outcome.valid_records.len()
+            ),
+        ));
+    }
+
+    let imported_count = st
+        .db
+        .insert_harvest_records(&outcome.valid_records, replace_existing)
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let total_history_records = st
+        .db
+        .count_harvest_history()
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    st.metrics.inc_ml_csv_import();
+
+    let model = train_and_cache_yield_model(&st, &ml_yield::YieldTrainingConfig::default())?;
+    let report = ml_yield::CsvImportReport {
+        imported_count,
+        rejected_count: outcome.rejected_rows.len(),
+        replace_existing,
+        delimiter_detected: outcome.delimiter.to_string(),
+        total_history_records,
+        rejected_rows: outcome.rejected_rows,
+        retrained_model: model.to_report(),
+    };
+
+    st.events.publish(
+        "ml_yield_retrained",
+        json!({
+            "type": "ml_yield_retrained",
+            "trigger": "csv_import",
+            "imported_count": imported_count,
+            "total_history_records": total_history_records,
+            "cv_r2": model.cv_metrics.r2,
+            "cv_rmse_t_ha": model.cv_metrics.rmse_t_ha
+        }),
+    );
+
+    record_audit(
+        &st,
+        &headers,
+        &claims.sub,
+        &claims.role,
+        "POST",
+        "/api/v1/ml/import-history-csv",
+        "ml.import_harvest_csv",
+        "harvest_history",
+        &model.model_id,
+        StatusCode::CREATED,
+        &format!(
+            "Importados {} registros de safra (replace={}) e modelo Ridge+GBDS re-treinado (CV R2={:.4}, RMSE={:.2} t/ha)",
+            imported_count, replace_existing, model.cv_metrics.r2, model.cv_metrics.rmse_t_ha
+        ),
+        json!({
+            "imported_count": imported_count,
+            "rejected_count": report.rejected_count,
+            "total_history_records": total_history_records,
+            "cv_r2": model.cv_metrics.r2,
+            "cv_rmse_t_ha": model.cv_metrics.rmse_t_ha
+        }),
+    );
+
+    Ok((
+        StatusCode::CREATED,
+        Json(serde_json::to_value(report).unwrap_or_else(|_| json!({}))),
+    ))
+}
+
+async fn ml_yield_train(State(st): State<AppState>, body: Bytes) -> Result<Json<Value>, ApiErr> {
+    let trimmed = String::from_utf8_lossy(&body).trim().to_string();
+    let cfg: ml_yield::YieldTrainingConfig = if trimmed.is_empty() || trimmed == "{}" {
+        ml_yield::YieldTrainingConfig::default()
+    } else {
+        serde_json::from_str(&trimmed).map_err(|e| {
+            err_resp(
+                StatusCode::BAD_REQUEST,
+                format!("JSON de configuracao ML invalido: {e}"),
+            )
+        })?
+    };
+
+    let model = train_and_cache_yield_model(&st, &cfg)?;
+    let report = model.to_report();
+
+    st.events.publish(
+        "ml_yield_retrained",
+        json!({
+            "type": "ml_yield_retrained",
+            "trigger": "manual_train",
+            "model_id": report.model_id,
+            "sample_count": report.sample_count,
+            "cv_r2": report.cv_metrics.r2,
+            "cv_rmse_t_ha": report.cv_metrics.rmse_t_ha
+        }),
+    );
+
+    Ok(Json(serde_json::to_value(report).unwrap_or_else(|_| json!({}))))
+}
+
+#[derive(Deserialize)]
+struct MlPredictQuery {
+    parcel_id: Option<String>,
+}
+
+fn build_parcel_prediction_live(
+    st: &AppState,
+    model: &ml_yield::TrainedYieldModel,
+    parcel: &crate::models::Parcel,
+    overrides: Option<&ml_yield::YieldPredictRequest>,
+) -> Result<ml_yield::YieldPredictionOut, ApiErr> {
+    let latest_vision_clusters = st
+        .db
+        .list_vision_logs_filtered(Some(&parcel.id), 1)
+        .ok()
+        .and_then(|v| v.into_iter().next())
+        .map(|l| l.clusters_per_plant)
+        .filter(|&c| c > 0.5);
+    let latest_soil = st
+        .db
+        .list_iot(50)
+        .ok()
+        .and_then(|v| v.into_iter().find(|r| r.parcel_id == parcel.id))
+        .map(|r| r.soil_moisture_pct);
+    let latest_hist = st
+        .db
+        .list_harvest_history(Some(&parcel.id), None, 1)
+        .ok()
+        .and_then(|v| v.into_iter().next());
+
+    let feat_input = ml_yield::build_live_feature_input_for_parcel(
+        parcel,
+        latest_vision_clusters,
+        latest_soil,
+        latest_hist.as_ref(),
+        overrides,
+    )
+    .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+
+    model
+        .predict(&feat_input, Some(parcel))
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))
+}
+
+async fn ml_yield_predict_get(
+    State(st): State<AppState>,
+    Query(q): Query<MlPredictQuery>,
+) -> Result<Json<Value>, ApiErr> {
+    let model = ensure_trained_yield_model(&st)?;
+    let pid_opt = q
+        .parcel_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    if let Some(pid) = pid_opt {
+        let parcel = st
+            .db
+            .get_parcel(pid)
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
+            .ok_or_else(|| {
+                err_resp(
+                    StatusCode::NOT_FOUND,
+                    format!("Parcela '{pid}' nao encontrada."),
+                )
+            })?;
+        let pred = build_parcel_prediction_live(&st, &model, &parcel, None)?;
+        st.metrics.inc_ml_yield_predict();
+        return Ok(Json(json!({
+            "mode": "single_parcel",
+            "model": model.to_report(),
+            "prediction": pred
+        })));
+    }
+
+    let parcels = st
+        .db
+        .list_parcels()
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let mut predictions = Vec::with_capacity(parcels.len());
+    let mut total_tons_est = 0.0_f64;
+    let mut total_tons_low = 0.0_f64;
+    let mut total_tons_high = 0.0_f64;
+    let mut total_area = 0.0_f64;
+
+    for p in &parcels {
+        let pred = build_parcel_prediction_live(&st, &model, p, None)?;
+        total_tons_est += pred.predicted_total_tons.unwrap_or(0.0);
+        total_tons_low += pred.ci90_total_tons_low.unwrap_or(0.0);
+        total_tons_high += pred.ci90_total_tons_high.unwrap_or(0.0);
+        total_area += p.area_ha;
+        predictions.push(pred);
+    }
+    st.metrics.inc_ml_yield_predict();
+
+    Ok(Json(json!({
+        "mode": "all_parcels",
+        "count": predictions.len(),
+        "farm_totals": {
+            "total_area_ha": ml_yield::round2(total_area),
+            "predicted_total_tons": ml_yield::round2(total_tons_est),
+            "ci90_total_tons_low": ml_yield::round2(total_tons_low),
+            "ci90_total_tons_high": ml_yield::round2(total_tons_high)
+        },
+        "model": model.to_report(),
+        "predictions": predictions
+    })))
+}
+
+async fn ml_yield_predict_post(
+    State(st): State<AppState>,
+    Json(req): Json<ml_yield::YieldPredictRequest>,
+) -> Result<Json<Value>, ApiErr> {
+    let model = ensure_trained_yield_model(&st)?;
+
+    if let Some(ref pid) = req.parcel_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let parcel = st
+            .db
+            .get_parcel(pid)
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
+            .ok_or_else(|| {
+                err_resp(
+                    StatusCode::NOT_FOUND,
+                    format!("Parcela '{pid}' nao encontrada."),
+                )
+            })?;
+        let pred = build_parcel_prediction_live(&st, &model, &parcel, Some(&req))?;
+        st.metrics.inc_ml_yield_predict();
+        return Ok(Json(json!({
+            "mode": "parcel_with_overrides",
+            "model": model.to_report(),
+            "prediction": pred
+        })));
+    }
+
+    // Vetor customizado sem parcela associada
+    let crop_type = ml_yield::normalize_crop_type(req.crop_type.as_deref().unwrap_or("uva"))
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    let cultivar = req
+        .cultivar
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| {
+            if crop_type == "maca" {
+                "Gala".to_string()
+            } else {
+                "Chardonnay".to_string()
+            }
+        });
+    let chill_req = req
+        .chilling_hours_req
+        .unwrap_or_else(|| ml_yield::default_chill_req_for(&crop_type, &cultivar));
+
+    let inp = ml_yield::YieldFeatureInput {
+        crop_type: crop_type.clone(),
+        cultivar,
+        ndvi_mean: req.ndvi_mean.unwrap_or(0.75),
+        ndre_mean: req.ndre_mean.unwrap_or(0.47),
+        chilling_hours: req.chilling_hours.unwrap_or(chill_req),
+        chilling_hours_req: chill_req,
+        gdd_accumulated: req
+            .gdd_accumulated
+            .unwrap_or(if crop_type == "maca" { 1380.0 } else { 1540.0 }),
+        rainfall_mm: req.rainfall_mm.unwrap_or(680.0),
+        disease_severity_pct: req.disease_severity_pct.unwrap_or(3.0),
+        clusters_per_plant: req
+            .clusters_per_plant
+            .unwrap_or(if crop_type == "maca" { 122.0 } else { 18.0 }),
+        soil_moisture_pct: req.soil_moisture_pct.unwrap_or(28.5),
+        altitude_m: req.altitude_m.unwrap_or(975),
+    };
+
+    let pred = model
+        .predict(&inp, None)
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    st.metrics.inc_ml_yield_predict();
+
+    Ok(Json(json!({
+        "mode": "custom_features",
+        "model": model.to_report(),
+        "prediction": pred
     })))
 }
 

@@ -9,8 +9,8 @@ use crate::models::{
     JsonRpcResponse, ParcelCreateIn,
 };
 use crate::services::{
-    alerts, backup, economics, edge, geo, governance, lorawan, meteo, onnx_engine, prescription,
-    report, satellite, season, security, spray, vision, vision_analytics, vitigeoss,
+    alerts, backup, economics, edge, geo, governance, lorawan, meteo, ml_yield, onnx_engine,
+    prescription, report, satellite, season, security, spray, vision, vision_analytics, vitigeoss,
 };
 use crate::storage::{snapshot::ExportStateOptions, StorageManager};
 
@@ -405,7 +405,7 @@ pub fn list_tools_schema() -> Value {
             },
             {
                 "name": "perguntar_copiloto_agronomico",
-                "description": "Envia uma pergunta agronomica simples ou composta ao Copiloto IA ReAct Multi-Ferramenta (Ollama Apple Silicon, OpenAI-compativel ou Router Local aterrado nas 35 ferramentas MCP), retornando resposta, passos ReAct encadeados, cartoes de evidencias estruturados e veredito operacional.",
+                "description": "Envia uma pergunta agronomica simples ou composta ao Copiloto IA ReAct Multi-Ferramenta (Ollama Apple Silicon, OpenAI-compativel ou Router Local aterrado nas 37 ferramentas MCP), retornando resposta, passos ReAct encadeados, cartoes de evidencias estruturados e veredito operacional.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -460,6 +460,37 @@ pub fn list_tools_schema() -> Value {
                         "parcel_id": {"type": "string"},
                         "property_id": {"type": "string"},
                         "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 60}
+                    }
+                }
+            },
+            {
+                "name": "prever_produtividade_ml",
+                "description": "Executa o motor de Machine Learning em Rust puro (Regressao Ridge L2 + Gradient Boosted Decision Stumps) treinado em harvest_history para prever produtividade (t/ha, toneladas totais, intervalo de confianca conformal 90% e contribuicoes aditivas por variavel) de uma parcela especifica ou de toda a propriedade.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "parcel_id": {"type": "string"},
+                        "ndvi_mean": {"type": "number", "minimum": 0.05, "maximum": 0.99},
+                        "ndre_mean": {"type": "number", "minimum": 0.02, "maximum": 0.95},
+                        "chilling_hours": {"type": "number", "minimum": 0, "maximum": 2500},
+                        "gdd_accumulated": {"type": "number", "minimum": 100, "maximum": 4500},
+                        "rainfall_mm": {"type": "number", "minimum": 20, "maximum": 3500},
+                        "disease_severity_pct": {"type": "number", "minimum": 0, "maximum": 100},
+                        "clusters_per_plant": {"type": "number", "minimum": 0.1, "maximum": 600},
+                        "soil_moisture_pct": {"type": "number", "minimum": 2, "maximum": 85}
+                    }
+                }
+            },
+            {
+                "name": "treinar_modelo_produtividade_ml",
+                "description": "Treina e avalia via validacao cruzada estratificada 5-fold o motor ML preditivo de produtividade em Rust puro (Ridge L2 + Gradient Boosted Decision Stumps) sobre harvest_history, retornando R2, MAE, RMSE, MAPE, comparativo Ridge vs GBDS vs Ensemble e ranking de importancia de variaveis.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "ridge_lambda": {"type": "number", "minimum": 0.001, "maximum": 1000.0, "default": 1.25},
+                        "n_estimators": {"type": "integer", "minimum": 1, "maximum": 300, "default": 48},
+                        "learning_rate": {"type": "number", "minimum": 0.001, "maximum": 1.0, "default": 0.10},
+                        "cv_folds": {"type": "integer", "minimum": 2, "maximum": 10, "default": 5}
                     }
                 }
             }
@@ -1202,6 +1233,145 @@ pub(crate) async fn execute_tool(
                 limit,
             );
             Ok(serde_json::to_value(report).map_err(|e| e.to_string())?)
+        }
+        "prever_produtividade_ml" => {
+            let records = db.list_harvest_history(None, None, 2000)?;
+            let parcels = db.list_parcels()?;
+            let model =
+                ml_yield::train_yield_model(&records, &parcels, &ml_yield::YieldTrainingConfig::default())?;
+            let overrides = ml_yield::YieldPredictRequest {
+                parcel_id: args
+                    .get("parcel_id")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(ToString::to_string),
+                crop_type: args
+                    .get("crop_type")
+                    .and_then(|v| v.as_str())
+                    .map(ToString::to_string),
+                cultivar: args
+                    .get("cultivar")
+                    .and_then(|v| v.as_str())
+                    .map(ToString::to_string),
+                ndvi_mean: args.get("ndvi_mean").and_then(|v| v.as_f64()),
+                ndre_mean: args.get("ndre_mean").and_then(|v| v.as_f64()),
+                chilling_hours: args.get("chilling_hours").and_then(|v| v.as_f64()),
+                chilling_hours_req: args.get("chilling_hours_req").and_then(|v| v.as_f64()),
+                gdd_accumulated: args.get("gdd_accumulated").and_then(|v| v.as_f64()),
+                rainfall_mm: args.get("rainfall_mm").and_then(|v| v.as_f64()),
+                disease_severity_pct: args.get("disease_severity_pct").and_then(|v| v.as_f64()),
+                clusters_per_plant: args.get("clusters_per_plant").and_then(|v| v.as_f64()),
+                soil_moisture_pct: args.get("soil_moisture_pct").and_then(|v| v.as_f64()),
+                altitude_m: args
+                    .get("altitude_m")
+                    .and_then(|v| v.as_i64())
+                    .map(|n| n as i32),
+            };
+
+            if let Some(ref pid) = overrides.parcel_id {
+                let parcel = db
+                    .get_parcel(pid)?
+                    .ok_or_else(|| format!("Parcela '{pid}' nao encontrada."))?;
+                let latest_vis = db
+                    .list_vision_logs_filtered(Some(pid), 1)
+                    .ok()
+                    .and_then(|v| v.into_iter().next())
+                    .map(|l| l.clusters_per_plant)
+                    .filter(|&c| c > 0.5);
+                let latest_soil = db
+                    .list_iot(50)
+                    .ok()
+                    .and_then(|v| v.into_iter().find(|r| r.parcel_id == *pid))
+                    .map(|r| r.soil_moisture_pct);
+                let latest_hist = db
+                    .list_harvest_history(Some(pid), None, 1)
+                    .ok()
+                    .and_then(|v| v.into_iter().next());
+                let inp = ml_yield::build_live_feature_input_for_parcel(
+                    &parcel,
+                    latest_vis,
+                    latest_soil,
+                    latest_hist.as_ref(),
+                    Some(&overrides),
+                )?;
+                let pred = model.predict(&inp, Some(&parcel))?;
+                return Ok(json!({
+                    "mode": "single_parcel",
+                    "model_cv": model.cv_metrics,
+                    "feature_importance_top3": model.feature_importance.iter().take(3).collect::<Vec<_>>(),
+                    "prediction": pred
+                }));
+            }
+
+            let mut preds = Vec::with_capacity(parcels.len());
+            let mut total_tons = 0.0_f64;
+            for p in &parcels {
+                let latest_vis = db
+                    .list_vision_logs_filtered(Some(&p.id), 1)
+                    .ok()
+                    .and_then(|v| v.into_iter().next())
+                    .map(|l| l.clusters_per_plant)
+                    .filter(|&c| c > 0.5);
+                let latest_soil = db
+                    .list_iot(50)
+                    .ok()
+                    .and_then(|v| v.into_iter().find(|r| r.parcel_id == p.id))
+                    .map(|r| r.soil_moisture_pct);
+                let latest_hist = db
+                    .list_harvest_history(Some(&p.id), None, 1)
+                    .ok()
+                    .and_then(|v| v.into_iter().next());
+                let inp = ml_yield::build_live_feature_input_for_parcel(
+                    p,
+                    latest_vis,
+                    latest_soil,
+                    latest_hist.as_ref(),
+                    None,
+                )?;
+                let pred = model.predict(&inp, Some(p))?;
+                total_tons += pred.predicted_total_tons.unwrap_or(0.0);
+                preds.push(pred);
+            }
+            Ok(json!({
+                "mode": "all_parcels",
+                "count": preds.len(),
+                "predicted_total_tons": ml_yield::round2(total_tons),
+                "model_cv": model.cv_metrics,
+                "feature_importance_top3": model.feature_importance.iter().take(3).collect::<Vec<_>>(),
+                "predictions": preds
+            }))
+        }
+        "treinar_modelo_produtividade_ml" => {
+            let def = ml_yield::YieldTrainingConfig::default();
+            let train_cfg = ml_yield::YieldTrainingConfig {
+                ridge_lambda: args
+                    .get("ridge_lambda")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(def.ridge_lambda),
+                n_estimators: args
+                    .get("n_estimators")
+                    .and_then(|v| v.as_u64())
+                    .map(|n| n as usize)
+                    .unwrap_or(def.n_estimators),
+                learning_rate: args
+                    .get("learning_rate")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(def.learning_rate),
+                l2_leaf_reg: args
+                    .get("l2_leaf_reg")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(def.l2_leaf_reg),
+                cv_folds: args
+                    .get("cv_folds")
+                    .and_then(|v| v.as_u64())
+                    .map(|n| n as usize)
+                    .unwrap_or(def.cv_folds),
+            };
+            let records = db.list_harvest_history(None, None, 2000)?;
+            let parcels = db.list_parcels()?;
+            let model = ml_yield::train_yield_model(&records, &parcels, &train_cfg)?;
+            Ok(serde_json::to_value(model.to_report()).map_err(|e| e.to_string())?)
         }
         other => Err(format!("Ferramenta MCP desconhecida: '{other}'.")),
     }

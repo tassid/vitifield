@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0E1412" />
-  <meta name="description" content="VitiField Pro v6.4 — Plataforma independente de fruticultura de precisão (uva e maçã) com Visão Computacional Avançada (produtividade calibrada por cultivar + escala Horsfall-Barratt 1-12 + histórico comparativo), Motor Neural ONNX Runtime (ort + CoreML Apple Silicon + YOLOv8 [1,5,8400]), Copiloto IA ReAct Streaming SSE (35 MCP tools), Auditoria de Segurança, Hardware Edge v2, Calda &amp; Deriva 72h, Dual-Backend SQLite/PostGIS, Multi-Propriedade, Horas de Frio, WebGIS, ROI, SSE e MCP." />
-  <title>VitiField Pro v6.3 — Plataforma Independente de Fruticultura de Precisão</title>
+  <meta name="description" content="VitiField Pro v6.5 — Plataforma independente de fruticultura de precisão (uva e maçã) com Motor ML Preditivo de Produtividade em Rust Puro (Regressão Ridge L2 + Gradient Boosted Decision Stumps + validação cruzada 5-fold + IC 90% conformal + importação CSV harvest_history), Visão Computacional Avançada (Horsfall-Barratt 1-12), ONNX Runtime / CoreML YOLOv8, Copiloto IA ReAct Streaming SSE (37 MCP tools), Segurança, Hardware Edge v2, Calda &amp; Deriva 72h, Dual-Backend SQLite/PostGIS, WebGIS PWA, OpenAPI e Prometheus." />
+  <title>VitiField Pro v6.5 — Plataforma Independente de Fruticultura de Precisão</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
@@ -31,7 +31,7 @@
           <h1>VitiField Pro</h1>
           <span class="region-tag">Vacaria/RS · Campos de Cima da Serra · 970 m</span>
         </div>
-        <p class="provenance-seal">Produto independente · Motor nativo Rust · WebGIS v6.4 — Visão Avançada (Produtividade &amp; Horsfall-Barratt), ONNX Runtime / CoreML YOLOv8, Copiloto IA ReAct Streaming SSE, Segurança &amp; Hardening, Hardware Edge AU915/MQTT, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS · PWA · SSE Live · OpenAPI · Prometheus · MCP (35 tools)</p>
+        <p class="provenance-seal">Produto independente · Motor nativo Rust · WebGIS v6.5 — ML Preditivo de Produtividade (Ridge + GBDS 5-Fold CV &amp; IC 90%), Visão Avançada (Produtividade &amp; Horsfall-Barratt), ONNX Runtime / CoreML YOLOv8, Copiloto IA ReAct Streaming SSE, Segurança &amp; Hardening, Hardware Edge AU915/MQTT, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS · PWA · SSE Live · OpenAPI · Prometheus · MCP (37 tools)</p>
       </div>
     </div>
 
@@ -354,6 +354,7 @@
         </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="satellite">Satélite STAC</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="vision">Visão IA</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="ml">ML Produtividade</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="optimizer">Otimizador</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="spray">Calda &amp; Deriva</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="edge">Hardware Edge</button>
@@ -538,6 +539,7 @@
                 <button type="button" class="copilot-prompt-chip" data-prompt="Como está o acúmulo sazonal de horas de frio?">Como está o acúmulo sazonal de horas de frio?</button>
                 <button type="button" class="copilot-prompt-chip" data-prompt="Posso colher a P3 hoje verificando a carência PHI?">Posso colher a P3 hoje verificando a carência PHI?</button>
                 <button type="button" class="copilot-prompt-chip" data-prompt="Qual a margem estimada e o ROI com 2 estações ESP32?">Qual a margem estimada e o ROI com 2 estações ESP32?</button>
+                <button type="button" class="copilot-prompt-chip" data-prompt="Qual a previsão ML de produtividade em t/ha com intervalo de confiança 90% e importância de variáveis?">Previsão ML de produtividade (t/ha · IC 90% · R²)</button>
                 <button type="button" class="copilot-prompt-chip" data-prompt="Resuma a saúde das estações edge e a segurança do sistema">Resuma a saúde das estações edge e a segurança do sistema</button>
               </div>
             </div>
@@ -733,6 +735,105 @@
           </div>
           <div id="visionDetectionsList" class="det-list"></div>
           <p class="helper-text" id="visionBenchmarkNote"></p>
+        </div>
+      </div>
+
+      <!-- ABA ML PRODUTIVIDADE (v6.5 — RIDGE L2 + GRADIENT BOOSTED DECISION STUMPS + 5-FOLD CV + IC 90% + CSV) -->
+      <div class="tab-panel" id="panel-ml" role="tabpanel">
+        <div class="panel-header">
+          <div>
+            <div class="alerts-title-wrap">
+              <h3>ML Preditivo de Produtividade (Rust Puro)</h3>
+              <span class="risk-pill mono" id="mlModelBadge">Ridge L2 + GBDS</span>
+            </div>
+            <p class="panel-sub">Regressão Ridge + Gradient Boosted Decision Stumps com validação cruzada 5-fold, importância de variáveis e intervalo de confiança conformal 90% (<code class="mono">/api/v1/ml/yield/*</code>)</p>
+          </div>
+          <div class="alerts-head-actions">
+            <button type="button" class="btn-primary btn-sm" id="btnMlRetrain" title="Executa treino completo + validação cruzada 5-fold em POST /api/v1/ml/yield/train">
+              Re-treinar 5-Fold CV
+            </button>
+            <button type="button" class="btn-secondary btn-sm" id="btnMlRefresh" title="Recarrega previsões e histórico harvest_history">
+              Atualizar
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-grid ml-kpi-grid" id="mlMetricsKpiGrid">
+          <div class="kpi-card"><span class="k-label">Carregando modelo ML...</span><strong class="k-val mono">—</strong></div>
+        </div>
+
+        <div class="card-block ml-compare-block">
+          <div class="block-head">
+            <h4>Comparativo de Modelos · Validação Cruzada 5-Fold (Out-of-Fold)</h4>
+            <span class="mono muted-sm" id="mlTrainMetaTag">—</span>
+          </div>
+          <div class="ml-compare-grid" id="mlModelCompareGrid"></div>
+          <div class="ml-crop-cv-strip mono" id="mlCropCvStrip"></div>
+        </div>
+
+        <div class="vision-charts-grid ml-charts-grid">
+          <div class="vision-chart-box">
+            <div class="vision-chart-title">
+              <span>Importância de Variáveis (<code class="mono">Ridge + GBDS</code>)</span>
+              <span class="mono muted-sm">soma = 100%</span>
+            </div>
+            <div id="mlFeatureImportanceSvg" class="vision-svg-host"></div>
+          </div>
+          <div class="vision-chart-box">
+            <div class="vision-chart-title">
+              <span>Previsão por Parcela + Intervalo de Confiança 90%</span>
+              <span class="mono muted-sm">t/ha vs baseline</span>
+            </div>
+            <div id="mlYieldRangeSvg" class="vision-svg-host"></div>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <div class="block-head">
+            <h4>Previsões de Safra por Talhão (t/ha · IC 90% · Explicabilidade Aditiva)</h4>
+            <span class="mono muted-sm" id="mlFarmTotalTag">—</span>
+          </div>
+          <div id="mlYieldPredictionsGrid" class="ml-pred-grid">
+            <div class="muted-sm">Calculando previsões ML para os talhões cadastrados...</div>
+          </div>
+        </div>
+
+        <div class="card-block ml-csv-card" id="mlCsvImportCard">
+          <div class="block-head">
+            <h4>Importar CSV de Safras Reais (<code class="mono">harvest_history</code>)</h4>
+            <button type="button" class="btn-ghost-sm" id="btnMlLoadSampleCsv">Carregar CSV Exemplo (2026)</button>
+          </div>
+          <p class="helper-text">
+            Envia para <code class="mono">POST /api/v1/ml/import-history-csv</code> (JWT admin/agrônomo), valida limites físicos, grava em <code class="mono">harvest_history</code> e re-treina o modelo automaticamente. Aceita delimitador <code class="mono">;</code> (vírgula decimal PT-BR) ou <code class="mono">,</code>.
+          </p>
+          <textarea id="mlCsvTextarea" class="code-input mono" rows="5" placeholder="parcel_id;season_year;crop_type;cultivar;ndvi_mean;ndre_mean;chilling_hours;gdd_accumulated;rainfall_mm;disease_severity_pct;clusters_per_plant;soil_moisture_pct;altitude_m;actual_yield_t_ha;notes"></textarea>
+          <div class="inline-actions ml-csv-actions">
+            <label class="file-pill">
+              <input type="file" id="mlCsvFileInput" accept=".csv,.txt" />
+              <span>Escolher .csv de safras</span>
+            </label>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="mlCsvReplaceCheck" />
+              <span>Substituir histórico existente</span>
+            </label>
+            <button type="button" class="btn-primary" id="btnMlImportCsv">Importar CSV &amp; Re-treinar (JWT)</button>
+          </div>
+          <div id="mlCsvResultBox" class="result-box hidden"></div>
+        </div>
+
+        <div class="card-block">
+          <div class="block-head">
+            <h4>Histórico de Safras Persistido (<code class="mono">harvest_history</code>)</h4>
+            <div class="inline-actions-compact">
+              <select id="mlHistoryCropFilter" class="select-sm" aria-label="Filtrar histórico de safras por cultura">
+                <option value="">Todas as culturas</option>
+                <option value="uva">Uva</option>
+                <option value="maca">Maçã</option>
+              </select>
+              <span class="mono muted-sm" id="mlHistoryCountTag">—</span>
+            </div>
+          </div>
+          <div id="mlHistoryList" class="ml-history-rows"></div>
         </div>
       </div>
 

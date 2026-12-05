@@ -146,6 +146,14 @@
     mcpRpcId: 1,
     lastGeeScript: "",
     lastMcpRaw: "",
+    mlYield: {
+      loaded: false,
+      model: null,
+      predictions: [],
+      farmTotals: null,
+      history: [],
+      sampleCsv: "",
+    },
     lastUploadedFileBytes: null,
     lastUploadedFileName: null,
     lastAnnotatedObjectUrl: null,
@@ -3199,6 +3207,17 @@
       setSseStatus("live", "SSE Live");
     });
 
+    es.addEventListener("ml_yield_retrained", (ev) => {
+      setSseStatus("live", "SSE Live");
+      const data = parseSseJson(ev) || {};
+      if (state.mlYield && state.mlYield.loaded) {
+        loadMlYieldAll(false).catch(() => {});
+      }
+      if (data.cv_r2 != null) {
+        showToast(`Modelo ML re-treinado (CV R²=${Number(data.cv_r2).toFixed(4)} · RMSE=${Number(data.cv_rmse_t_ha || 0).toFixed(2)} t/ha).`);
+      }
+    });
+
     es.addEventListener("alert", (ev) => {
       setSseStatus("live", "SSE Live");
       const data = parseSseJson(ev);
@@ -3535,6 +3554,44 @@
           inp.focus();
         }
       });
+    }
+
+    // Sprint AI-5 (v6.5): Motor ML Preditivo de Produtividade (Ridge + GBDS)
+    if ($("btnMlRetrain")) {
+      $("btnMlRetrain").addEventListener("click", () => retrainMlYieldModel());
+    }
+    if ($("btnMlRefresh")) {
+      $("btnMlRefresh").addEventListener("click", () => loadMlYieldAll(true));
+    }
+    if ($("btnMlLoadSampleCsv")) {
+      $("btnMlLoadSampleCsv").addEventListener("click", () => {
+        if ($("mlCsvTextarea") && state.mlYield.sampleCsv) {
+          $("mlCsvTextarea").value = state.mlYield.sampleCsv;
+          showToast("CSV exemplo de safras 2026 carregado (5 talhões).");
+        } else {
+          loadMlYieldHistory(false).then(() => {
+            if ($("mlCsvTextarea") && state.mlYield.sampleCsv) {
+              $("mlCsvTextarea").value = state.mlYield.sampleCsv;
+              showToast("CSV exemplo de safras 2026 carregado (5 talhões).");
+            }
+          });
+        }
+      });
+    }
+    if ($("mlCsvFileInput")) {
+      $("mlCsvFileInput").addEventListener("change", async (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const text = await file.text();
+        if ($("mlCsvTextarea")) $("mlCsvTextarea").value = text;
+        showToast(`Arquivo CSV "${file.name}" carregado. Clique em "Importar CSV & Re-treinar (JWT)".`);
+      });
+    }
+    if ($("btnMlImportCsv")) {
+      $("btnMlImportCsv").addEventListener("click", () => importMlHistoryCsv());
+    }
+    if ($("mlHistoryCropFilter")) {
+      $("mlHistoryCropFilter").addEventListener("change", () => loadMlYieldHistory(false));
     }
     if ($("btnRefreshAiProviders")) {
       $("btnRefreshAiProviders").addEventListener("click", () => loadAiProviders(true));
@@ -5355,6 +5412,9 @@
       loadOnnxStatus(false).catch(() => {});
       loadVisionHistory(false).catch(() => {});
     }
+    if (target === "ml") {
+      loadMlYieldAll(false).catch(() => {});
+    }
     if (target === "copilot") {
       updateCopilotParcelContextTag();
       loadAiProviders(false).catch(() => {});
@@ -6159,6 +6219,320 @@
       );
     } catch (err) {
       showToast(`Erro ao limpar histórico do Copiloto: ${err.message}`);
+    }
+  }
+
+  // --- Sprint AI-5 (v6.5): Motor ML Preditivo de Produtividade (Ridge L2 + GBDS · Rust Puro) ---
+  function renderMlFeatureImportanceSvg(items) {
+    const host = $("mlFeatureImportanceSvg");
+    if (!host) return;
+    const rows = Array.isArray(items) ? items.slice(0, 8) : [];
+    if (rows.length === 0) {
+      host.innerHTML = `<div class="muted-sm">Sem dados de importância de variáveis.</div>`;
+      return;
+    }
+    const maxPct = Math.max(10, ...rows.map((r) => Number(r.combined_importance_pct || 0)));
+    const rowH = 24;
+    const padTop = 8;
+    const width = 460;
+    const labelW = 195;
+    const barMaxW = width - labelW - 58;
+    const height = padTop + rows.length * rowH + 8;
+
+    const bars = rows
+      .map((item, idx) => {
+        const y = padTop + idx * rowH;
+        const pct = Number(item.combined_importance_pct || 0);
+        const w = Math.max(4, (pct / maxPct) * barMaxW);
+        const color =
+          item.direction === "negativo"
+            ? "#c4426d"
+            : item.direction === "nao_linear"
+              ? "#d4922a"
+              : "#35a177";
+        const shortLabel =
+          String(item.agronomic_label || item.feature_key).length > 29
+            ? `${String(item.agronomic_label).slice(0, 28)}…`
+            : String(item.agronomic_label || item.feature_key);
+        return `
+          <g>
+            <text x="4" y="${y + 14}" fill="currentColor" font-size="10.5" opacity="0.88">${escapeHtml(shortLabel)}</text>
+            <rect x="${labelW}" y="${y + 4}" width="${barMaxW}" height="12" rx="3" fill="currentColor" opacity="0.08" />
+            <rect x="${labelW}" y="${y + 4}" width="${w.toFixed(1)}" height="12" rx="3" fill="${color}" />
+            <text x="${(labelW + barMaxW + 6).toFixed(1)}" y="${y + 14}" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600">${pct.toFixed(1)}%</text>
+          </g>
+        `;
+      })
+      .join("");
+
+    host.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Gráfico de importância de variáveis ML">${bars}</svg>`;
+  }
+
+  function renderMlYieldRangeSvg(predictions) {
+    const host = $("mlYieldRangeSvg");
+    if (!host) return;
+    const rows = Array.isArray(predictions) ? predictions : [];
+    if (rows.length === 0) {
+      host.innerHTML = `<div class="muted-sm">Nenhuma previsão de parcela disponível.</div>`;
+      return;
+    }
+    const maxVal = Math.max(15, ...rows.map((p) => Number(p.ci90_high_t_ha || p.predicted_yield_t_ha || 0))) * 1.08;
+    const rowH = 30;
+    const padTop = 10;
+    const width = 460;
+    const labelW = 128;
+    const trackW = width - labelW - 72;
+    const height = padTop + rows.length * rowH + 16;
+
+    const toX = (val) => labelW + (Math.max(0, Number(val || 0)) / maxVal) * trackW;
+
+    const itemsSvg = rows
+      .map((p, idx) => {
+        const y = padTop + idx * rowH;
+        const xLo = toX(p.ci90_low_t_ha);
+        const xHi = toX(p.ci90_high_t_ha);
+        const xPred = toX(p.predicted_yield_t_ha);
+        const xBase = p.baseline_yield_t_ha != null ? toX(p.baseline_yield_t_ha) : null;
+        const isApple = p.crop_type === "maca";
+        const accent = isApple ? "#d4922a" : "#35a177";
+        const lbl = `${p.parcel_code || p.parcel_id || "—"} (${String(p.cultivar || "").slice(0, 10)})`;
+        return `
+          <g>
+            <text x="4" y="${y + 16}" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="10.2" opacity="0.9">${escapeHtml(lbl)}</text>
+            <line x1="${labelW}" y1="${y + 13}" x2="${labelW + trackW}" y2="${y + 13}" stroke="currentColor" stroke-opacity="0.14" stroke-width="2" />
+            <rect x="${xLo.toFixed(1)}" y="${y + 7}" width="${Math.max(4, xHi - xLo).toFixed(1)}" height="12" rx="4" fill="${accent}" fill-opacity="0.28" stroke="${accent}" stroke-width="1.2" />
+            ${xBase != null ? `<line x1="${xBase.toFixed(1)}" y1="${y + 5}" x2="${xBase.toFixed(1)}" y2="${y + 21}" stroke="#9fb0a8" stroke-dasharray="2,2" stroke-width="1.5" />` : ""}
+            <circle cx="${xPred.toFixed(1)}" cy="${y + 13}" r="4.2" fill="${accent}" />
+            <text x="${(labelW + trackW + 6).toFixed(1)}" y="${y + 16}" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="10.2" font-weight="600">${Number(p.predicted_yield_t_ha || 0).toFixed(1)} t/ha</text>
+          </g>
+        `;
+      })
+      .join("");
+
+    host.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Intervalos de confiança 90% de produtividade por parcela">${itemsSvg}</svg>`;
+  }
+
+  function renderMlYieldModel(model) {
+    if (!model) return;
+    const cv = model.cv_metrics || {};
+    const kpiGrid = $("mlMetricsKpiGrid");
+    if (kpiGrid) {
+      kpiGrid.innerHTML = `
+        <div class="kpi-card kpi-highlight">
+          <span class="k-label">CV R² (${model.config?.cv_folds || 5}-Fold OOF)</span>
+          <strong class="k-val mono">${Number(cv.r2 || 0).toFixed(4)}</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="k-label">MAE / RMSE (t/ha)</span>
+          <strong class="k-val mono">${Number(cv.mae_t_ha || 0).toFixed(2)} / ${Number(cv.rmse_t_ha || 0).toFixed(2)}</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="k-label">Cobertura IC 90% (OOF)</span>
+          <strong class="k-val mono">${Number(model.ci90_coverage_oof_pct || 0).toFixed(1)}%</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="k-label">Safras / Tempo Treino</span>
+          <strong class="k-val mono">${model.sample_count || 0} reg · ${Number(model.train_elapsed_ms || 0).toFixed(2)} ms</strong>
+        </div>
+      `;
+    }
+    if ($("mlModelBadge")) {
+      $("mlModelBadge").textContent = `Ridge + ${model.stumps_fitted || 0} Stumps · R² ${Number(cv.r2 || 0).toFixed(3)}`;
+    }
+    if ($("mlTrainMetaTag")) {
+      const seasons = Array.isArray(model.seasons_covered) ? model.seasons_covered : [];
+      const rangeStr = seasons.length ? `${seasons[0]}–${seasons[seasons.length - 1]}` : "—";
+      $("mlTrainMetaTag").textContent = `Safras ${rangeStr} · λ=${model.config?.ridge_lambda ?? 1.25} · η=${model.config?.learning_rate ?? 0.1}`;
+    }
+
+    const compGrid = $("mlModelCompareGrid");
+    if (compGrid) {
+      const rows = Array.isArray(model.model_comparison) ? model.model_comparison : [];
+      compGrid.innerHTML = rows
+        .map(
+          (m) => `
+          <div class="ml-compare-card ${m.is_selected ? "is-selected" : ""}">
+            <div class="ml-compare-head">
+              <span>${escapeHtml(m.label || m.model_name)}</span>
+              ${m.is_selected ? `<span class="status-badge st-active mono">Ativo</span>` : ""}
+            </div>
+            <div class="ml-compare-stats mono">
+              <span>R² <strong>${Number(m.r2 || 0).toFixed(4)}</strong></span>
+              <span>MAE <strong>${Number(m.mae_t_ha || 0).toFixed(2)}</strong></span>
+              <span>RMSE <strong>${Number(m.rmse_t_ha || 0).toFixed(2)}</strong></span>
+              <span>MAPE <strong>${Number(m.mape_pct || 0).toFixed(1)}%</strong></span>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    const cropStrip = $("mlCropCvStrip");
+    if (cropStrip && model.cv_by_crop) {
+      const pills = Object.entries(model.cv_by_crop).map(([crop, m]) => {
+        const q90 = model.conformal_q90_by_crop ? model.conformal_q90_by_crop[crop] : model.conformal_q90_global_t_ha;
+        return `<span class="ml-crop-pill">${escapeHtml(crop.toUpperCase())}: R²=${Number(m.r2 || 0).toFixed(3)} · MAE=${Number(m.mae_t_ha || 0).toFixed(2)} · RMSE=${Number(m.rmse_t_ha || 0).toFixed(2)} t/ha · q90=±${Number(q90 || 0).toFixed(2)} (n=${m.sample_count})</span>`;
+      });
+      cropStrip.innerHTML = pills.join("");
+    }
+
+    renderMlFeatureImportanceSvg(model.feature_importance);
+  }
+
+  function renderMlYieldPredictions(predictions, farmTotals) {
+    const grid = $("mlYieldPredictionsGrid");
+    if ($("mlFarmTotalTag") && farmTotals) {
+      $("mlFarmTotalTag").textContent = `Safra Fazenda: ${Number(farmTotals.predicted_total_tons || 0).toFixed(1)} t (IC 90%: ${Number(farmTotals.ci90_total_tons_low || 0).toFixed(1)}–${Number(farmTotals.ci90_total_tons_high || 0).toFixed(1)} t)`;
+    }
+    renderMlYieldRangeSvg(predictions);
+    if (!grid) return;
+    if (!Array.isArray(predictions) || predictions.length === 0) {
+      grid.innerHTML = `<div class="muted-sm">Nenhuma previsão calculada ainda.</div>`;
+      return;
+    }
+    grid.innerHTML = predictions
+      .map((p) => {
+        const isSel = p.parcel_id === state.selectedParcelId;
+        const delta = p.delta_vs_baseline_pct != null ? `${p.delta_vs_baseline_pct >= 0 ? "+" : ""}${Number(p.delta_vs_baseline_pct).toFixed(1)}% vs base` : "";
+        const pos = (p.top_positive_drivers || []).slice(0, 2).map((d) => `<span class="ml-driver-chip is-pos mono">+ ${escapeHtml(d)}</span>`).join("");
+        const neg = (p.top_negative_drivers || []).slice(0, 2).map((d) => `<span class="ml-driver-chip is-neg mono">− ${escapeHtml(d)}</span>`).join("");
+        return `
+          <div class="ml-pred-card ${isSel ? "is-selected-parcel" : ""}">
+            <div class="ml-pred-top">
+              <strong class="mono">${escapeHtml(p.parcel_code || p.parcel_id || "—")} · ${escapeHtml(p.cultivar)}</strong>
+              <span class="risk-pill mono">${escapeHtml(p.confidence_level || "alta")}</span>
+            </div>
+            <div class="ml-pred-top">
+              <span class="ml-pred-main mono">${Number(p.predicted_yield_t_ha || 0).toFixed(2)} t/ha</span>
+              <span class="mono muted-sm">${p.predicted_total_tons != null ? `${Number(p.predicted_total_tons).toFixed(1)} t totais` : ""}</span>
+            </div>
+            <div class="ml-pred-ci mono">
+              IC 90%: [${Number(p.ci90_low_t_ha || 0).toFixed(2)} – ${Number(p.ci90_high_t_ha || 0).toFixed(2)} t/ha] · Ridge ${Number(p.ridge_component_t_ha || 0).toFixed(2)} + GBDS ${Number(p.gbds_residual_t_ha || 0) >= 0 ? "+" : ""}${Number(p.gbds_residual_t_ha || 0).toFixed(2)} ${delta ? `· ${delta}` : ""}
+            </div>
+            <div class="ml-drivers-row">${pos}${neg}</div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function renderMlHistoryList(records, totalDb) {
+    const list = $("mlHistoryList");
+    if ($("mlHistoryCountTag")) {
+      $("mlHistoryCountTag").textContent = `${records.length} exibidos / ${totalDb} no banco`;
+    }
+    if (!list) return;
+    if (!Array.isArray(records) || records.length === 0) {
+      list.innerHTML = `<div class="muted-sm">Nenhum registro histórico encontrado para o filtro selecionado.</div>`;
+      return;
+    }
+    list.innerHTML = records
+      .slice(0, 40)
+      .map(
+        (r) => `
+        <div class="ml-history-row mono">
+          <span><strong>${r.season_year}</strong> · ${escapeHtml(r.parcel_id)} (${escapeHtml(r.cultivar)})</span>
+          <span>NDVI ${Number(r.ndvi_mean).toFixed(2)} · HF ${Number(r.chilling_hours).toFixed(0)} · Chuva ${Number(r.rainfall_mm).toFixed(0)} mm · Doença ${Number(r.disease_severity_pct).toFixed(1)}%</span>
+          <span><strong>${Number(r.actual_yield_t_ha).toFixed(2)} t/ha</strong> <span class="muted-sm">(${escapeHtml(r.source)})</span></span>
+        </div>
+      `
+      )
+      .join("");
+  }
+
+  async function loadMlYieldHistory(showNotice) {
+    const crop = $("mlHistoryCropFilter") ? $("mlHistoryCropFilter").value : "";
+    const qs = new URLSearchParams({ limit: "200" });
+    if (crop) qs.set("crop_type", crop);
+    const { data } = await apiFetchJson(`/api/v1/ml/yield/history?${qs.toString()}`);
+    state.mlYield.history = Array.isArray(data.records) ? data.records : [];
+    if (data.sample_csv) state.mlYield.sampleCsv = data.sample_csv;
+    renderMlHistoryList(state.mlYield.history, data.total_in_database ?? state.mlYield.history.length);
+    if (showNotice) showToast(`Histórico harvest_history atualizado (${state.mlYield.history.length} registros).`);
+  }
+
+  async function loadMlYieldAll(showNotice) {
+    try {
+      const [predRes] = await Promise.all([
+        apiFetchJson("/api/v1/ml/yield/predict"),
+        loadMlYieldHistory(false),
+      ]);
+      const payload = predRes.data || {};
+      state.mlYield.loaded = true;
+      state.mlYield.model = payload.model || null;
+      state.mlYield.predictions = Array.isArray(payload.predictions) ? payload.predictions : [];
+      state.mlYield.farmTotals = payload.farm_totals || null;
+      if (state.mlYield.model) renderMlYieldModel(state.mlYield.model);
+      renderMlYieldPredictions(state.mlYield.predictions, state.mlYield.farmTotals);
+      if (showNotice) showToast("Previsões ML Ridge + GBDS atualizadas.");
+    } catch (err) {
+      showToast(`Erro no motor ML de produtividade: ${err.message}`);
+    }
+  }
+
+  async function retrainMlYieldModel() {
+    const btn = $("btnMlRetrain");
+    if (btn) btn.disabled = true;
+    try {
+      const { data: report } = await apiFetchJson("/api/v1/ml/yield/train", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      state.mlYield.model = report;
+      renderMlYieldModel(report);
+      await loadMlYieldAll(false);
+      showToast(`Modelo ML re-treinado em ${Number(report.train_elapsed_ms || 0).toFixed(2)} ms (5-Fold CV R²=${Number(report.cv_metrics?.r2 || 0).toFixed(4)}).`);
+    } catch (err) {
+      showToast(`Erro ao treinar modelo ML: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function importMlHistoryCsv() {
+    if (!state.auth.token) {
+      showToast("Autentique como Admin ou Agrônomo (JWT) para importar CSV de safras reais.");
+      openAuthModal();
+      return;
+    }
+    const csvText = ($("mlCsvTextarea")?.value || "").trim();
+    if (!csvText) {
+      showToast("Cole um CSV de safras reais ou clique em 'Carregar CSV Exemplo (2026)'.");
+      return;
+    }
+    const replaceExisting = Boolean($("mlCsvReplaceCheck")?.checked);
+    const box = $("mlCsvResultBox");
+    const btn = $("btnMlImportCsv");
+    if (btn) btn.disabled = true;
+    try {
+      const { data } = await apiFetchJson("/api/v1/ml/import-history-csv", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ csv_text: csvText, replace_existing: replaceExisting }),
+      });
+      if (box) {
+        box.classList.remove("hidden");
+        const cv = data.retrained_model?.cv_metrics || {};
+        box.innerHTML = `
+          <div class="admin-item-head">
+            <span class="status-badge st-active mono">Importados: ${data.imported_count} · Rejeitados: ${data.rejected_count}</span>
+            <span class="mono muted-sm">Total BD: ${data.total_history_records} registros</span>
+          </div>
+          <p class="storage-meta-line mono">Modelo re-treinado em ${Number(data.retrained_model?.train_elapsed_ms || 0).toFixed(2)} ms · 5-Fold CV R²=${Number(cv.r2 || 0).toFixed(4)} · MAE=${Number(cv.mae_t_ha || 0).toFixed(2)} t/ha · RMSE=${Number(cv.rmse_t_ha || 0).toFixed(2)} t/ha</p>
+        `;
+      }
+      await loadMlYieldAll(false);
+      showToast(`CSV importado (${data.imported_count} safras) e modelo ML re-treinado!`);
+    } catch (err) {
+      if (box) {
+        box.classList.remove("hidden");
+        box.innerHTML = `<div class="muted-sm">Erro ao importar CSV: ${escapeHtml(err.message)}</div>`;
+      }
+      showToast(`Erro na importação CSV ML: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 

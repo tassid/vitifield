@@ -34,7 +34,7 @@ async fn test_health_openapi_docs_prometheus_and_parcels() {
     let body = read_json(resp).await;
     assert_eq!(body["status"], "ok");
     assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
-    assert_eq!(body["mcp_tools_count"], 35);
+    assert_eq!(body["mcp_tools_count"], 37);
     assert_eq!(body["edge_nodes_count"], 2);
     assert_eq!(body["properties_count"], 1);
     assert_eq!(body["storage_backend"], "sqlite");
@@ -327,7 +327,7 @@ async fn test_vision_optimizer_and_native_mcp_15_tools() {
         .await
         .unwrap();
     let lb = read_json(list).await;
-    assert_eq!(lb["result"]["tools"].as_array().unwrap().len(), 35);
+    assert_eq!(lb["result"]["tools"].as_array().unwrap().len(), 37);
 
     let sim_call = app
         .oneshot(
@@ -2726,7 +2726,7 @@ async fn test_v6_security_hardening_rbac_headers_audit_and_mcp_31_tools() {
             .unwrap(),
     )
     .await;
-    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 35);
+    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 37);
 
     let mcp_sec = read_json(
         app.oneshot(
@@ -2761,7 +2761,7 @@ async fn test_v61_ai_copilot_chat_history_providers_and_mcp_32() {
     assert_eq!(prov.status(), StatusCode::OK);
     let pbody = read_json(prov).await;
     assert_eq!(pbody["local_router"]["available"], true);
-    assert_eq!(pbody["local_router"]["mcp_tools_connected"], 35);
+    assert_eq!(pbody["local_router"]["mcp_tools_connected"], 37);
 
     // 2. Empty message returns 400
     let bad = app
@@ -3663,5 +3663,493 @@ async fn test_v64_vision_analytics_horsfall_barratt_history_calibration_errors_a
     assert!(
         executed.contains(&"historico_comparativo_visao"),
         "Copiloto nao acionou historico_comparativo_visao: {executed:?}"
+    );
+}
+
+#[tokio::test]
+async fn test_v65_ml_yield_ridge_gbds_5fold_cv_predict_and_errors() {
+    let app = test_app();
+
+    // 1. GET /api/v1/ml/yield/history (seed de 30 safras 2020-2025)
+    let hist_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/ml/yield/history")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(hist_resp.status(), StatusCode::OK);
+    let hist = read_json(hist_resp).await;
+    assert_eq!(hist["count"], 30);
+    assert_eq!(hist["total_in_database"], 30);
+    assert_eq!(hist["summary"]["uva_records"], 18);
+    assert_eq!(hist["summary"]["maca_records"], 12);
+    assert!(hist["sample_csv"].as_str().unwrap().contains("actual_yield_t_ha"));
+
+    // Filtros validos e erros 400 / 404
+    let hist_maca = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/ml/yield/history?crop_type=maca&limit=50")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(hist_maca["count"], 12);
+
+    let err_404_hist = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/ml/yield/history?parcel_id=nao-existe")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(err_404_hist.status(), StatusCode::NOT_FOUND);
+
+    let err_400_crop = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/ml/yield/history?crop_type=banana")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(err_400_crop.status(), StatusCode::BAD_REQUEST);
+
+    let err_400_limit = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/ml/yield/history?limit=0")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(err_400_limit.status(), StatusCode::BAD_REQUEST);
+
+    // 2. POST /api/v1/ml/yield/train (validacao cruzada 5-fold + comparativo + feature importance)
+    let train_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/yield/train")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "ridge_lambda": 1.25,
+                        "n_estimators": 48,
+                        "learning_rate": 0.10,
+                        "cv_folds": 5
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(train_resp.status(), StatusCode::OK);
+    let tr = read_json(train_resp).await;
+    assert_eq!(tr["sample_count"], 30);
+    assert_eq!(tr["fold_metrics"].as_array().unwrap().len(), 5);
+    assert_eq!(tr["model_comparison"].as_array().unwrap().len(), 3);
+    assert!(tr["cv_metrics"]["r2"].as_f64().unwrap() > 0.96);
+    assert!(tr["cv_metrics"]["mae_t_ha"].as_f64().unwrap() < 2.2);
+    assert!(tr["cv_metrics"]["rmse_t_ha"].as_f64().unwrap() < 3.0);
+    assert!(tr["ci90_coverage_oof_pct"].as_f64().unwrap() >= 80.0);
+    let imp_sum: f64 = tr["feature_importance"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["combined_importance_pct"].as_f64().unwrap())
+        .sum();
+    assert!((imp_sum - 100.0).abs() <= 0.2, "Soma importancia: {imp_sum}");
+
+    // Hiperparametro invalido -> 400
+    let bad_train = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/yield/train")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"ridge_lambda": -5.0}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad_train.status(), StatusCode::BAD_REQUEST);
+
+    // 3. GET /api/v1/ml/yield/predict (todas as 5 parcelas)
+    let pred_all_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/ml/yield/predict")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pred_all_resp.status(), StatusCode::OK);
+    let pred_all = read_json(pred_all_resp).await;
+    assert_eq!(pred_all["mode"], "all_parcels");
+    assert_eq!(pred_all["count"], 5);
+    assert!(pred_all["farm_totals"]["predicted_total_tons"].as_f64().unwrap() > 400.0);
+
+    // 4. GET /api/v1/ml/yield/predict?parcel_id=p1 e 404 para inexistente
+    let pred_p1 = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/ml/yield/predict?parcel_id=p1")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(pred_p1["mode"], "single_parcel");
+    let p1 = &pred_p1["prediction"];
+    assert_eq!(p1["parcel_id"], "p1");
+    assert!(p1["ci90_low_t_ha"].as_f64().unwrap() < p1["predicted_yield_t_ha"].as_f64().unwrap());
+    assert!(p1["predicted_yield_t_ha"].as_f64().unwrap() < p1["ci90_high_t_ha"].as_f64().unwrap());
+
+    let pred_404 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/ml/yield/predict?parcel_id=inexistente")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pred_404.status(), StatusCode::NOT_FOUND);
+
+    // 5. POST /api/v1/ml/yield/predict (override com severidade alta reduz produtividade prevista)
+    let pred_clean = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ml/yield/predict")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "parcel_id": "p4",
+                            "disease_severity_pct": 1.0,
+                            "ndvi_mean": 0.80
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    let pred_sick = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ml/yield/predict")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "parcel_id": "p4",
+                            "disease_severity_pct": 25.0,
+                            "ndvi_mean": 0.65
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert!(
+        pred_sick["prediction"]["predicted_yield_t_ha"].as_f64().unwrap()
+            < pred_clean["prediction"]["predicted_yield_t_ha"].as_f64().unwrap(),
+        "Maior severidade foliar + menor NDVI deve reduzir produtividade prevista"
+    );
+
+    // Override fora da faixa fisica -> 400
+    let pred_400 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/yield/predict")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"parcel_id": "p1", "ndvi_mean": 1.8}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pred_400.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn test_v65_ml_import_history_csv_auth_rbac_retrain_audit_mcp_and_copilot() {
+    let app = test_app();
+    let sample_csv = vitifield_rs::services::ml_yield::sample_harvest_csv();
+
+    // 1. Sem JWT -> 401
+    let no_auth = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/import-history-csv")
+                .header("content-type", "text/csv")
+                .body(Body::from(sample_csv))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(no_auth.status(), StatusCode::UNAUTHORIZED);
+
+    // 2. Perfil 'produtor' -> 403
+    let reg_prod = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/auth/register")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "email": "produtor_ml@vitifield.local",
+                            "name": "Produtor ML",
+                            "password": "senha_segura_123",
+                            "role": "produtor"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    let prod_token = reg_prod["token"].as_str().unwrap().to_string();
+
+    let forb = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/import-history-csv")
+                .header("authorization", format!("Bearer {prod_token}"))
+                .header("content-type", "text/csv")
+                .body(Body::from(sample_csv))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(forb.status(), StatusCode::FORBIDDEN);
+
+    // 3. Admin JWT + CSV invalido -> 400
+    let login_res = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/auth/login")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"email":"admin@vitifield.local","password":"vitifield2026"}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    let admin_token = login_res["token"].as_str().unwrap().to_string();
+    let bad_csv = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/import-history-csv")
+                .header("authorization", format!("Bearer {admin_token}"))
+                .header("content-type", "text/csv")
+                .body(Body::from("coluna_a;coluna_b\n1;2\n"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad_csv.status(), StatusCode::BAD_REQUEST);
+
+    // 4. Admin JWT + CSV real PT-BR (text/csv) -> 201 + re-treino automatico (30 + 5 = 35)
+    let imp_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/import-history-csv")
+                .header("authorization", format!("Bearer {admin_token}"))
+                .header("content-type", "text/csv")
+                .body(Body::from(sample_csv))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(imp_resp.status(), StatusCode::CREATED);
+    let imp = read_json(imp_resp).await;
+    assert_eq!(imp["imported_count"], 5);
+    assert_eq!(imp["rejected_count"], 0);
+    assert_eq!(imp["delimiter_detected"], ";");
+    assert_eq!(imp["total_history_records"], 35);
+    assert_eq!(imp["retrained_model"]["sample_count"], 35);
+    assert!(imp["retrained_model"]["cv_metrics"]["r2"].as_f64().unwrap() > 0.96);
+
+    // 5. Prometheus e OpenAPI 3.1 refletem as metricas e rotas ML
+    let met_resp = app
+        .clone()
+        .oneshot(Request::builder().uri("/metrics").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let met_text =
+        String::from_utf8(met_resp.into_body().collect().await.unwrap().to_bytes().to_vec())
+            .unwrap();
+    assert!(met_text.contains("vitifield_ml_csv_imports_total 1"));
+    assert!(met_text.contains("vitifield_ml_yield_trains_total 1"));
+    assert!(met_text.contains("vitifield_harvest_history_total 35"));
+    assert!(met_text.contains("vitifield_ml_yield_cv_r2 0.9"));
+
+    let oa = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/openapi.json")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert!(oa["paths"]["/api/v1/ml/import-history-csv"].is_object());
+    assert!(oa["paths"]["/api/v1/ml/yield/train"].is_object());
+    assert!(oa["paths"]["/api/v1/ml/yield/predict"].is_object());
+    assert!(oa["paths"]["/api/v1/ml/yield/history"].is_object());
+
+    // 6. MCP tools #36 prever_produtividade_ml & #37 treinar_modelo_produtividade_ml
+    let mcp36 = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/mcp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "jsonrpc": "2.0",
+                            "id": 136,
+                            "method": "tools/call",
+                            "params": {
+                                "name": "prever_produtividade_ml",
+                                "arguments": {"parcel_id": "p5"}
+                            }
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(mcp36["result"]["isError"], false);
+    assert_eq!(mcp36["result"]["structuredContent"]["prediction"]["parcel_id"], "p5");
+    assert!(
+        mcp36["result"]["structuredContent"]["prediction"]["predicted_yield_t_ha"]
+            .as_f64()
+            .unwrap()
+            > 30.0
+    );
+
+    let mcp37 = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/mcp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "jsonrpc": "2.0",
+                            "id": 137,
+                            "method": "tools/call",
+                            "params": {
+                                "name": "treinar_modelo_produtividade_ml",
+                                "arguments": {"cv_folds": 5}
+                            }
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(mcp37["result"]["isError"], false);
+    assert_eq!(mcp37["result"]["structuredContent"]["sample_count"], 35);
+
+    // 7. Copiloto IA ReAct aciona prever_produtividade_ml + treinar_modelo_produtividade_ml
+    let cop_resp = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/copilot/chat")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "message": "Qual a previsao ML de produtividade em t/ha da P1 com R2 e importancia de variaveis?",
+                        "parcel_id": "p1",
+                        "provider": "local_router",
+                        "offline": true
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cop_resp.status(), StatusCode::OK);
+    let cop = read_json(cop_resp).await;
+    let tools_exec: Vec<&str> = cop["tools_executed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    assert!(
+        tools_exec.contains(&"prever_produtividade_ml"),
+        "Copiloto nao acionou prever_produtividade_ml: {tools_exec:?}"
+    );
+    assert!(
+        tools_exec.contains(&"treinar_modelo_produtividade_ml"),
+        "Copiloto nao acionou treinar_modelo_produtividade_ml: {tools_exec:?}"
     );
 }

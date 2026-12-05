@@ -13,6 +13,7 @@ pub mod rate_limit;
 pub mod services;
 pub mod storage;
 
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use axum::Router;
@@ -44,6 +45,7 @@ pub fn build_app(db: Database, cfg: AppConfig) -> Router {
         metrics: AppMetrics::default(),
         auth_limiter: RateLimiter::new(60, 20),   // 20 tentativas de auth/min por IP
         iot_limiter: RateLimiter::new(60, 180),   // 180 leituras IoT/min por IP
+        ml_yield_model: Arc::new(RwLock::new(None)),
     };
     build_router(state)
 }
