@@ -6,6 +6,18 @@ Plataforma **100% propria e independente** de alta performance escrita em **Rust
 
 Os diagramas abaixo cobrem o sistema inteiro: campo, clientes, o binário por dentro, a IA, o Copiloto, os dados, as 44 ferramentas MCP, o WebGIS e a implantação.
 
+### Em resumo
+
+```mermaid
+flowchart LR
+  E["Entra<br/>sensores do campo<br/>clima e satélite<br/>fotos dos cachos<br/>histórico de safras"]
+  V["VitiField Pro<br/>um único programa"]
+  F["Faz<br/>mapa dos talhões<br/>alertas de geada e doenças<br/>previsão de safra<br/>planos de pulverização<br/>Copiloto que responde perguntas"]
+  U["Usa<br/>Rust · SQLite ou PostGIS<br/>IA local: ML, busca RAG, visão YOLOv8<br/>Ollama no Mac · protocolo MCP"]
+  E --> V --> F
+  U -.-> V
+```
+
 ### 1. Visão geral
 
 ```mermaid
