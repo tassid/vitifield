@@ -2,14 +2,13 @@
 atributos.py — Etapas 2 e 3 (organização, preparação e engenharia de atributos).
 
 Transforma os dados brutos em uma tabela analítica com UMA LINHA POR
-(cultura, município, ano de colheita), contendo:
+(município, ano de colheita), contendo:
   * a variável-alvo: rendimento médio (kg/ha) do IBGE;
   * atributos estruturais: ano, rendimento do ano anterior;
   * atributos agroclimáticos da safra, calculados por fase fenológica.
 
 Safra do ano Y (ano de colheita informado pelo IBGE) = 1º/maio de Y-1 a 31/mar de Y.
-Fases (válidas para videira e macieira no Sul do Brasil, com pequenas diferenças
-entre cultivares):
+Fases (aproximadas para a videira na Serra Gaúcha; variam um pouco entre cultivares):
   inv  (dormência)          maio a agosto de Y-1
   pri  (brotação/floração)  setembro a novembro de Y-1
   ver  (crescimento/maturação) dezembro de Y-1 a fevereiro de Y
@@ -34,7 +33,7 @@ FASES = {  # mês -> fase
     3: "col",
 }
 
-NOMES_CULTURA = {"uva": "Uva", "maca": "Maçã"}
+NOMES_CULTURA = {"uva": "Uva"}
 
 # Descrição de cada atributo (usada no dicionário de dados e nas figuras)
 DICIONARIO = {
@@ -84,9 +83,9 @@ ESTRUTURAIS = ["ano", "rend_ano_anterior", "media_hist_mun"]
 
 # --------------------------------------------------------------------------- dados brutos
 def ler_pam() -> pd.DataFrame:
-    """PAM de uva e maçã em formato largo (uma linha por município e ano)."""
+    """PAM da uva em formato largo (uma linha por município e ano)."""
     partes = []
-    for cultura, codigo in {"uva": 2748, "maca": 2735}.items():
+    for cultura, codigo in {"uva": 2748}.items():
         registros = json.loads((BRUTOS / f"pam_{codigo}.json").read_text(encoding="utf-8"))[1:]
         df = pd.DataFrame(registros)
         df["V"] = pd.to_numeric(df["V"], errors="coerce")

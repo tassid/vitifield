@@ -2,9 +2,8 @@
 modelagem.py — Etapas 4 e 5 (aplicação dos algoritmos, avaliação e comparação).
 
 Decisões metodológicas (explicadas no relatório):
-  * Um modelo por cultura (uva e maçã têm fenologia e manejo diferentes).
   * Alvo em t/ha (rendimento_kg_ha / 1000), mais legível.
-  * Divisão temporal: TREINO = safras 2002–2019; TESTE = safras 2020–2025.
+  * Divisão temporal: TREINO = safras 2001–2019; TESTE = safras 2020–2025.
     O teste simula o uso real: prever anos que o modelo nunca viu.
   * Ajuste de hiperparâmetros só no treino, com validação cruzada agrupada por
     ano (GroupKFold, 5 grupos): todos os municípios de um mesmo ano ficam no
@@ -36,7 +35,7 @@ from sklearn.svm import SVR
 from atributos import CLIMATICOS, CLIMATICOS_ANTECIPADOS
 
 SEMENTE = 42
-ANO_INICIO = 2002          # 2000 excluído (mudança de unidade no IBGE) e 2001 só serve de "ano anterior"
+ANO_INICIO = 2001          # a safra 2000 só fornece o "rendimento do ano anterior" de 2001
 ANO_INICIO_TESTE = 2020
 ALVO = "rend_t_ha"
 
@@ -128,7 +127,7 @@ def catalogo_modelos() -> dict[str, tuple[object, dict]]:
 
 
 # --------------------------------------------------------------------------- dados
-def preparar(tab: pd.DataFrame, cultura: str) -> pd.DataFrame:
+def preparar(tab: pd.DataFrame, cultura: str = "uva") -> pd.DataFrame:
     d = tab[(tab.cultura == cultura) & (tab.ano >= ANO_INICIO)].copy()
     d = d.dropna(subset=["rendimento_kg_ha"])
     d[ALVO] = d.rendimento_kg_ha / 1000

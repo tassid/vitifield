@@ -8,8 +8,8 @@ e os guarda em dados/brutos/. Se os arquivos já existirem, nada é baixado de n
 Fontes:
   1. IBGE — Produção Agrícola Municipal (PAM), tabela SIDRA 1613
      (lavouras permanentes): área colhida (ha), quantidade produzida (t)
-     e rendimento médio (kg/ha) de uva (código 2748) e maçã (código 2735),
-     municípios do RS (43) e SC (42), anos 2000 a 2025.
+     e rendimento médio (kg/ha) de uva (código 2748), municípios do RS (43)
+     e SC (42), anos 2000 a 2025.
   2. Coordenadas das sedes municipais (base aberta "municipios-brasileiros",
      chaveada pelo código IBGE).
   3. Open-Meteo Historical Weather API — reanálise ERA5/ERA5-Land, dados
@@ -33,7 +33,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 BRUTOS = RAIZ / "dados" / "brutos"
 CLIMA = BRUTOS / "clima"
 
-PRODUTOS = {"uva": 2748, "maca": 2735}
+PRODUTOS = {"uva": 2748}
 URL_SIDRA = (
     "https://apisidra.ibge.gov.br/values/t/1613/n6/in%20n3%2043,42"
     "/v/216,214,112/p/2000-2025/c82/{codigo}"
@@ -114,7 +114,7 @@ def main(forcar: bool = False, baixar_clima: bool = True) -> None:
         baixar(URL_SIDRA.format(codigo=codigo), BRUTOS / f"pam_{codigo}.json", forcar)
 
     # Totais de 2025 (Brasil, RS e SC), usados só para contextualizar a relevância do problema
-    baixar("https://apisidra.ibge.gov.br/values/t/1613/n1/all/n3/43,42/v/216,214,215/p/2025/c82/2748,2735",
+    baixar("https://apisidra.ibge.gov.br/values/t/1613/n1/all/n3/43,42/v/216,214,215/p/2025/c82/2748",
            BRUTOS / "pam_brasil_uf_2025.json", forcar)
 
     print("2/3 Coordenadas das sedes municipais")

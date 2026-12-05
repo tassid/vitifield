@@ -1,6 +1,6 @@
 # Projeto final — IA aplicada ao agronegócio
 
-**Tema:** previsão do rendimento municipal de **uva e maçã** no RS e em SC com aprendizado de máquina e índices agroclimáticos por fase do ciclo.
+**Tema:** previsão do rendimento municipal de **uva** na Serra Gaúcha (RS) com aprendizado de máquina e índices agroclimáticos por fase do ciclo.
 
 Esta pasta contém os **três entregáveis obrigatórios** do enunciado, prontos para envio no Moodle (prazo: **10/12/2026**).
 
@@ -57,14 +57,14 @@ moodle/
 │   ├── src/
 │   │   ├── coleta_dados.py         ← baixa IBGE, coordenadas e clima (reprodutível)
 │   │   ├── atributos.py            ← calcula os 18 índices agroclimáticos
-│   │   └── modelagem.py            ← pipelines, 10 modelos, métricas, bootstrap, Wilcoxon
+│   │   └── modelagem.py            ← pipelines, 8 modelos + 2 referências, métricas, bootstrap, Wilcoxon
 │   ├── dados/brutos/               ← dados originais baixados (não precisa de internet)
 │   ├── dados/processados/          ← tabela analítica final
 │   ├── resultados/                 ← tabelas CSV e modelos treinados (.joblib)
 │   ├── figuras/                    ← todas as figuras (PNG)
 │   └── requirements.txt
 └── C_apresentacao/
-    ├── Apresentacao.pptx           ← 18 slides + roteiro nas anotações
+    ├── Apresentacao.pptx           ← 19 slides + roteiro nas anotações
     └── Apresentacao.pdf
 ```
 
@@ -91,22 +91,20 @@ algumas horas.
 
 ## 5. O estudo em 1 minuto (para entender antes de apresentar)
 
-1. **Problema:** o rendimento de uva e maçã varia muito de um ano para outro por causa do clima (frio no inverno, geada e chuva na floração,
+1. **Problema:** o rendimento da uva varia muito de um ano para outro por causa do clima (frio no inverno, geada e chuva na floração,
    chuva e umidade na maturação). Dá para prever o rendimento de cada município com IA?
-2. **Dados:** IBGE (rendimento por município, 2001–2025) + clima diário da reanálise ERA5 em 8 municípios de uva e
-   15 de maçã. Outros 10 municípios de uva atendem ao critério de área, mas ficaram sem clima nesta versão (limite diário da API gratuita). Para incluí-los: `coleta_dados.main(baixar_clima=True)` e rodar os notebooks de novo (relatório, seção 3.2).
+2. **Dados:** IBGE (rendimento por município, 2000–2025) + clima diário da reanálise ERA5 em 8 municípios
+   produtores. Outros 10 municípios atendem ao critério de área, mas ficaram sem clima nesta versão (limite diário da API gratuita). Para incluí-los: `coleta_dados.main(baixar_clima=True)` e rodar os notebooks de novo (relatório, seção 3.2).
 3. **Atributos:** 18 índices por fase (horas de frio, unidades Utah, graus-dia, dias de geada, chuva, umidade, radiação, balanço
    hídrico) + média do município + ano + rendimento do ano anterior.
 4. **Modelos:** 8 algoritmos (regressão linear, Ridge, Lasso, k-NN, SVR, Random Forest, Gradient Boosting, rede neural) contra 2
    referências ingênuas.
-5. **Teste honesto:** treino 2002–2019, teste 2020–2025 (anos nunca vistos), validação cruzada agrupada por ano, modelo escolhido sem
+5. **Teste honesto:** treino 2001–2019, teste 2020–2025 (anos nunca vistos), validação cruzada agrupada por ano, modelo escolhido sem
    olhar o teste.
-6. **Resultados:**
-   - **Uva:** Ridge com RMSE de 3,52 t/ha × 4,44 t/ha da referência →
-     **20,8% menos erro** (p = 0,017).
-   - **Maçã:** a validação escolheu o Lasso (-3,7%); o melhor no teste foi o SVR (RBF)
-     (12,5%). Escolher modelo com poucas safras e dado ruidoso é difícil, e isso também é um resultado.
-7. **Variáveis mais importantes:** uva: chuva set–nov (mm), umidade relativa dez–fev (%), radiação set–nov (MJ/m²); maçã: chuva set–nov (mm), dias chuva ≥ 10 mm (dez–fev), mínima média (mai–ago, °C).
+6. **Resultado:** a validação escolheu a Rede neural (MLP): RMSE de 3,54 t/ha × 4,47 t/ha da
+   referência → **20,8% menos erro** (p = 0,009; MAPE 17,6%). No teste, o melhor foi a Regressão linear (24,8%); as diferenças entre os primeiros ficam dentro da incerteza.
+   6 dos 8 algoritmos foram significativamente melhores que a referência.
+7. **Variáveis climáticas mais importantes:** chuva set–nov (mm), umidade relativa dez–fev (%), radiação set–nov (MJ/m²). A floração é a janela crítica: chuva prejudica, radiação favorece.
 8. **Mensagem final:** o clima ajuda a antecipar a safra com dados públicos; o limite de precisão vem mais da qualidade do dado (valores
    arredondados pelo IBGE) do que do algoritmo.
 
@@ -123,8 +121,8 @@ As anotações de cada slide (no PowerPoint: **Exibir → Anotações**) trazem 
 | 7–8 | Análise exploratória | 1 min 45 s |
 | 9–10 | Metodologia e algoritmos | 2 min 15 s |
 | 11–13 | Resultados e ablação | 3 min 15 s |
-| 14–15 | Interpretação e hipóteses | 2 min |
-| 16–18 | Limitações, conclusões, perguntas | 2 min |
+| 14–16 | Interpretação e hipóteses | 2 min 45 s |
+| 17–19 | Limitações, conclusões, perguntas | 2 min |
 
 ---
 
@@ -134,17 +132,23 @@ As anotações de cada slide (no PowerPoint: **Exibir → Anotações**) trazem 
 Porque o uso real é prever safras futuras. Com divisão aleatória, o modelo veria o clima de 2023 num município e "acertaria" 2023 em
 outro: vazamento de informação. Por isso o teste usa 2020–2025, e a validação cruzada agrupa por ano (GroupKFold).
 
-**"Por que escolheram um modelo que não foi o melhor no teste (maçã)?"**
+**"Por que escolheram um modelo que não foi o melhor no teste?"**
 O teste só pode ser usado uma vez, no final. Escolher olhando o teste seria trapaça metodológica e daria um resultado otimista. As
-diferenças na validação eram menores que a incerteza, e o teste trouxe anos extremos. Registramos a divergência como resultado.
+diferenças entre os primeiros colocados são menores que os intervalos de confiança. Registramos a divergência como resultado.
 
 **"Por que o R² ficou baixo ou negativo?"**
 O R² compara com a média do próprio período de teste, que ninguém conhece antes da safra. Com só 6 anos de teste ele oscila muito. A
 comparação justa é o RMSE contra a referência (média do município), com intervalo de confiança e teste de Wilcoxon.
 
-**"Por que tiraram o ano 2000?"**
-Até 2000 o IBGE registrava frutas em "mil frutos"; a partir de 2001, em toneladas. A maçã aparecia com até 275 t/ha em 2000, um erro de
-unidade e não um super-ano. Isso está no notebook 01 e no relatório (3.3).
+**"E a mudança de unidade do IBGE em 2001?"**
+Até 2000 o IBGE registrava várias frutas (maçã, laranja, banana) em "mil frutos"; a partir de 2001, em toneladas. Conferimos que a uva já
+era registrada em toneladas e que a série é contínua (figura no notebook 01 e relatório 3.3). Por isso a safra 2000 foi mantida; ela serve
+de "ano anterior" para 2001.
+
+**"Por que só 8 municípios?"**
+18 municípios atendem ao critério de área, mas a API gratuita de clima tem limite diário e cada série de 26 anos
+consome grande parte dele. Os que ficaram sem clima estão listados em `dados/brutos/municipios_sem_clima.csv`; basta completar a coleta e
+rodar os notebooks de novo.
 
 **"Como calcularam horas de frio sem dados horários?"**
 Estimamos as 24 horas de cada dia por uma curva cossenoidal entre a mínima (6 h) e a máxima (15 h), uma aproximação clássica (Linvill,
@@ -154,11 +158,12 @@ Estimamos as 24 horas de cada dia por uma curva cossenoidal entre a mínima (6 h
 Não, porque ela é calculada **só com os anos de treino**, dentro do pipeline (classe `MediaMunicipal` em `src/modelagem.py`). No teste usa-se
 a média do treino.
 
-**"Por que a rede neural não foi a melhor?"**
-Há poucas centenas de linhas. Redes neurais precisam de muito mais dados; modelos regularizados (Ridge, SVR) generalizam melhor com amostras pequenas.
+**"A rede neural venceu. Então modelos complexos são melhores?"**
+Não necessariamente. Com poucas centenas de linhas, a validação escolheu uma rede pequena e com regularização forte, que se comporta quase
+como uma regressão linear. No teste, a regressão linear e o Ridge ficaram no mesmo patamar. A qualidade dos dados pesou mais que o algoritmo.
 
 **"Correlação não é causa. Como interpretam a importância das variáveis?"**
-A importância por permutação e a dependência parcial descrevem o **modelo**. Usamos o conhecimento agronômico (desavinho, míldio, sarna,
+A importância por permutação e a dependência parcial descrevem o **modelo**. Usamos o conhecimento agronômico (desavinho, míldio,
 frio de dormência) para avaliar se o padrão faz sentido (hipótese H3), sem afirmar causalidade.
 
 **"Qual a aplicação prática?"**
@@ -186,3 +191,4 @@ segundos e podem rodar dentro de plataformas de apoio à decisão.
 | ET0 | Evapotranspiração de referência: quanta água a atmosfera "puxa" |
 | ERA5 | Reanálise climática global do centro europeu (ECMWF) |
 | Desavinho | Queda de flores e frutinhos da videira por chuva ou frio na floração |
+| Míldio | Doença fúngica da videira favorecida por chuva e umidade |
