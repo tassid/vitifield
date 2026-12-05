@@ -481,6 +481,9 @@ pub struct CopilotReactTracePayload {
     pub decision: Option<CopilotDecisionVerdict>,
     #[serde(default)]
     pub chained_followups: usize,
+    /// Sprint AI-9: citacoes RAG BM25 usadas para fundamentar a resposta
+    #[serde(default)]
+    pub citations: Vec<Value>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -499,6 +502,9 @@ pub struct CopilotChatResponse {
     pub decision: Option<CopilotDecisionVerdict>,
     #[serde(default)]
     pub chained_followups: usize,
+    /// Sprint AI-9: citacoes RAG BM25 usadas para fundamentar a resposta
+    #[serde(default)]
+    pub citations: Vec<Value>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

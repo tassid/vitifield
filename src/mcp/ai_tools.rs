@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use crate::config::AppConfig;
 use crate::db::Database;
-use crate::services::{ml_anomaly, ml_lab, onnx_engine};
+use crate::services::{ml_anomaly, ml_lab, onnx_engine, rag};
 
 pub fn ai_tool_schemas() -> Vec<Value> {
     vec![
@@ -55,6 +55,21 @@ pub fn ai_tool_schemas() -> Vec<Value> {
                 }
             }
         }),
+        json!({
+            "name": "buscar_conhecimento_agronomico",
+            "description": "Busca BM25 no RAG agronomico local: base de conhecimento de viticultura e fruticultura de clima temperado (doencas, geada, frio, irrigacao, deriva, nutricao, colheita), registros vivos da fazenda (alertas, caderno de campo, fichas de talhao, relatorios de safra, varreduras de sensores) e documentos adicionados pelo usuario. Devolve trechos ranqueados com citacao numerada [n] e referencia da fonte.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["query"],
+                "properties": {
+                    "query": {"type": "string", "minLength": 2, "maxLength": 500, "description": "Pergunta ou termos de busca"},
+                    "top_k": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5},
+                    "crop": {"type": "string", "enum": ["uva", "maca"]},
+                    "parcel_id": {"type": "string", "description": "Prioriza registros deste talhao"},
+                    "sources": {"type": "array", "items": {"type": "string", "enum": ["base", "fazenda", "documento"]}}
+                }
+            }
+        }),
     ]
 }
 
@@ -74,6 +89,7 @@ pub async fn execute_ai_tool(
         "listar_modelos_ml" => Some(tool_list_models(args, db, cfg)),
         "simular_cenario_what_if" => Some(tool_what_if(args, db)),
         "detectar_anomalias_sensores" => Some(tool_anomalies(args, db)),
+        "buscar_conhecimento_agronomico" => Some(tool_rag(args, db)),
         _ => None,
     }
 }
@@ -209,6 +225,39 @@ fn tool_anomalies(args: &Value, db: &Database) -> Result<Value, String> {
         ]
     });
     let mut v = serde_json::to_value(&rep).map_err(|e| e.to_string())?;
+    v["copilot_card"] = card;
+    Ok(v)
+}
+fn tool_rag(args: &Value, db: &Database) -> Result<Value, String> {
+    let q = rag::SearchQuery {
+        query: args.get("query").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        top_k: args.get("top_k").and_then(|v| v.as_u64()).unwrap_or(5) as usize,
+        crop: args.get("crop").and_then(|v| v.as_str()).map(ToString::to_string),
+        parcel_id: args.get("parcel_id").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(ToString::to_string),
+        sources: args.get("sources").and_then(|v| v.as_array()).map(|a| {
+            a.iter().filter_map(|x| x.as_str().map(ToString::to_string)).collect()
+        }),
+    };
+    q.validate()?;
+    let resp = rag::search(db, &q);
+    let top = resp.results.first();
+    let card = json!({
+        "category": "conhecimento",
+        "title": "RAG Agronômico Local (BM25)",
+        "status": if resp.results.is_empty() { "warning" } else { "ok" },
+        "summary": match top {
+            Some(h) => format!("{} trecho(s) recuperado(s) de {} documentos; melhor: {} (BM25 {:.2})", resp.count, resp.index.documents, h.citation, h.score),
+            None => format!("Nenhum trecho relevante entre {} documentos indexados.", resp.index.documents),
+        },
+        "metrics": [
+            metric("Resultados", resp.count.to_string()),
+            metric("Documentos", resp.index.documents.to_string()),
+            metric("Fragmentos", resp.index.chunks.to_string()),
+            metric("Busca", format!("{} µs", resp.search_us)),
+        ]
+    });
+    let mut v = serde_json::to_value(&resp).map_err(|e| e.to_string())?;
+    v["citations"] = json!(resp.results.iter().map(|h| h.citation.clone()).collect::<Vec<_>>());
     v["copilot_card"] = card;
     Ok(v)
 }

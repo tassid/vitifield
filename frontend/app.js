@@ -1,5 +1,5 @@
 /* ==========================================================================
-   VitiField Pro v6.8 — WebGIS (Laboratório de IA em ai_lab.js · Anomalias IoT em ai_anomaly.js) · Copiloto IA ReAct Streaming SSE, Segurança, Hardware Edge AU915, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS & Governança (Rust)
+   VitiField Pro v6.9 — WebGIS (Laboratório de IA em ai_lab.js · Anomalias IoT em ai_anomaly.js · RAG BM25 em ai_rag.js) · Copiloto IA ReAct Streaming SSE, Segurança, Hardware Edge AU915, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS & Governança (Rust)
    Integra 100% com vitifield-rs v6.2.0:
      - Copiloto IA Agronômico com Streaming SSE (/api/v1/copilot/stream), Plano ReAct Encadeado Multi-Ferramenta, Cartões de Evidências & Veredito Operacional (/api/v1/ai/providers, /api/v1/copilot/chat, /api/v1/copilot/history)
      - Auditoria de Segurança & Prontidão de Produção (/api/v1/admin/security-audit + headers HTTP + RBAC hardening)
@@ -5775,6 +5775,19 @@
     `;
   }
 
+  // Sprint AI-9: citacoes do RAG local BM25 anexadas a resposta do Copiloto
+  function renderCopilotCitationsHtml(citations) {
+    if (!Array.isArray(citations) || citations.length === 0) return "";
+    const items = citations
+      .map(
+        (c) => `<li class="copilot-cite"><span class="mono copilot-cite-rank">[${Number(c.rank) || "?"}]</span>
+          <span><b>${escapeHtml(c.title || "")}</b> <span class="muted-sm">· ${escapeHtml(c.source_label || "")} · BM25 ${Number(c.score || 0).toFixed(2)}</span><br>
+          <span class="copilot-cite-snippet">${escapeHtml(c.snippet || "")}</span></span></li>`
+      )
+      .join("");
+    return `<div class="copilot-citations"><span class="copilot-tools-label mono">Fontes RAG (${citations.length})</span><ol>${items}</ol></div>`;
+  }
+
   function renderCopilotEvidenceCardsHtml(cards) {
     if (!Array.isArray(cards) || cards.length === 0) return "";
     return `
@@ -5855,6 +5868,7 @@
           ? renderCopilotReactStepsHtml(reactSteps, m.chained_followups, !!m.is_streaming)
           : "";
         const evidenceHtml = !isUser ? renderCopilotEvidenceCardsHtml(evidenceCards) : "";
+        const citationsHtml = !isUser ? renderCopilotCitationsHtml(m.citations) : "";
 
         const toolsHtml =
           tools.length > 0 && evidenceCards.length === 0
@@ -5916,7 +5930,7 @@
               ${decisionHtml}
               <div class="copilot-msg-body">${bodyHtml}</div>
               ${reactHtml}
-              ${evidenceHtml}
+              ${evidenceHtml}${citationsHtml}
               ${toolsHtml}
             </div>
             <div class="copilot-msg-meta">${metaParts.join("")}</div>
@@ -6100,6 +6114,7 @@
           evidence_cards: Array.isArray(data.evidence_cards) ? data.evidence_cards : [],
           decision: data.decision || null,
           chained_followups: Number(data.chained_followups || 0),
+          citations: Array.isArray(data.citations) ? data.citations : [],
           created_at: new Date().toISOString(),
         });
       } catch (err) {
@@ -6190,6 +6205,8 @@
               ok: data.ok !== false,
               summary: data.summary || "",
             });
+          } else if (evName === "citations") {
+            liveMsg.citations = Array.isArray(data.citations) ? data.citations : [];
           } else if (evName === "decision") {
             liveMsg.decision = data;
             liveMsg.stream_status = `Veredito cruzado emitido (${data.verdict}); redigindo síntese...`;
@@ -6214,6 +6231,7 @@
             }
             if (data.decision) liveMsg.decision = data.decision;
             liveMsg.chained_followups = Number(data.chained_followups ?? liveMsg.chained_followups ?? 0);
+            if (Array.isArray(data.citations)) liveMsg.citations = data.citations;
           } else if (evName === "error") {
             liveMsg.is_streaming = false;
             liveMsg.is_error = true;

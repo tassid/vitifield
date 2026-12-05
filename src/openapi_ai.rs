@@ -165,5 +165,91 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
                 }
             }),
         ),
+        (
+            "/api/v1/rag/search".into(),
+            json!({
+                "post": {
+                    "tags": ["RAG Agronomico"],
+                    "summary": "Busca BM25 local sobre a base de conhecimento de viticultura e fruticultura, registros vivos da fazenda (alertas, caderno de campo, fichas, safras, varreduras de sensores) e documentos do usuario, com trechos e citacoes numeradas",
+                    "requestBody": {"required": true, "content": {"application/json": {"schema": {
+                        "type": "object",
+                        "required": ["query"],
+                        "properties": {
+                            "query": {"type": "string", "minLength": 2, "maxLength": 500},
+                            "top_k": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5},
+                            "sources": {"type": "array", "items": {"type": "string", "enum": ["base", "fazenda", "documento"]}},
+                            "crop": {"type": "string", "enum": ["uva", "maca"]},
+                            "parcel_id": {"type": "string"}
+                        }
+                    }}}},
+                    "responses": {
+                        "200": {"description": "Resultados ranqueados com snippet, termos casados, citacao e estatisticas do indice"},
+                        "400": {"description": "Consulta vazia, top_k, sources ou crop invalidos"},
+                        "404": {"description": "Parcela nao encontrada"}
+                    }
+                }
+            }),
+        ),
+        (
+            "/api/v1/rag/index".into(),
+            json!({
+                "get": {
+                    "tags": ["RAG Agronomico"],
+                    "summary": "Estatisticas do indice BM25 (documentos por origem, fragmentos, vocabulario, tempo de construcao e parametros)",
+                    "responses": {"200": {"description": "Estatisticas do indice"}}
+                }
+            }),
+        ),
+        (
+            "/api/v1/rag/documents".into(),
+            json!({
+                "get": {
+                    "tags": ["RAG Agronomico"],
+                    "summary": "Lista documentos adicionados pelo usuario a base de conhecimento",
+                    "parameters": [{"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 500, "default": 50}}],
+                    "responses": {"200": {"description": "Documentos"}, "400": {"description": "limit fora da faixa"}}
+                },
+                "post": {
+                    "tags": ["RAG Agronomico"],
+                    "security": [{"BearerJWT": []}],
+                    "summary": "Adiciona documento (protocolo, laudo, recomendacao tecnica) ao indice RAG; reindexacao imediata (admin ou agronomo)",
+                    "requestBody": {"required": true, "content": {"application/json": {"schema": {
+                        "type": "object",
+                        "required": ["title", "body"],
+                        "properties": {
+                            "title": {"type": "string", "minLength": 3, "maxLength": 200},
+                            "body": {"type": "string", "minLength": 40, "maxLength": 50000},
+                            "crop": {"type": "string", "enum": ["uva", "maca", "geral"], "default": "geral"},
+                            "tags": {"type": "string", "maxLength": 300},
+                            "source": {"type": "string", "maxLength": 120, "default": "manual"}
+                        }
+                    }}}},
+                    "responses": {
+                        "201": {"description": "Documento indexado com numero de fragmentos"},
+                        "400": {"description": "Validacao"},
+                        "401": {"description": "JWT obrigatorio"},
+                        "403": {"description": "Requer admin ou agronomo"},
+                        "409": {"description": "Titulo duplicado"}
+                    }
+                }
+            }),
+        ),
+        (
+            "/api/v1/rag/documents/{id}".into(),
+            json!({
+                "delete": {
+                    "tags": ["RAG Agronomico"],
+                    "security": [{"BearerJWT": []}],
+                    "summary": "Remove documento do indice RAG (admin)",
+                    "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}],
+                    "responses": {
+                        "200": {"description": "Removido"},
+                        "401": {"description": "JWT obrigatorio"},
+                        "403": {"description": "Requer admin"},
+                        "404": {"description": "Documento inexistente"}
+                    }
+                }
+            }),
+        ),
     ]
 }

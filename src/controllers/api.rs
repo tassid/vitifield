@@ -2965,6 +2965,8 @@ async fn copilot_chat(
         .await
         .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
     st.metrics.add_copilot_react_steps(resp.react_steps.len() as u64);
+    st.metrics
+        .add_ai("vitifield_copilot_rag_citations_total", resp.citations.len() as u64);
     Ok(Json(serde_json::to_value(resp).unwrap_or_else(|_| json!({}))))
 }
 

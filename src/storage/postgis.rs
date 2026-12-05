@@ -1003,6 +1003,7 @@ mod tests {
         assert!(plan.tables.iter().any(|t| t == "disease_observations"));
         assert!(plan.tables.iter().any(|t| t == "ml_whatif_runs"));
         assert!(plan.tables.iter().any(|t| t == "ml_anomaly_scans"));
+        assert!(plan.tables.iter().any(|t| t == "rag_documents"));
         assert!(plan.indexes.len() >= 14);
         assert!(plan.seed_inserts >= 7);
     }

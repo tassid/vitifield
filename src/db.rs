@@ -378,6 +378,19 @@ impl Database {
             );
 
             CREATE INDEX IF NOT EXISTS idx_anomaly_scans_created ON ml_anomaly_scans (id DESC);
+
+            CREATE TABLE IF NOT EXISTS rag_documents (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL,
+                crop TEXT NOT NULL DEFAULT 'geral',
+                tags TEXT NOT NULL DEFAULT '',
+                source TEXT NOT NULL DEFAULT 'manual',
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_rag_documents_title ON rag_documents (lower(title));
             ",
         )
         .map_err(|e| format!("Erro criando schema: {e}"))?;
@@ -2424,6 +2437,7 @@ impl Database {
                 disease_observations: count_of("disease_observations"),
                 ml_whatif_runs: count_of("ml_whatif_runs"),
                 ml_anomaly_scans: count_of("ml_anomaly_scans"),
+                rag_documents: count_of("rag_documents"),
             },
         })
     }
@@ -3124,6 +3138,102 @@ impl Database {
             .map_err(|e| format!("Erro contando ml_anomaly_scans: {e}"))?;
         Ok(c.max(0) as usize)
     }
+
+    // --- Sprint AI-9 (v6.9.0): RAG agronomico local (rag_documents) ---
+
+    /// Identificador estavel desta instancia de banco (chave do cache do indice RAG).
+    pub fn instance_id(&self) -> usize {
+        Arc::as_ptr(&self.conn) as *const () as usize
+    }
+
+    /// Impressao digital dos registros que alimentam o indice RAG (muda quando algo e criado/resolvido).
+    pub fn rag_fingerprint(&self) -> Result<String, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        conn.query_row(
+            "SELECT
+                (SELECT COUNT(*) || '.' || IFNULL(MAX(id),0) || '.' || IFNULL(SUM(resolved),0) FROM alerts) || '|' ||
+                (SELECT COUNT(*) || '.' || IFNULL(MAX(id),0) FROM field_logs) || '|' ||
+                (SELECT COUNT(*) FROM parcels) || '|' ||
+                (SELECT COUNT(*) || '.' || IFNULL(MAX(id),0) FROM harvest_history) || '|' ||
+                (SELECT COUNT(*) || '.' || IFNULL(MAX(id),0) FROM ml_anomaly_scans) || '|' ||
+                (SELECT COUNT(*) || '.' || IFNULL(MAX(id),0) FROM rag_documents)",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .map_err(|e| format!("Erro fingerprint RAG: {e}"))
+    }
+
+    pub fn insert_rag_document(
+        &self,
+        d: &crate::services::rag::RagDocumentIn,
+        created_by: &str,
+    ) -> Result<crate::services::rag::RagDocumentOut, String> {
+        let now = Utc::now().to_rfc3339();
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        conn.execute(
+            "INSERT INTO rag_documents (title, body, crop, tags, source, created_by, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            params![d.title.trim(), d.body.trim(), d.crop, d.tags.trim(), d.source.trim(), created_by, now],
+        )
+        .map_err(|e| {
+            if e.to_string().contains("UNIQUE") {
+                "DUPLICADO".to_string()
+            } else {
+                format!("Erro inserindo rag_documents: {e}")
+            }
+        })?;
+        Ok(crate::services::rag::RagDocumentOut {
+            id: conn.last_insert_rowid(),
+            title: d.title.trim().to_string(),
+            body: d.body.trim().to_string(),
+            crop: d.crop.clone(),
+            tags: d.tags.trim().to_string(),
+            source: d.source.trim().to_string(),
+            created_by: created_by.to_string(),
+            created_at: now,
+        })
+    }
+
+    pub fn list_rag_documents(&self, limit: usize) -> Result<Vec<crate::services::rag::RagDocumentOut>, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let mut stmt = conn
+            .prepare("SELECT id, title, body, crop, tags, source, created_by, created_at FROM rag_documents ORDER BY id DESC LIMIT ?1")
+            .map_err(|e| format!("Erro prepare rag_documents: {e}"))?;
+        let rows = stmt
+            .query_map(params![limit as i64], |r| {
+                Ok(crate::services::rag::RagDocumentOut {
+                    id: r.get(0)?,
+                    title: r.get(1)?,
+                    body: r.get(2)?,
+                    crop: r.get(3)?,
+                    tags: r.get(4)?,
+                    source: r.get(5)?,
+                    created_by: r.get(6)?,
+                    created_at: r.get(7)?,
+                })
+            })
+            .map_err(|e| format!("Erro query rag_documents: {e}"))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.map_err(|e| format!("Erro row rag_documents: {e}"))?);
+        }
+        Ok(out)
+    }
+
+    pub fn delete_rag_document(&self, id: i64) -> Result<bool, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let n = conn
+            .execute("DELETE FROM rag_documents WHERE id = ?1", params![id])
+            .map_err(|e| format!("Erro removendo rag_documents: {e}"))?;
+        Ok(n > 0)
+    }
+
+    pub fn count_rag_documents(&self) -> Result<usize, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let c: i64 = conn
+            .query_row("SELECT COUNT(*) FROM rag_documents", [], |r| r.get(0))
+            .map_err(|e| format!("Erro contando rag_documents: {e}"))?;
+        Ok(c.max(0) as usize)
+    }
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -3155,6 +3265,7 @@ pub struct TableCountsRaw {
     pub disease_observations: usize,
     pub ml_whatif_runs: usize,
     pub ml_anomaly_scans: usize,
+    pub rag_documents: usize,
 }
 
 #[derive(Clone, Debug, serde::Serialize)]

@@ -475,6 +475,24 @@ CREATE TABLE IF NOT EXISTS ml_anomaly_scans (
 CREATE INDEX IF NOT EXISTS idx_anomaly_scans_created
     ON ml_anomaly_scans (created_at DESC);
 
+-- 22. Documentos do RAG Agronômico Local (v6.9.0 — índice BM25 em memória no servidor Rust)
+CREATE TABLE IF NOT EXISTS rag_documents (
+    id          BIGSERIAL PRIMARY KEY,
+    title       TEXT NOT NULL CHECK (char_length(title) BETWEEN 3 AND 200),
+    body        TEXT NOT NULL CHECK (char_length(body) BETWEEN 40 AND 50000),
+    crop        TEXT NOT NULL DEFAULT 'geral' CHECK (crop IN ('uva', 'maca', 'geral')),
+    tags        TEXT NOT NULL DEFAULT '',
+    source      TEXT NOT NULL DEFAULT 'manual',
+    created_by  TEXT NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_rag_documents_title
+    ON rag_documents (lower(title));
+-- Busca textual auxiliar no próprio PostgreSQL (o ranking principal BM25 roda no servidor Rust)
+CREATE INDEX IF NOT EXISTS idx_rag_documents_fts
+    ON rag_documents USING GIN (to_tsvector('portuguese', title || ' ' || body));
+
 -- =============================================================================
 -- Seed ilustrativo independente (Vacaria/RS — Campos de Cima da Serra, 970 m)
 -- =============================================================================

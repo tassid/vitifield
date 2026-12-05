@@ -1,8 +1,8 @@
 [package]
 name = "vitifield-rs"
-version = "6.8.0"
+version = "6.9.0"
 edition = "2021"
-description = "Plataforma independente v6.8 em Rust (Axum/Tokio) para fruticultura de clima temperado com Deteccao Nao-Supervisionada de Anomalias IoT (Z-score MAD/Hampel, pico, sensor congelado, deriva Theil-Sen e escore de confiabilidade por estacao), Laboratorio de IA (catalogo de modelos com nota A-D, re-treino em lote e Simulador What-If com GDD/VPD acoplados, sensibilidade e tornado), Classificador Probabilistico ML de Doencas & Estresse 72h em Rust Puro (Regressao Logistica L2 IRLS + Calibracao Platt OOF + Precision/Recall/F1/ROC-AUC/Brier + Explicabilidade Aditiva), Motor ML de Produtividade (Ridge L2 + GBDS 5-fold CV + IC 90%), Visao Computacional Avancada (Horsfall-Barratt 1-12), ONNX Runtime / CoreML YOLOv8, Copiloto IA ReAct & SSE, Auditoria de Seguranca, Hardware Edge v2, Calda & Deriva 72h, Dual-Backend SQLite/PostGIS, Multi-Propriedade, WebGIS PWA, OpenAPI 3.1, Prometheus e MCP (42 tools)."
+description = "Plataforma independente v6.9 em Rust (Axum/Tokio) para fruticultura de clima temperado com RAG Agronomico Local BM25 (base tecnica embarcada, registros vivos da fazenda, documentos do usuario e citacoes no Copiloto), Deteccao Nao-Supervisionada de Anomalias IoT (Z-score MAD/Hampel, pico, sensor congelado, deriva Theil-Sen e escore de confiabilidade por estacao), Laboratorio de IA (catalogo de modelos com nota A-D, re-treino em lote e Simulador What-If com GDD/VPD acoplados, sensibilidade e tornado), Classificador Probabilistico ML de Doencas & Estresse 72h em Rust Puro (Regressao Logistica L2 IRLS + Calibracao Platt OOF + Precision/Recall/F1/ROC-AUC/Brier + Explicabilidade Aditiva), Motor ML de Produtividade (Ridge L2 + GBDS 5-fold CV + IC 90%), Visao Computacional Avancada (Horsfall-Barratt 1-12), ONNX Runtime / CoreML YOLOv8, Copiloto IA ReAct & SSE, Auditoria de Seguranca, Hardware Edge v2, Calda & Deriva 72h, Dual-Backend SQLite/PostGIS, Multi-Propriedade, WebGIS PWA, OpenAPI 3.1, Prometheus e MCP (43 tools)."
 
 [features]
 default = []

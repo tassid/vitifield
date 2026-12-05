@@ -4125,3 +4125,37 @@ button {
 @media (max-width: 720px) {
   .lab-ano-row { grid-template-columns: 60px 1fr; }
 }
+
+/* ==========================================================================
+   Sprint AI-9 (v6.9) — RAG Agronômico Local (BM25) e citações do Copiloto
+   ========================================================================== */
+.lab-rag-query { flex: 1 1 320px; }
+.lab-rag-query input { width: 100%; }
+.lab-rag-results { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+.lab-rag-hit {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+.lab-rag-hit header { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.lab-rag-hit p { margin: 6px 0; line-height: 1.5; font-size: 0.86rem; }
+.lab-rag-rank { color: var(--amber-bright); }
+.lab-rag-src {
+  font-size: 0.68rem;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+}
+.lab-rag-src-base { color: var(--forest-bright); border-color: var(--forest-bright); }
+.lab-rag-src-fazenda { color: var(--amber-bright); border-color: var(--amber-bright); }
+.lab-rag-src-documento { color: var(--burgundy-bright); border-color: var(--burgundy-bright); }
+.lab-rag-mark { background: transparent; color: var(--amber-bright); font-weight: 600; }
+.lab-rag-add summary { cursor: pointer; color: var(--text-muted); font-size: 0.82rem; margin: 6px 0; }
+.lab-rag-doc-form { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.lab-rag-doc-form textarea { resize: vertical; font: inherit; }
+.copilot-citations { margin-top: 8px; border-top: 1px dashed var(--border); padding-top: 6px; }
+.copilot-citations ol { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.copilot-cite { display: grid; grid-template-columns: 30px 1fr; gap: 6px; font-size: 0.8rem; }
+.copilot-cite-rank { color: var(--amber-bright); }
+.copilot-cite-snippet { color: var(--text-muted); }

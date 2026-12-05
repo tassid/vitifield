@@ -1153,6 +1153,49 @@
           </div>
           <div id="labAnoList" class="ml-history-rows"></div>
         </div>
+
+        <!-- Sprint AI-9: RAG Agronômico Local (BM25) -->
+        <div class="card-block" id="labRagSection">
+          <div class="block-head">
+            <h4>Base de Conhecimento &amp; RAG Local (BM25)</h4>
+            <span class="mono muted-sm" id="labRagIndexTag">—</span>
+          </div>
+          <form id="labRagForm" class="lab-ano-toolbar" autocomplete="off">
+            <label class="lab-field lab-rag-query">Pergunta
+              <input type="search" id="labRagQuery" maxlength="500" placeholder="Ex.: quantas horas de molhamento a sarna precisa a 12 °C?" />
+            </label>
+            <label class="lab-field">Cultura
+              <select id="labRagCrop"><option value="">Todas</option><option value="uva">Uva</option><option value="maca">Maçã</option></select>
+            </label>
+            <label class="lab-field">Origem
+              <select id="labRagSource">
+                <option value="">Todas</option>
+                <option value="base">Base técnica</option>
+                <option value="fazenda">Registros da fazenda</option>
+                <option value="documento">Meus documentos</option>
+              </select>
+            </label>
+            <button type="submit" class="btn-primary" id="btnLabRagSearch">Buscar</button>
+          </form>
+          <div id="labRagResults" class="lab-rag-results"><div class="muted-sm">Pesquise na base técnica, nos alertas, no caderno de campo e nos seus documentos.</div></div>
+          <details class="lab-rag-add">
+            <summary>Adicionar documento à base (admin/agrônomo)</summary>
+            <form id="labRagDocForm" class="lab-rag-doc-form" autocomplete="off">
+              <input type="text" id="labRagDocTitle" maxlength="200" placeholder="Título (ex.: Protocolo de raleio da Fuji)" required />
+              <textarea id="labRagDocBody" rows="5" maxlength="50000" placeholder="Texto do protocolo, laudo ou recomendação técnica (mín. 40 caracteres)" required></textarea>
+              <div class="lab-ano-toolbar">
+                <label class="lab-field">Cultura
+                  <select id="labRagDocCrop"><option value="geral">Geral</option><option value="uva">Uva</option><option value="maca">Maçã</option></select>
+                </label>
+                <label class="lab-field lab-rag-query">Etiquetas
+                  <input type="text" id="labRagDocTags" maxlength="300" placeholder="raleio, fuji, metamitron" />
+                </label>
+                <button type="submit" class="btn-secondary">Indexar documento</button>
+              </div>
+            </form>
+            <div id="labRagDocList" class="ml-history-rows"></div>
+          </details>
+        </div>
       </div>
 
       <!-- ABA 4: OTIMIZADOR VITIGEOSS -->      <div class="tab-panel" id="panel-optimizer" role="tabpanel">
@@ -2029,5 +2072,6 @@
   <script src="./app.js"></script>
     <script src="./ai_lab.js"></script>
     <script src="./ai_anomaly.js"></script>
+    <script src="./ai_rag.js"></script>
 </body>
 </html>

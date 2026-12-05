@@ -1,4 +1,4 @@
-﻿pub mod alerts;
+pub mod alerts;
 pub mod backup;
 pub mod copilot;
 pub mod economics;
@@ -15,6 +15,8 @@ pub mod ml_lab;
 pub mod ml_yield;
 pub mod onnx_engine;
 pub mod prescription;
+pub mod rag;
+pub mod rag_kb;
 pub mod report;
 pub mod satellite;
 pub mod season;

@@ -2089,6 +2089,7 @@ struct ReactExecutionOutcome {
     system_prompt: String,
     llm_user_prompt: String,
     requested_provider: String,
+    citations: Vec<Value>,
 }
 
 async fn execute_react_pipeline(
@@ -2281,8 +2282,19 @@ async fn execute_react_pipeline(
 
     let grounded_fallback =
         synthesize_local_grounded_reply(&target_parcel, &raw_results, decision.as_ref());
+    // Sprint AI-9: citacoes RAG (BM25 local) injetadas automaticamente na resposta e no prompt do LLM
+    let rag_hits = crate::services::copilot_ext::rag_citations(db, msg, &target_parcel);
+    let grounded_fallback = crate::services::copilot_ext::append_citations(grounded_fallback, &rag_hits);
+    if let (Some(tx), false) = (stream_tx, rag_hits.is_empty()) {
+        let _ = tx
+            .send(CopilotStreamEvent {
+                event: "citations",
+                data: json!({"citations": crate::services::copilot_ext::citations_json(&rag_hits)}),
+            })
+            .await;
+    }
 
-    let system_prompt = "Voce e o Copiloto Agronomico ReAct da plataforma VitiField Pro para viticultura e fruticultura de clima temperado. Responda em portugues claro, texto corrido sem tabelas, usando EXCLUSIVAMENTE os dados reais retornados pelas ferramentas MCP abaixo. Nunca invente numeros.".to_string();
+    let system_prompt = "Voce e o Copiloto Agronomico ReAct da plataforma VitiField Pro para viticultura e fruticultura de clima temperado. Responda em portugues claro, texto corrido sem tabelas, usando EXCLUSIVAMENTE os dados reais retornados pelas ferramentas MCP e os trechos recuperados da base de conhecimento abaixo, citando-os como [n]. Nunca invente numeros.".to_string();
     let context_block: Vec<String> = react_steps
         .iter()
         .map(|s| {
@@ -2305,8 +2317,9 @@ async fn execute_react_pipeline(
         .map(|d| format!("\nVeredito cruzado: {} — {}", d.verdict, d.headline))
         .unwrap_or_default();
     let llm_user_prompt = format!(
-        "Pergunta do usuario: {msg}\nParcela em foco: {target_parcel}{verdict_line}\nTrilha ReAct de ferramentas MCP executadas:\n{}\nSintese base verificada: {grounded_fallback}",
-        context_block.join("\n")
+        "Pergunta do usuario: {msg}\nParcela em foco: {target_parcel}{verdict_line}\nTrilha ReAct de ferramentas MCP executadas:\n{}\nSintese base verificada: {grounded_fallback}{}",
+        context_block.join("\n"),
+        crate::services::copilot_ext::prompt_block(&rag_hits)
     );
 
     Ok(ReactExecutionOutcome {
@@ -2322,6 +2335,7 @@ async fn execute_react_pipeline(
         system_prompt,
         llm_user_prompt,
         requested_provider,
+        citations: crate::services::copilot_ext::citations_json(&rag_hits),
     })
 }
 
@@ -2337,6 +2351,7 @@ fn persist_exchange(
         evidence_cards: resp.evidence_cards.clone(),
         decision: resp.decision.clone(),
         chained_followups: resp.chained_followups,
+        citations: resp.citations.clone(),
     };
     let react_json = serde_json::to_string(&react_payload).unwrap_or_else(|_| "{}".into());
 
@@ -2442,6 +2457,7 @@ pub async fn run_copilot_chat(
         evidence_cards: outcome.evidence_cards,
         decision: outcome.decision,
         chained_followups: outcome.chained_followups,
+        citations: outcome.citations,
     };
 
     persist_exchange(db, &outcome.session_id, req.message.trim(), &response);
@@ -2573,6 +2589,7 @@ pub async fn run_copilot_stream_task(
         evidence_cards: outcome.evidence_cards,
         decision: outcome.decision,
         chained_followups: outcome.chained_followups,
+        citations: outcome.citations,
     };
 
     persist_exchange(&db, &outcome.session_id, req.message.trim(), &response);

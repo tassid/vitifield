@@ -33,7 +33,7 @@ pub fn routes() -> Router<AppState> {
 
 /// Campos extras do /api/v1/health referentes ao Laboratorio de IA.
 pub fn health_extension(st: &AppState) -> Value {
-    json!({
+    let mut v = json!({
         "ml_models_api": "/api/v1/ml/models",
         "ml_models_retrain_api": "/api/v1/ml/models/retrain",
         "ml_what_if_api": "/api/v1/ml/what-if",
@@ -45,7 +45,11 @@ pub fn health_extension(st: &AppState) -> Value {
         "ml_anomalies_scan_api": "/api/v1/ml/anomalies/scan",
         "ml_anomaly_scans_count": st.db.count_anomaly_scans().unwrap_or(0),
         "ml_anomaly_detectors": ["fora_faixa_plausivel", "outlier_mad", "pico_irreal", "salto_degrau", "sensor_congelado", "deriva", "lacuna_transmissao"],
-    })
+    });
+    if let (Some(obj), Value::Object(ext)) = (v.as_object_mut(), crate::controllers::ai_ext::health_extension(st)) {
+        obj.extend(ext);
+    }
+    v
 }
 
 /// Bloco Prometheus do Laboratorio de IA.

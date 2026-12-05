@@ -22,7 +22,7 @@ fn test_app() -> axum::Router {
 }
 
 /// Numero esperado de ferramentas MCP (atualizado a cada sprint que adiciona ferramentas).
-const EXPECTED_MCP_TOOLS: usize = 42;
+const EXPECTED_MCP_TOOLS: usize = 43;
 
 #[tokio::test]
 async fn test_health_openapi_docs_prometheus_and_parcels() {
