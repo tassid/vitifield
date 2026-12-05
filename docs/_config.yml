@@ -1,0 +1,44 @@
+# Site de documentação do VitiField Pro (GitHub Pages + Jekyll + tema Just the Docs)
+# Ativação: Settings > Pages > Source: "Deploy from a branch" > Branch: main > Folder: /docs
+title: VitiField Pro
+description: >-
+  Documentação do VitiField Pro v7.0 AI — plataforma independente de fruticultura de precisão em Rust
+  com IA local. / Documentation of VitiField Pro v7.0 AI — an independent precision fruit-growing
+  platform in Rust with local AI.
+lang: pt-BR
+
+remote_theme: just-the-docs/just-the-docs@v0.10.1
+plugins:
+  - jekyll-remote-theme
+  - jekyll-seo-tag
+  - jekyll-relative-links
+  - jekyll-optional-front-matter
+
+relative_links:
+  enabled: true
+  collections: false
+
+color_scheme: dark
+search_enabled: true
+search:
+  heading_level: 3
+  previews: 2
+heading_anchors: true
+back_to_top: true
+back_to_top_text: "Topo / Top"
+
+mermaid:
+  version: "10.9.1"
+
+aux_links:
+  "GitHub":
+    - "https://github.com/tassid/vitifield"
+aux_links_new_tab: true
+
+nav_external_links:
+  - title: "Repositório / Repository"
+    url: https://github.com/tassid/vitifield
+
+footer_content: >-
+  VitiField Pro v7.0 AI · produto próprio e independente / independent product ·
+  <a href="https://github.com/tassid/vitifield">github.com/tassid/vitifield</a>

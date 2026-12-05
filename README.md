@@ -2,6 +2,8 @@
 
 Plataforma **100% propria e independente** de alta performance escrita em **Rust (Axum 0.8 + Tokio + Tower, organizada no padrao MVC/Service do Loco.rs)** para fruticultura de clima temperado (uva e maca), pronta para rodar em um unico binario leve na **Oracle Cloud Always Free (2026: Ampere A1 ARM — 2 OCPUs / 12 GB RAM)**.
 
+**Documentação completa / Full documentation:** [docs/](docs/README.md) — 🇧🇷 [Português](docs/pt-br/index.md) · 🇺🇸 [English](docs/en/index.md)
+
 ## Arquitetura
 
 Os diagramas abaixo cobrem o sistema inteiro: campo, clientes, o binário por dentro, a IA, o Copiloto, os dados, as 44 ferramentas MCP, o WebGIS e a implantação.

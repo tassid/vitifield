@@ -1,3 +1,8 @@
+---
+title: Guia Apple Silicon
+nav_exclude: true
+---
+
 # Guia Apple Silicon: VitiField Pro com IA 100% local
 
 Este guia leva um Mac com chip M1, M2, M3 ou M4 do zero até o VitiField Pro rodando com Copiloto IA em LLM local, visão computacional acelerada e servidor MCP para clientes como o Claude Desktop. Nada sai da máquina: banco SQLite local, modelos de machine learning treinados em Rust no próprio processo, busca RAG em memória e LLM servido pelo Ollama.
@@ -43,7 +48,7 @@ Copie `infra/mcp_configs/macos_claude_desktop_config.json` para `~/Library/Appli
 
 ## 8. Segurança e dados
 
-Antes de expor o servidor fora do Mac, defina `VITIFIELD_JWT_SECRET` e `VITIFIELD_IOT_API_KEY` próprios; os valores padrão servem apenas para demonstração. O banco fica em `data/vitifield_rs.db` (ignorado pelo Git, assim como modelos `.onnx` e arquivos `.env`). O servidor escuta em `127.0.0.1` por padrão; para acesso na rede local use `VITIFIELD_HOST=0.0.0.0` somente atrás de firewall.
+Antes de expor o servidor fora do Mac, defina `VITIFIELD_JWT_SECRET` e `VITIFIELD_IOT_API_KEY` próprios; os valores padrão servem apenas para demonstração. O banco fica em `data/vitifield_rs.db` (ignorado pelo Git, assim como modelos `.onnx` e arquivos `.env`). Iniciado pelo `start_mac.sh`, o servidor escuta em `127.0.0.1` (o binário sozinho usa `0.0.0.0`); para acesso na rede local use `VITIFIELD_HOST=0.0.0.0` somente atrás de firewall.
 
 ## 9. Problemas comuns
 
