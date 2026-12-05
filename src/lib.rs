@@ -46,6 +46,7 @@ pub fn build_app(db: Database, cfg: AppConfig) -> Router {
         auth_limiter: RateLimiter::new(60, 20),   // 20 tentativas de auth/min por IP
         iot_limiter: RateLimiter::new(60, 180),   // 180 leituras IoT/min por IP
         ml_yield_model: Arc::new(RwLock::new(None)),
+        ml_disease_model: Arc::new(RwLock::new(None)),
     };
     build_router(state)
 }

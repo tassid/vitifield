@@ -614,6 +614,64 @@ pub fn build_openapi_spec() -> Value {
                     }
                 }
             },
+            "/api/v1/ml/train-disease": {
+                "post": {
+                    "tags": ["Machine Learning Preditivo"],
+                    "summary": "Treina e valida em CV estratificada K-fold os 3 classificadores probabilisticos de doencas foliares e estresse 72h (Mildio, Sarna e Deficit Hidrico) usando Regressao Logistica L2 (IRLS) + Calibracao Platt OOF",
+                    "responses": {
+                        "200": {"description": "Metricas Precision, Recall, F1, ROC-AUC, PR-AUC, Brier Score bruto/calibrado, ECE, curva ROC e importancia de variaveis"},
+                        "400": {"description": "Hiperparametros invalidos ou observacoes insuficientes"}
+                    }
+                }
+            },
+            "/api/v1/ml/predict-disease": {
+                "get": {
+                    "tags": ["Machine Learning Preditivo"],
+                    "summary": "Preve probabilidades calibradas 72h de Mildio, Sarna e Deficit Hidrico com explicabilidade aditiva (log-odds e pontos percentuais) para uma parcela (?parcel_id=p3) ou todas as parcelas",
+                    "parameters": [
+                        {"name": "parcel_id", "in": "query", "schema": {"type": "string"}}
+                    ],
+                    "responses": {
+                        "200": {"description": "Probabilidades calibradas 72h, nivel de risco, contribuicoes aditivas e recomendacoes"},
+                        "404": {"description": "Parcela nao encontrada"}
+                    }
+                },
+                "post": {
+                    "tags": ["Machine Learning Preditivo"],
+                    "summary": "Preve risco probabilistico 72h de doencas e estresse com sobrescritas climaticas sobre uma parcela ou vetor customizado livre",
+                    "responses": {
+                        "200": {"description": "Previsao probabilistica 72h com explicabilidade aditiva por variavel"},
+                        "400": {"description": "Variaveis fora da faixa fisica"},
+                        "404": {"description": "Parcela informada nao encontrada"}
+                    }
+                }
+            },
+            "/api/v1/ml/disease/observations": {
+                "get": {
+                    "tags": ["Machine Learning Preditivo"],
+                    "summary": "Lista observacoes epidemiologicas rotuladas (disease_observations) e prevalencias por alvo",
+                    "parameters": [
+                        {"name": "parcel_id", "in": "query", "schema": {"type": "string"}},
+                        {"name": "crop_type", "in": "query", "schema": {"type": "string", "enum": ["uva", "maca"]}},
+                        {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 5000, "default": 120}}
+                    ],
+                    "responses": {
+                        "200": {"description": "Lista de observacoes rotuladas e resumo de prevalencias"},
+                        "400": {"description": "Filtro invalido"}
+                    }
+                },
+                "post": {
+                    "tags": ["Machine Learning Preditivo"],
+                    "security": [{"BearerJWT": []}],
+                    "summary": "Registra nova observacao epidemiologica rotulada de campo e re-treina automaticamente a suite Logistica L2 + Platt (requer admin ou agronomo)",
+                    "responses": {
+                        "201": {"description": "Observacao registrada e modelos re-treinados"},
+                        "400": {"description": "Dados fora da faixa fisica"},
+                        "401": {"description": "JWT obrigatorio"},
+                        "403": {"description": "Requer perfil admin ou agronomo"}
+                    }
+                }
+            },
             "/api/v1/admin/backup": {
                 "post": {
                     "tags": ["Administracao & Backup"],
@@ -733,7 +791,7 @@ pub fn build_openapi_spec() -> Value {
             "/mcp": {
                 "post": {
                     "tags": ["Servidor MCP Nativo"],
-                    "summary": "Endpoint JSON-RPC 2.0 Streamable HTTP expondo 37 ferramentas agronomicas, ML Preditivo de Produtividade (Ridge + GBDS), Visao Avancada (Horsfall-Barratt), Motor Neural ONNX/CoreML, Copiloto IA ReAct, Hardware Edge AU915, calda antideriva, seguranca, governanca e storage para agentes de IA",
+                    "summary": "Endpoint JSON-RPC 2.0 Streamable HTTP expondo 39 ferramentas agronomicas, Classificador Probabilistico ML de Doencas 72h (Logistica L2 + Platt), ML Preditivo de Produtividade (Ridge + GBDS), Visao Avancada (Horsfall-Barratt), Motor Neural ONNX/CoreML, Copiloto IA ReAct, Hardware Edge AU915, calda antideriva, seguranca, governanca e storage para agentes de IA",
                     "responses": {"200": {"description": "Resposta JSON-RPC 2.0"}}
                 }
             }

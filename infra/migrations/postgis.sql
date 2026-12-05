@@ -402,6 +402,35 @@ CREATE INDEX IF NOT EXISTS idx_harvest_history_parcel_year
 CREATE INDEX IF NOT EXISTS idx_harvest_history_crop_year
     ON harvest_history (crop_type, season_year DESC);
 
+-- 19. Observações Epidemiológicas Rotuladas para Classificador Probabilístico ML 72h (v6.6.0 — Logística L2 + Platt)
+CREATE TABLE IF NOT EXISTS disease_observations (
+    id                       BIGSERIAL PRIMARY KEY,
+    parcel_id                TEXT NOT NULL REFERENCES parcels(id) ON DELETE CASCADE,
+    observed_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    crop_type                TEXT NOT NULL CHECK (crop_type IN ('uva', 'maca')),
+    cultivar                 TEXT NOT NULL,
+    temperature_c            DOUBLE PRECISION NOT NULL CHECK (temperature_c BETWEEN -15 AND 50),
+    relative_humidity_pct    DOUBLE PRECISION NOT NULL CHECK (relative_humidity_pct BETWEEN 5 AND 100),
+    leaf_wetness_hours_72h   DOUBLE PRECISION NOT NULL CHECK (leaf_wetness_hours_72h BETWEEN 0 AND 72),
+    precipitation_mm_72h     DOUBLE PRECISION NOT NULL CHECK (precipitation_mm_72h BETWEEN 0 AND 600),
+    soil_moisture_pct        DOUBLE PRECISION NOT NULL CHECK (soil_moisture_pct BETWEEN 2 AND 85),
+    vpd_kpa                  DOUBLE PRECISION NOT NULL CHECK (vpd_kpa BETWEEN 0.01 AND 8.0),
+    ndvi_mean                DOUBLE PRECISION NOT NULL CHECK (ndvi_mean BETWEEN 0.05 AND 0.99),
+    ndre_mean                DOUBLE PRECISION NOT NULL CHECK (ndre_mean BETWEEN 0.02 AND 0.95),
+    prior_disease_pct        DOUBLE PRECISION NOT NULL DEFAULT 0.0 CHECK (prior_disease_pct BETWEEN 0 AND 100),
+    mildio_occurred          BOOLEAN NOT NULL DEFAULT FALSE,
+    sarna_occurred           BOOLEAN NOT NULL DEFAULT FALSE,
+    deficit_hidrico_occurred BOOLEAN NOT NULL DEFAULT FALSE,
+    source                   TEXT NOT NULL DEFAULT 'seed_epidemiologico',
+    notes                    TEXT NOT NULL DEFAULT '',
+    created_at               TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_disease_obs_parcel_time
+    ON disease_observations (parcel_id, observed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_disease_obs_crop
+    ON disease_observations (crop_type, id DESC);
+
 -- =============================================================================
 -- Seed ilustrativo independente (Vacaria/RS — Campos de Cima da Serra, 970 m)
 -- =============================================================================
@@ -492,3 +521,19 @@ SELECT * FROM (VALUES
     ('p5', 2024, 'maca', 'Fuji',               0.77, 0.48, 845.0, 1360.0, 700.0, 2.6, 140.0, 29.7, 992, 53.50, 'seed_historico', 'Safra 2024 tela antigranizo e frio pleno')
 ) AS seed_rows
 WHERE NOT EXISTS (SELECT 1 FROM harvest_history LIMIT 1);
+
+INSERT INTO disease_observations (
+    parcel_id, observed_at, crop_type, cultivar,
+    temperature_c, relative_humidity_pct, leaf_wetness_hours_72h,
+    precipitation_mm_72h, soil_moisture_pct, vpd_kpa,
+    ndvi_mean, ndre_mean, prior_disease_pct,
+    mildio_occurred, sarna_occurred, deficit_hidrico_occurred, source, notes
+)
+SELECT * FROM (VALUES
+    ('p3', NOW() - INTERVAL '18 days', 'uva',  'Syrah',      19.2, 91.0, 31.5, 38.0, 34.0, 0.20, 0.70, 0.44,  9.5, TRUE,  FALSE, FALSE, 'seed_epidemiologico', 'Frente fria úmida favorável a míldio'),
+    ('p4', NOW() - INTERVAL '14 days', 'maca', 'Gala',       14.6, 92.5, 34.0, 24.0, 33.8, 0.12, 0.73, 0.47,  6.2, FALSE, TRUE,  FALSE, 'seed_epidemiologico', 'Molhamento prolongado Tabela de Mills'),
+    ('p2', NOW() - INTERVAL '9 days',  'uva',  'Cabernet Sauvignon', 30.1, 44.0, 1.2, 0.5, 13.8, 2.38, 0.53, 0.31, 2.0, FALSE, FALSE, TRUE,  'seed_epidemiologico', 'Veranico seco com VPD elevado'),
+    ('p1', NOW() - INTERVAL '5 days',  'uva',  'Chardonnay', 21.4, 66.0, 4.5,  5.0,  29.5, 0.87, 0.78, 0.52,  1.5, FALSE, FALSE, FALSE, 'seed_epidemiologico', 'Condição equilibrada sem sintomas'),
+    ('p5', NOW() - INTERVAL '2 days',  'maca', 'Fuji',       15.4, 88.0, 26.0, 21.5, 31.5, 0.21, 0.74, 0.48,  4.8, FALSE, TRUE,  FALSE, 'seed_epidemiologico', 'Neblina serrana com risco de sarna')
+) AS seed_disease
+WHERE NOT EXISTS (SELECT 1 FROM disease_observations LIMIT 1);

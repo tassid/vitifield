@@ -9,8 +9,9 @@ use crate::models::{
     JsonRpcResponse, ParcelCreateIn,
 };
 use crate::services::{
-    alerts, backup, economics, edge, geo, governance, lorawan, meteo, ml_yield, onnx_engine,
-    prescription, report, satellite, season, security, spray, vision, vision_analytics, vitigeoss,
+    alerts, backup, economics, edge, geo, governance, lorawan, meteo, ml_disease, ml_yield,
+    onnx_engine, prescription, report, satellite, season, security, spray, vision,
+    vision_analytics, vitigeoss,
 };
 use crate::storage::{snapshot::ExportStateOptions, StorageManager};
 
@@ -491,6 +492,37 @@ pub fn list_tools_schema() -> Value {
                         "n_estimators": {"type": "integer", "minimum": 1, "maximum": 300, "default": 48},
                         "learning_rate": {"type": "number", "minimum": 0.001, "maximum": 1.0, "default": 0.10},
                         "cv_folds": {"type": "integer", "minimum": 2, "maximum": 10, "default": 5}
+                    }
+                }
+            },
+            {
+                "name": "prever_risco_doencas_ml",
+                "description": "Executa o classificador probabilistico ML em Rust puro (Regressao Logistica L2 via IRLS + Calibracao Platt out-of-fold) para estimar risco 72h de Mildio da Videira, Sarna da Macieira e Deficit Hidrico, com explicabilidade aditiva por variavel (log-odds e pontos percentuais) para uma parcela ou toda a fazenda.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "parcel_id": {"type": "string"},
+                        "temperature_c": {"type": "number", "minimum": -15, "maximum": 50},
+                        "relative_humidity_pct": {"type": "number", "minimum": 5, "maximum": 100},
+                        "leaf_wetness_hours_72h": {"type": "number", "minimum": 0, "maximum": 72},
+                        "precipitation_mm_72h": {"type": "number", "minimum": 0, "maximum": 600},
+                        "soil_moisture_pct": {"type": "number", "minimum": 2, "maximum": 85},
+                        "ndvi_mean": {"type": "number", "minimum": 0.05, "maximum": 0.99},
+                        "ndre_mean": {"type": "number", "minimum": 0.02, "maximum": 0.95},
+                        "prior_disease_pct": {"type": "number", "minimum": 0, "maximum": 100}
+                    }
+                }
+            },
+            {
+                "name": "treinar_modelo_doencas_ml",
+                "description": "Treina e valida via validacao cruzada estratificada K-fold os 3 classificadores probabilisticos de doencas foliares e estresse 72h (Mildio, Sarna e Deficit Hidrico) usando Regressao Logistica L2 + Calibracao Platt, retornando Precision, Recall, F1, ROC-AUC, PR-AUC, Brier Score, matriz de confusao e importancia de variaveis.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "l2_lambda": {"type": "number", "minimum": 0.01, "maximum": 500.0, "default": 1.5},
+                        "cv_folds": {"type": "integer", "minimum": 2, "maximum": 10, "default": 5},
+                        "max_iter": {"type": "integer", "minimum": 5, "maximum": 200, "default": 40},
+                        "calibrate_platt": {"type": "boolean", "default": true}
                     }
                 }
             }
@@ -1372,6 +1404,121 @@ pub(crate) async fn execute_tool(
             let parcels = db.list_parcels()?;
             let model = ml_yield::train_yield_model(&records, &parcels, &train_cfg)?;
             Ok(serde_json::to_value(model.to_report()).map_err(|e| e.to_string())?)
+        }
+        "prever_risco_doencas_ml" => {
+            let obs = db.list_disease_observations(None, None, 3000)?;
+            let suite =
+                ml_disease::train_disease_suite(&obs, &ml_disease::DiseaseTrainingConfig::default())?;
+            let overrides = ml_disease::DiseasePredictRequest {
+                parcel_id: args
+                    .get("parcel_id")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(ToString::to_string),
+                crop_type: args
+                    .get("crop_type")
+                    .and_then(|v| v.as_str())
+                    .map(ToString::to_string),
+                cultivar: args
+                    .get("cultivar")
+                    .and_then(|v| v.as_str())
+                    .map(ToString::to_string),
+                temperature_c: args.get("temperature_c").and_then(|v| v.as_f64()),
+                relative_humidity_pct: args.get("relative_humidity_pct").and_then(|v| v.as_f64()),
+                leaf_wetness_hours_72h: args.get("leaf_wetness_hours_72h").and_then(|v| v.as_f64()),
+                precipitation_mm_72h: args.get("precipitation_mm_72h").and_then(|v| v.as_f64()),
+                soil_moisture_pct: args.get("soil_moisture_pct").and_then(|v| v.as_f64()),
+                vpd_kpa: args.get("vpd_kpa").and_then(|v| v.as_f64()),
+                ndvi_mean: args.get("ndvi_mean").and_then(|v| v.as_f64()),
+                ndre_mean: args.get("ndre_mean").and_then(|v| v.as_f64()),
+                prior_disease_pct: args.get("prior_disease_pct").and_then(|v| v.as_f64()),
+            };
+            let recent_iot = db.list_iot(100).unwrap_or_default();
+
+            if let Some(ref pid) = overrides.parcel_id {
+                let parcel = db
+                    .get_parcel(pid)?
+                    .ok_or_else(|| format!("Parcela '{pid}' nao encontrada."))?;
+                let latest_vis = db
+                    .list_vision_logs_filtered(Some(pid), 1)
+                    .ok()
+                    .and_then(|v| v.into_iter().next())
+                    .map(|l| l.canopy_severity_pct);
+                let inp = ml_disease::build_live_disease_input_for_parcel(
+                    &parcel,
+                    &recent_iot,
+                    latest_vis,
+                    Some(&overrides),
+                )?;
+                let pred = suite.predict(&inp, Some(&parcel))?;
+                return Ok(json!({
+                    "mode": "single_parcel",
+                    "macro_metrics": {
+                        "precision": suite.macro_precision,
+                        "recall": suite.macro_recall,
+                        "f1": suite.macro_f1,
+                        "roc_auc": suite.macro_roc_auc,
+                        "brier_calibrated": suite.macro_brier_calibrated
+                    },
+                    "prediction": pred
+                }));
+            }
+
+            let parcels = db.list_parcels()?;
+            let mut preds = Vec::with_capacity(parcels.len());
+            for p in &parcels {
+                let latest_vis = db
+                    .list_vision_logs_filtered(Some(&p.id), 1)
+                    .ok()
+                    .and_then(|v| v.into_iter().next())
+                    .map(|l| l.canopy_severity_pct);
+                let inp = ml_disease::build_live_disease_input_for_parcel(
+                    p,
+                    &recent_iot,
+                    latest_vis,
+                    None,
+                )?;
+                preds.push(suite.predict(&inp, Some(p))?);
+            }
+            Ok(json!({
+                "mode": "all_parcels",
+                "count": preds.len(),
+                "macro_metrics": {
+                    "precision": suite.macro_precision,
+                    "recall": suite.macro_recall,
+                    "f1": suite.macro_f1,
+                    "roc_auc": suite.macro_roc_auc,
+                    "brier_calibrated": suite.macro_brier_calibrated
+                },
+                "predictions": preds
+            }))
+        }
+        "treinar_modelo_doencas_ml" => {
+            let def = ml_disease::DiseaseTrainingConfig::default();
+            let train_cfg = ml_disease::DiseaseTrainingConfig {
+                l2_lambda: args
+                    .get("l2_lambda")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(def.l2_lambda),
+                cv_folds: args
+                    .get("cv_folds")
+                    .and_then(|v| v.as_u64())
+                    .map(|n| n as usize)
+                    .unwrap_or(def.cv_folds),
+                max_iter: args
+                    .get("max_iter")
+                    .and_then(|v| v.as_u64())
+                    .map(|n| n as usize)
+                    .unwrap_or(def.max_iter),
+                calibrate_platt: args
+                    .get("calibrate_platt")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(def.calibrate_platt),
+            };
+            let obs = db.list_disease_observations(None, None, 3000)?;
+            let suite = ml_disease::train_disease_suite(&obs, &train_cfg)?;
+            Ok(serde_json::to_value(suite.to_report()).map_err(|e| e.to_string())?)
         }
         other => Err(format!("Ferramenta MCP desconhecida: '{other}'.")),
     }

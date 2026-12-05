@@ -3705,3 +3705,142 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+/* --- Sprint AI-6 (v6.6): Classificador Probabilístico ML de Doenças & Estresse 72h --- */
+.ml-disease-divider {
+  height: 1px;
+  background: var(--border-strong);
+  margin: 18px 0 14px;
+}
+
+.ml-disease-header {
+  margin-bottom: 10px;
+}
+
+.ml-disease-targets-card {
+  border-left: 3px solid var(--burgundy-bright);
+}
+
+.ml-disease-card {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--forest-bright);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.ml-disease-card:hover {
+  border-color: var(--amber);
+}
+
+.ml-disease-card.is-selected-parcel {
+  border-color: var(--amber);
+  border-left-color: var(--amber);
+  box-shadow: 0 0 0 1px rgba(212, 146, 42, 0.35);
+}
+
+.ml-disease-card.risk-critico {
+  border-left-color: var(--burgundy-bright);
+}
+
+.ml-disease-card.risk-alto {
+  border-left-color: #d96b43;
+}
+
+.ml-disease-card.risk-moderado {
+  border-left-color: var(--amber);
+}
+
+.ml-disease-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ml-disease-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ml-disease-bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+}
+
+.ml-disease-track {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.ml-disease-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.ml-disease-fill.lvl-baixo {
+  background: var(--forest-bright);
+}
+
+.ml-disease-fill.lvl-moderado {
+  background: var(--amber);
+}
+
+.ml-disease-fill.lvl-alto {
+  background: #d96b43;
+}
+
+.ml-disease-fill.lvl-critico {
+  background: var(--burgundy-bright);
+}
+
+.ml-disease-thr-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--text);
+  opacity: 0.55;
+}
+
+.ml-disease-rec {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.ml-disease-obs-card {
+  border-left: 3px solid var(--forest-bright);
+}
+
+.ml-disease-obs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ml-cm-strip {
+  font-size: 10px;
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 960px) {
+  .ml-disease-obs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -34,7 +34,7 @@ async fn test_health_openapi_docs_prometheus_and_parcels() {
     let body = read_json(resp).await;
     assert_eq!(body["status"], "ok");
     assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
-    assert_eq!(body["mcp_tools_count"], 37);
+    assert_eq!(body["mcp_tools_count"], 39);
     assert_eq!(body["edge_nodes_count"], 2);
     assert_eq!(body["properties_count"], 1);
     assert_eq!(body["storage_backend"], "sqlite");
@@ -327,7 +327,7 @@ async fn test_vision_optimizer_and_native_mcp_15_tools() {
         .await
         .unwrap();
     let lb = read_json(list).await;
-    assert_eq!(lb["result"]["tools"].as_array().unwrap().len(), 37);
+    assert_eq!(lb["result"]["tools"].as_array().unwrap().len(), 39);
 
     let sim_call = app
         .oneshot(
@@ -2726,7 +2726,7 @@ async fn test_v6_security_hardening_rbac_headers_audit_and_mcp_31_tools() {
             .unwrap(),
     )
     .await;
-    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 37);
+    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 39);
 
     let mcp_sec = read_json(
         app.oneshot(
@@ -2761,7 +2761,7 @@ async fn test_v61_ai_copilot_chat_history_providers_and_mcp_32() {
     assert_eq!(prov.status(), StatusCode::OK);
     let pbody = read_json(prov).await;
     assert_eq!(pbody["local_router"]["available"], true);
-    assert_eq!(pbody["local_router"]["mcp_tools_connected"], 37);
+    assert_eq!(pbody["local_router"]["mcp_tools_connected"], 39);
 
     // 2. Empty message returns 400
     let bad = app
@@ -4151,5 +4151,537 @@ async fn test_v65_ml_import_history_csv_auth_rbac_retrain_audit_mcp_and_copilot(
     assert!(
         tools_exec.contains(&"treinar_modelo_produtividade_ml"),
         "Copiloto nao acionou treinar_modelo_produtividade_ml: {tools_exec:?}"
+    );
+}
+
+#[tokio::test]
+async fn test_v66_ml_disease_train_predict_calibration_explainability_and_errors() {
+    let app = test_app();
+
+    // 1. Observacoes epidemiologicas semeadas (90 registros) + filtros + validacao 400
+    let obs_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/ml/disease/observations?crop_type=uva&limit=100")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(obs_resp.status(), StatusCode::OK);
+    let obs_body = read_json(obs_resp).await;
+    assert_eq!(obs_body["total_in_db"], 90);
+    assert!(obs_body["count"].as_u64().unwrap() > 0);
+    assert!(obs_body["prevalence"]["mildio"]["prevalence_pct"].is_number());
+
+    let bad_crop = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/ml/disease/observations?crop_type=milho")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad_crop.status(), StatusCode::BAD_REQUEST);
+
+    let bad_limit = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/ml/disease/observations?limit=0")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad_limit.status(), StatusCode::BAD_REQUEST);
+
+    // 2. Treino da suite L2 + Platt (CV estratificada 5-fold) + erros 400
+    let train_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/train-disease")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({"l2_lambda": 1.5, "cv_folds": 5, "calibrate_platt": true}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(train_resp.status(), StatusCode::OK);
+    let train_body = read_json(train_resp).await;
+    assert_eq!(train_body["sample_count"], 90);
+    assert!(train_body["macro_roc_auc"].as_f64().unwrap() >= 0.88);
+    assert!(train_body["macro_f1"].as_f64().unwrap() >= 0.80);
+    assert!(train_body["macro_brier_calibrated"].as_f64().unwrap() <= 0.16);
+    let targets = train_body["targets"].as_array().unwrap();
+    assert_eq!(targets.len(), 3);
+    for t in targets {
+        assert_eq!(t["converged"], true);
+        assert!(t["cv_metrics"]["roc_auc"].as_f64().unwrap() >= 0.85);
+        assert!(t["cv_metrics"]["f1_score"].as_f64().unwrap() >= 0.75);
+        assert!(t["cv_metrics"]["roc_curve"].as_array().unwrap().len() >= 3);
+        assert_eq!(t["feature_importance"].as_array().unwrap().len(), 12);
+    }
+
+    let bad_train_cfg = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/train-disease")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"l2_lambda": 0.0}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad_train_cfg.status(), StatusCode::BAD_REQUEST);
+
+    let bad_train_json = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/train-disease")
+                .header("content-type", "application/json")
+                .body(Body::from("{invalido"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad_train_json.status(), StatusCode::BAD_REQUEST);
+
+    // 3. GET /api/v1/ml/predict-disease (todas as parcelas + parcela especifica + 404)
+    let pred_all_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/ml/predict-disease")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pred_all_resp.status(), StatusCode::OK);
+    let pred_all = read_json(pred_all_resp).await;
+    assert_eq!(pred_all["mode"], "all_parcels");
+    assert_eq!(pred_all["count"], 5);
+    assert!(pred_all["farm_summary"]["highest_probability_pct"].is_number());
+
+    let pred_p3_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/ml/predict-disease?parcel_id=p3")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pred_p3_resp.status(), StatusCode::OK);
+    let pred_p3 = read_json(pred_p3_resp).await;
+    assert_eq!(pred_p3["mode"], "single_parcel");
+    assert_eq!(pred_p3["prediction"]["parcel_id"], "p3");
+    assert_eq!(pred_p3["prediction"]["horizon_hours"], 72);
+    for t in pred_p3["prediction"]["targets"].as_array().unwrap() {
+        let base_l = t["baseline_logit"].as_f64().unwrap();
+        let cal_l = t["calibrated_logit"].as_f64().unwrap();
+        let sum_l: f64 = t["contributions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["logit_contribution"].as_f64().unwrap())
+            .sum();
+        assert!(
+            (base_l + sum_l - cal_l).abs() < 0.02,
+            "Identidade aditiva em log-odds falhou para {}",
+            t["target"]
+        );
+    }
+
+    let pred_404 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/ml/predict-disease?parcel_id=nao_existe")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pred_404.status(), StatusCode::NOT_FOUND);
+
+    // 4. POST /api/v1/ml/predict-disease (sensibilidade fisica + custom + 400 + 404)
+    let wet_grape = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ml/predict-disease")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "parcel_id": "p3",
+                            "temperature_c": 19.5,
+                            "relative_humidity_pct": 94.0,
+                            "leaf_wetness_hours_72h": 38.0,
+                            "precipitation_mm_72h": 44.0,
+                            "soil_moisture_pct": 36.0,
+                            "prior_disease_pct": 12.0
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    let dry_custom = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ml/predict-disease")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "crop_type": "uva",
+                            "cultivar": "Syrah",
+                            "temperature_c": 32.5,
+                            "relative_humidity_pct": 36.0,
+                            "leaf_wetness_hours_72h": 0.5,
+                            "precipitation_mm_72h": 0.0,
+                            "soil_moisture_pct": 11.0,
+                            "ndvi_mean": 0.48,
+                            "ndre_mean": 0.27,
+                            "prior_disease_pct": 1.0
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(wet_grape["mode"], "parcel_with_overrides");
+    assert_eq!(dry_custom["mode"], "custom_features");
+    let mildio_wet = wet_grape["prediction"]["targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["target"] == "mildio")
+        .unwrap()["probability_pct"]
+        .as_f64()
+        .unwrap();
+    let deficit_dry = dry_custom["prediction"]["targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["target"] == "deficit_hidrico")
+        .unwrap()["probability_pct"]
+        .as_f64()
+        .unwrap();
+    assert!(mildio_wet > 75.0, "Mildio umido esperado >75%, obtido {mildio_wet}");
+    assert!(deficit_dry > 75.0, "Deficit seco esperado >75%, obtido {deficit_dry}");
+
+    let post_400 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/predict-disease")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"parcel_id": "p3", "relative_humidity_pct": 140.0}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(post_400.status(), StatusCode::BAD_REQUEST);
+
+    let post_404 = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/predict-disease")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"parcel_id": "inexistente"}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(post_404.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn test_v66_ml_disease_observations_auth_rbac_retrain_prometheus_openapi_mcp_and_copilot() {
+    let app = test_app();
+    let valid_obs = json!({
+        "parcel_id": "p3",
+        "crop_type": "uva",
+        "cultivar": "Syrah",
+        "temperature_c": 19.2,
+        "relative_humidity_pct": 92.0,
+        "leaf_wetness_hours_72h": 31.0,
+        "precipitation_mm_72h": 35.0,
+        "soil_moisture_pct": 33.5,
+        "ndvi_mean": 0.69,
+        "ndre_mean": 0.43,
+        "prior_disease_pct": 9.5,
+        "mildio_occurred": true,
+        "sarna_occurred": false,
+        "deficit_hidrico_occurred": false,
+        "source": "teste_integracao",
+        "notes": "Foco confirmado em inspeção pós-chuva"
+    });
+
+    // 1. Sem JWT -> 401
+    let no_auth = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/disease/observations")
+                .header("content-type", "application/json")
+                .body(Body::from(valid_obs.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(no_auth.status(), StatusCode::UNAUTHORIZED);
+
+    // 2. Perfil 'produtor' -> 403
+    let reg_prod = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/auth/register")
+                    .header("content-type", "application/json")
+                    .header("x-forwarded-for", "10.66.0.1")
+                    .body(Body::from(
+                        json!({
+                            "email": "produtor_v66@vitifield.local",
+                            "name": "Produtor v66",
+                            "password": "senha_segura_123",
+                            "role": "produtor"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    let prod_token = reg_prod["token"].as_str().unwrap().to_string();
+
+    let forb = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/disease/observations")
+                .header("authorization", format!("Bearer {prod_token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(valid_obs.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(forb.status(), StatusCode::FORBIDDEN);
+
+    // 3. Admin JWT + parcela inexistente -> 404, faixa invalida -> 400, valido -> 201 + re-treino
+    let admin_token = login_token(&app, "admin@vitifield.local", "vitifield2026", "10.66.0.2").await;
+
+    let mut missing_parcel_obs = valid_obs.clone();
+    missing_parcel_obs["parcel_id"] = json!("p999");
+    let resp_404 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/disease/observations")
+                .header("authorization", format!("Bearer {admin_token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(missing_parcel_obs.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_404.status(), StatusCode::NOT_FOUND);
+
+    let mut invalid_obs = valid_obs.clone();
+    invalid_obs["leaf_wetness_hours_72h"] = json!(120.0);
+    let resp_400 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/disease/observations")
+                .header("authorization", format!("Bearer {admin_token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(invalid_obs.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_400.status(), StatusCode::BAD_REQUEST);
+
+    let created_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ml/disease/observations")
+                .header("authorization", format!("Bearer {admin_token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(valid_obs.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(created_resp.status(), StatusCode::CREATED);
+    let created = read_json(created_resp).await;
+    assert_eq!(created["observation"]["parcel_id"], "p3");
+    assert_eq!(created["retrained_model"]["sample_count"], 91);
+    assert!(created["retrained_model"]["macro_roc_auc"].as_f64().unwrap() >= 0.88);
+
+    // 4. Prometheus e OpenAPI 3.1
+    let _ = app
+        .clone()
+        .oneshot(Request::builder().uri("/api/v1/ml/predict-disease?parcel_id=p3").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+
+    let met_resp = app
+        .clone()
+        .oneshot(Request::builder().uri("/metrics").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let met_text =
+        String::from_utf8(met_resp.into_body().collect().await.unwrap().to_bytes().to_vec())
+            .unwrap();
+    assert!(met_text.contains("vitifield_ml_disease_trains_total 1"));
+    assert!(met_text.contains("vitifield_ml_disease_predictions_total 1"));
+    assert!(met_text.contains("vitifield_disease_observations_total 91"));
+    assert!(met_text.contains("vitifield_ml_disease_macro_f1 0."));
+    assert!(met_text.contains("vitifield_ml_disease_macro_roc_auc 0."));
+
+    let oa = read_json(
+        app.clone()
+            .oneshot(Request::builder().uri("/api/v1/openapi.json").body(Body::empty()).unwrap())
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert!(oa["paths"]["/api/v1/ml/train-disease"].is_object());
+    assert!(oa["paths"]["/api/v1/ml/predict-disease"].is_object());
+    assert!(oa["paths"]["/api/v1/ml/disease/observations"].is_object());
+
+    // 5. MCP tools #38 prever_risco_doencas_ml e #39 treinar_modelo_doencas_ml
+    let mcp38 = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/mcp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "jsonrpc": "2.0",
+                            "id": 138,
+                            "method": "tools/call",
+                            "params": {
+                                "name": "prever_risco_doencas_ml",
+                                "arguments": {"parcel_id": "p3"}
+                            }
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(mcp38["result"]["isError"], false);
+    assert_eq!(mcp38["result"]["structuredContent"]["prediction"]["parcel_id"], "p3");
+    assert_eq!(
+        mcp38["result"]["structuredContent"]["prediction"]["targets"].as_array().unwrap().len(),
+        3
+    );
+
+    let mcp39 = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/mcp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "jsonrpc": "2.0",
+                            "id": 139,
+                            "method": "tools/call",
+                            "params": {
+                                "name": "treinar_modelo_doencas_ml",
+                                "arguments": {"cv_folds": 5, "l2_lambda": 1.5}
+                            }
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(mcp39["result"]["isError"], false);
+    assert_eq!(mcp39["result"]["structuredContent"]["sample_count"], 91);
+
+    // 6. Copiloto IA ReAct aciona prever_risco_doencas_ml + treinar_modelo_doencas_ml
+    let cop_resp = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/copilot/chat")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "message": "Qual o risco probabilistico 72h de mildio, sarna e deficit hidrico na P3 com ROC-AUC e F1?",
+                        "parcel_id": "p3",
+                        "provider": "local_router",
+                        "offline": true
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cop_resp.status(), StatusCode::OK);
+    let cop = read_json(cop_resp).await;
+    let tools_exec: Vec<&str> = cop["tools_executed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    assert!(
+        tools_exec.contains(&"prever_risco_doencas_ml"),
+        "Copiloto nao acionou prever_risco_doencas_ml: {tools_exec:?}"
+    );
+    assert!(
+        tools_exec.contains(&"treinar_modelo_doencas_ml"),
+        "Copiloto nao acionou treinar_modelo_doencas_ml: {tools_exec:?}"
     );
 }

@@ -369,6 +369,66 @@ pub fn build_initial_react_plan(
     if contains_any(
         &norm,
         &[
+            "probabilidade",
+            "chance de",
+            "risco 72h",
+            "classificador",
+            "logistica",
+            "platt",
+            "roc-auc",
+            "roc auc",
+            "f1-score",
+            "brier",
+            "deficit hidrico",
+            "estresse hidrico",
+            "doenca foliar",
+            "doencas foliares",
+            "mildio",
+            "sarna",
+        ],
+    ) {
+        let mut d_args = json!({});
+        if let Some(pid) = parcel_id_opt.filter(|s| !s.trim().is_empty()) {
+            d_args["parcel_id"] = json!(pid);
+        }
+        push_unique_step(
+            &mut plan,
+            cap,
+            "prever_risco_doencas_ml",
+            d_args,
+            "Executando classificador probabilistico ML em Rust puro (Regressao Logistica L2 + Platt) para estimar risco 72h de mildio, sarna e deficit hidrico com explicabilidade aditiva.",
+            "plan",
+        );
+        if contains_any(
+            &norm,
+            &[
+                "roc",
+                "auc",
+                "f1",
+                "precision",
+                "recall",
+                "brier",
+                "platt",
+                "calibracao",
+                "treinar",
+                "acuracia",
+                "matriz de confusao",
+            ],
+        ) {
+            push_unique_step(
+                &mut plan,
+                cap,
+                "treinar_modelo_doencas_ml",
+                json!({}),
+                "Avaliando classificadores logisticos L2 + Platt em validacao cruzada estratificada (Precision, Recall, F1, ROC-AUC e Brier Score).",
+                "plan",
+            );
+        }
+    }
+
+    if contains_any(
+        &norm,
+        &[
             "horsfall",
             "barratt",
             "visao",
@@ -632,6 +692,30 @@ fn summarize_tool_output(tool_name: &str, val: &Value) -> String {
             let samples = val["sample_count"].as_u64().unwrap_or(0);
             format!(
                 "Modelo Ridge+GBDS validado em 5-fold CV ({samples} registros): R2={r2:.4}, MAE={mae:.2} t/ha, RMSE={rmse:.2} t/ha"
+            )
+        }
+        "prever_risco_doencas_ml" => {
+            let auc = val["macro_metrics"]["roc_auc"].as_f64().unwrap_or(0.0);
+            let f1 = val["macro_metrics"]["f1"].as_f64().unwrap_or(0.0);
+            if let Some(pred) = val.get("prediction") {
+                let top = pred["highest_risk_target"].as_str().unwrap_or("mildio");
+                let prob = pred["highest_probability_pct"].as_f64().unwrap_or(0.0);
+                let lvl = pred["overall_risk_level"].as_str().unwrap_or("baixo");
+                format!(
+                    "Risco ML 72h ({lvl}): maior probabilidade em {top} ({prob:.1}%; macro ROC-AUC={auc:.3}, F1={f1:.3})"
+                )
+            } else {
+                let n = val["count"].as_u64().unwrap_or(0);
+                format!("Classificador ML 72h avaliado em {n} parcela(s) (macro ROC-AUC={auc:.3}, F1={f1:.3})")
+            }
+        }
+        "treinar_modelo_doencas_ml" => {
+            let f1 = val["macro_f1"].as_f64().unwrap_or(0.0);
+            let auc = val["macro_roc_auc"].as_f64().unwrap_or(0.0);
+            let brier = val["macro_brier_calibrated"].as_f64().unwrap_or(0.0);
+            let samples = val["sample_count"].as_u64().unwrap_or(0);
+            format!(
+                "Classificadores Logisticos L2+Platt validados em CV estratificada ({samples} obs.): Macro F1={f1:.4}, Macro ROC-AUC={auc:.4}, Brier={brier:.4}"
             )
         }
         _ => "Ferramenta executada com sucesso".to_string(),
@@ -1085,6 +1169,87 @@ pub fn build_evidence_card(
                         metric("MAE / RMSE", format!("{mae:.2} / {rmse:.2} t/ha")),
                         metric("Amostras", format!("{samples}")),
                         metric("Top Variável", top_feat.to_string()),
+                    ],
+                    duration_ms,
+                }
+            }
+            "prever_risco_doencas_ml" => {
+                let auc = val["macro_metrics"]["roc_auc"].as_f64().unwrap_or(0.0);
+                let f1 = val["macro_metrics"]["f1"].as_f64().unwrap_or(0.0);
+                if let Some(pred) = val.get("prediction") {
+                    let top = pred["highest_risk_target"].as_str().unwrap_or("mildio");
+                    let prob = pred["highest_probability_pct"].as_f64().unwrap_or(0.0);
+                    let lvl = pred["overall_risk_level"].as_str().unwrap_or("baixo");
+                    let status = if lvl == "critico" || lvl == "alto" {
+                        "critical"
+                    } else if lvl == "moderado" {
+                        "warning"
+                    } else {
+                        "ok"
+                    };
+                    let mut ms = vec![
+                        metric("Maior Risco", format!("{top} ({prob:.1}%)")),
+                        metric("Nível 72h", lvl.to_uppercase()),
+                        metric("Macro AUC", format!("{auc:.3}")),
+                        metric("Macro F1", format!("{f1:.3}")),
+                    ];
+                    if let Some(targets) = pred["targets"].as_array() {
+                        if let Some(t_m) = targets.iter().find(|t| t["target"].as_str() == Some("mildio")) {
+                            ms[2] = metric("Míldio", format!("{:.1}%", t_m["probability_pct"].as_f64().unwrap_or(0.0)));
+                        }
+                        if let Some(t_d) = targets.iter().find(|t| t["target"].as_str() == Some("deficit_hidrico")) {
+                            ms[3] = metric("Déficit", format!("{:.1}%", t_d["probability_pct"].as_f64().unwrap_or(0.0)));
+                        }
+                    }
+                    CopilotEvidenceCard {
+                        id,
+                        step,
+                        tool_name: tool_name.into(),
+                        category: "ml".into(),
+                        title: format!("Risco Probabilístico 72h ({parcel_id})"),
+                        status: status.into(),
+                        summary,
+                        metrics: ms,
+                        duration_ms,
+                    }
+                } else {
+                    let count = val["count"].as_u64().unwrap_or(0);
+                    CopilotEvidenceCard {
+                        id,
+                        step,
+                        tool_name: tool_name.into(),
+                        category: "ml".into(),
+                        title: "Risco Probabilístico 72h (Fazenda)".into(),
+                        status: "ok".into(),
+                        summary,
+                        metrics: vec![
+                            metric("Talhões", format!("{count}")),
+                            metric("Horizonte", "72h"),
+                            metric("Macro AUC", format!("{auc:.4}")),
+                            metric("Macro F1", format!("{f1:.4}")),
+                        ],
+                        duration_ms,
+                    }
+                }
+            }
+            "treinar_modelo_doencas_ml" => {
+                let f1 = val["macro_f1"].as_f64().unwrap_or(0.0);
+                let auc = val["macro_roc_auc"].as_f64().unwrap_or(0.0);
+                let brier = val["macro_brier_calibrated"].as_f64().unwrap_or(0.0);
+                let samples = val["sample_count"].as_u64().unwrap_or(0);
+                CopilotEvidenceCard {
+                    id,
+                    step,
+                    tool_name: tool_name.into(),
+                    category: "ml".into(),
+                    title: "Validação CV Classificadores L2 + Platt".into(),
+                    status: if auc >= 0.85 { "ok" } else { "warning" }.into(),
+                    summary,
+                    metrics: vec![
+                        metric("Macro ROC-AUC", format!("{auc:.4}")),
+                        metric("Macro F1", format!("{f1:.4}")),
+                        metric("Brier Calib.", format!("{brier:.4}")),
+                        metric("Observações", format!("{samples}")),
                     ],
                     duration_ms,
                 }
@@ -1618,7 +1783,7 @@ pub async fn detect_ai_providers(http: &reqwest::Client, cfg: &AppConfig) -> Val
         },
         "local_router": {
             "available": true,
-            "mcp_tools_connected": 37,
+            "mcp_tools_connected": 39,
             "mode": "react_multi_tool_orchestrator_v2",
             "streaming_sse": true
         },

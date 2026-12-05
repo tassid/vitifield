@@ -27,6 +27,8 @@ pub struct AppMetrics {
     pub ml_yield_trains_total: Arc<AtomicU64>,
     pub ml_yield_predictions_total: Arc<AtomicU64>,
     pub ml_csv_imports_total: Arc<AtomicU64>,
+    pub ml_disease_trains_total: Arc<AtomicU64>,
+    pub ml_disease_predictions_total: Arc<AtomicU64>,
 }
 
 impl AppMetrics {
@@ -55,6 +57,8 @@ impl AppMetrics {
             ml_yield_trains_total: Arc::new(AtomicU64::new(0)),
             ml_yield_predictions_total: Arc::new(AtomicU64::new(0)),
             ml_csv_imports_total: Arc::new(AtomicU64::new(0)),
+            ml_disease_trains_total: Arc::new(AtomicU64::new(0)),
+            ml_disease_predictions_total: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -124,6 +128,12 @@ impl AppMetrics {
     pub fn inc_ml_csv_import(&self) {
         self.ml_csv_imports_total.fetch_add(1, Ordering::Relaxed);
     }
+    pub fn inc_ml_disease_train(&self) {
+        self.ml_disease_trains_total.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn inc_ml_disease_predict(&self) {
+        self.ml_disease_predictions_total.fetch_add(1, Ordering::Relaxed);
+    }
 
     #[allow(clippy::too_many_arguments)]
     pub fn render_prometheus(
@@ -140,6 +150,9 @@ impl AppMetrics {
         harvest_history_count: usize,
         ml_yield_cv_r2: f64,
         ml_yield_cv_rmse: f64,
+        disease_observations_count: usize,
+        ml_disease_macro_f1: f64,
+        ml_disease_macro_roc_auc: f64,
         active_backend: &str,
         postgis_configured: bool,
         onnx_model_present: bool,
@@ -217,6 +230,12 @@ impl AppMetrics {
                 "# HELP vitifield_ml_csv_imports_total Total de importacoes CSV de safras historicas (harvest_history).\n",
                 "# TYPE vitifield_ml_csv_imports_total counter\n",
                 "vitifield_ml_csv_imports_total {}\n",
+                "# HELP vitifield_ml_disease_trains_total Total de treinos/validacoes CV do classificador probabilistico ML de doencas (Logistica L2 + Platt).\n",
+                "# TYPE vitifield_ml_disease_trains_total counter\n",
+                "vitifield_ml_disease_trains_total {}\n",
+                "# HELP vitifield_ml_disease_predictions_total Total de previsoes probabilisticas 72h de mildio, sarna e deficit hidrico executadas.\n",
+                "# TYPE vitifield_ml_disease_predictions_total counter\n",
+                "vitifield_ml_disease_predictions_total {}\n",
                 "# HELP vitifield_onnx_engine_info Metadados do motor neural ONNX Runtime e suporte CoreML compilados.\n",
                 "# TYPE vitifield_onnx_engine_info gauge\n",
                 "vitifield_onnx_engine_info{{feature_onnx=\"{}\",feature_coreml=\"{}\",model_present=\"{}\",model_valid=\"{}\"}} 1\n",
@@ -261,7 +280,16 @@ impl AppMetrics {
                 "vitifield_ml_yield_cv_r2 {:.4}\n",
                 "# HELP vitifield_ml_yield_cv_rmse_t_ha Erro quadratico medio RMSE (t/ha) na validacao cruzada 5-fold do modelo ML de produtividade.\n",
                 "# TYPE vitifield_ml_yield_cv_rmse_t_ha gauge\n",
-                "vitifield_ml_yield_cv_rmse_t_ha {:.2}\n"
+                "vitifield_ml_yield_cv_rmse_t_ha {:.2}\n",
+                "# HELP vitifield_disease_observations_total Total de observacoes epidemiologicas rotuladas em disease_observations.\n",
+                "# TYPE vitifield_disease_observations_total gauge\n",
+                "vitifield_disease_observations_total {}\n",
+                "# HELP vitifield_ml_disease_macro_f1 F1-Score medio (macro) em validacao cruzada estratificada dos 3 classificadores de doencas e estresse.\n",
+                "# TYPE vitifield_ml_disease_macro_f1 gauge\n",
+                "vitifield_ml_disease_macro_f1 {:.4}\n",
+                "# HELP vitifield_ml_disease_macro_roc_auc Area sob a curva ROC (macro ROC-AUC) em validacao cruzada dos 3 classificadores de doencas e estresse.\n",
+                "# TYPE vitifield_ml_disease_macro_roc_auc gauge\n",
+                "vitifield_ml_disease_macro_roc_auc {:.4}\n"
             ),
             uptime_s,
             self.http_requests_total.load(Ordering::Relaxed),
@@ -286,6 +314,8 @@ impl AppMetrics {
             self.ml_yield_trains_total.load(Ordering::Relaxed),
             self.ml_yield_predictions_total.load(Ordering::Relaxed),
             self.ml_csv_imports_total.load(Ordering::Relaxed),
+            self.ml_disease_trains_total.load(Ordering::Relaxed),
+            self.ml_disease_predictions_total.load(Ordering::Relaxed),
             cfg!(feature = "onnx"),
             cfg!(feature = "onnx-coreml"),
             onnx_model_present,
@@ -304,7 +334,10 @@ impl AppMetrics {
             vision_logs_count,
             harvest_history_count,
             ml_yield_cv_r2,
-            ml_yield_cv_rmse
+            ml_yield_cv_rmse,
+            disease_observations_count,
+            ml_disease_macro_f1,
+            ml_disease_macro_roc_auc
         )
     }
 }

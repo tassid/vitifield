@@ -16,6 +16,7 @@ use crate::services::governance::{
     compute_audit_entry_hash, verify_audit_chain, NormalizedPropertyCreate, NormalizedPropertyUpdate,
     GENESIS_AUDIT_HASH,
 };
+use crate::services::ml_disease::{self, DiseaseObservationIn, DiseaseObservationOut};
 use crate::services::ml_yield::{self, HarvestRecordIn, HarvestRecordOut};
 use crate::services::spray::{SavedSprayPlanOut, SprayPlanResult};
 
@@ -312,6 +313,32 @@ impl Database {
 
             CREATE INDEX IF NOT EXISTS idx_harvest_history_parcel_year ON harvest_history (parcel_id, season_year DESC);
             CREATE INDEX IF NOT EXISTS idx_harvest_history_crop_year ON harvest_history (crop_type, season_year DESC);
+
+            CREATE TABLE IF NOT EXISTS disease_observations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                parcel_id TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                crop_type TEXT NOT NULL,
+                cultivar TEXT NOT NULL,
+                temperature_c REAL NOT NULL,
+                relative_humidity_pct REAL NOT NULL,
+                leaf_wetness_hours_72h REAL NOT NULL,
+                precipitation_mm_72h REAL NOT NULL,
+                soil_moisture_pct REAL NOT NULL,
+                vpd_kpa REAL NOT NULL,
+                ndvi_mean REAL NOT NULL,
+                ndre_mean REAL NOT NULL,
+                prior_disease_pct REAL NOT NULL,
+                mildio_occurred INTEGER NOT NULL,
+                sarna_occurred INTEGER NOT NULL,
+                deficit_hidrico_occurred INTEGER NOT NULL,
+                source TEXT NOT NULL DEFAULT 'seed_epidemiologico',
+                notes TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_disease_obs_parcel_time ON disease_observations (parcel_id, observed_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_disease_obs_crop ON disease_observations (crop_type, id DESC);
             ",
         )
         .map_err(|e| format!("Erro criando schema: {e}"))?;
@@ -672,6 +699,48 @@ impl Database {
                     ],
                 )
                 .map_err(|e| format!("Erro seed harvest_history: {e}"))?;
+            }
+        }
+
+        // Seed inicial de observacoes epidemiologicas (90 episodios multi-safra) para treino ML de doencas (v6.6.0)
+        let disease_obs_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM disease_observations", [], |r| r.get(0))
+            .map_err(|e| format!("Erro contando disease_observations: {e}"))?;
+        if disease_obs_count == 0 {
+            for obs in ml_disease::default_seed_disease_observations() {
+                let vpd = obs.resolved_vpd();
+                conn.execute(
+                    "INSERT INTO disease_observations (
+                        parcel_id, observed_at, crop_type, cultivar,
+                        temperature_c, relative_humidity_pct, leaf_wetness_hours_72h,
+                        precipitation_mm_72h, soil_moisture_pct, vpd_kpa,
+                        ndvi_mean, ndre_mean, prior_disease_pct,
+                        mildio_occurred, sarna_occurred, deficit_hidrico_occurred,
+                        source, notes, created_at
+                     ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
+                    params![
+                        obs.parcel_id,
+                        obs.observed_at,
+                        obs.crop_type,
+                        obs.cultivar,
+                        obs.temperature_c,
+                        obs.relative_humidity_pct,
+                        obs.leaf_wetness_hours_72h,
+                        obs.precipitation_mm_72h,
+                        obs.soil_moisture_pct,
+                        vpd,
+                        obs.ndvi_mean,
+                        obs.ndre_mean,
+                        obs.prior_disease_pct,
+                        if obs.mildio_occurred { 1i64 } else { 0i64 },
+                        if obs.sarna_occurred { 1i64 } else { 0i64 },
+                        if obs.deficit_hidrico_occurred { 1i64 } else { 0i64 },
+                        obs.source,
+                        obs.notes,
+                        now
+                    ],
+                )
+                .map_err(|e| format!("Erro seed disease_observations: {e}"))?;
             }
         }
         Ok(())
@@ -2313,6 +2382,7 @@ impl Database {
                 spray_plans: count_of("spray_plans"),
                 edge_nodes: count_of("edge_nodes"),
                 harvest_history: count_of("harvest_history"),
+                disease_observations: count_of("disease_observations"),
             },
         })
     }
@@ -2616,6 +2686,221 @@ impl Database {
             .map_err(|e| format!("Erro contando harvest_history: {e}"))?;
         Ok(c.max(0) as usize)
     }
+
+    // --- Sprint AI-6 (v6.6.0): Observacoes Epidemiologicas para Classificador Probabilistico ML (disease_observations) ---
+
+    pub fn list_disease_observations(
+        &self,
+        parcel_id: Option<&str>,
+        crop_type: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<DiseaseObservationOut>, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let lim = limit.clamp(1, 5000) as i64;
+        let map_row = |r: &rusqlite::Row<'_>| -> rusqlite::Result<DiseaseObservationOut> {
+            let m_i: i64 = r.get(14)?;
+            let s_i: i64 = r.get(15)?;
+            let d_i: i64 = r.get(16)?;
+            Ok(DiseaseObservationOut {
+                id: r.get(0)?,
+                parcel_id: r.get(1)?,
+                observed_at: r.get(2)?,
+                crop_type: r.get(3)?,
+                cultivar: r.get(4)?,
+                temperature_c: r.get(5)?,
+                relative_humidity_pct: r.get(6)?,
+                leaf_wetness_hours_72h: r.get(7)?,
+                precipitation_mm_72h: r.get(8)?,
+                soil_moisture_pct: r.get(9)?,
+                vpd_kpa: r.get(10)?,
+                ndvi_mean: r.get(11)?,
+                ndre_mean: r.get(12)?,
+                prior_disease_pct: r.get(13)?,
+                mildio_occurred: m_i != 0,
+                sarna_occurred: s_i != 0,
+                deficit_hidrico_occurred: d_i != 0,
+                source: r.get(17)?,
+                notes: r.get(18)?,
+                created_at: r.get(19)?,
+            })
+        };
+
+        let mut out = Vec::new();
+        match (parcel_id, crop_type) {
+            (Some(pid), Some(crop)) => {
+                let mut stmt = conn
+                    .prepare(
+                        "SELECT id, parcel_id, observed_at, crop_type, cultivar,
+                                temperature_c, relative_humidity_pct, leaf_wetness_hours_72h,
+                                precipitation_mm_72h, soil_moisture_pct, vpd_kpa,
+                                ndvi_mean, ndre_mean, prior_disease_pct,
+                                mildio_occurred, sarna_occurred, deficit_hidrico_occurred,
+                                source, notes, created_at
+                         FROM disease_observations
+                         WHERE parcel_id = ?1 AND crop_type = ?2
+                         ORDER BY id DESC LIMIT ?3",
+                    )
+                    .map_err(|e| format!("Erro prepare disease_observations (parcel+crop): {e}"))?;
+                let rows = stmt
+                    .query_map(params![pid, crop, lim], map_row)
+                    .map_err(|e| format!("Erro query disease_observations: {e}"))?;
+                for item in rows {
+                    out.push(item.map_err(|e| format!("Erro row disease_observations: {e}"))?);
+                }
+            }
+            (Some(pid), None) => {
+                let mut stmt = conn
+                    .prepare(
+                        "SELECT id, parcel_id, observed_at, crop_type, cultivar,
+                                temperature_c, relative_humidity_pct, leaf_wetness_hours_72h,
+                                precipitation_mm_72h, soil_moisture_pct, vpd_kpa,
+                                ndvi_mean, ndre_mean, prior_disease_pct,
+                                mildio_occurred, sarna_occurred, deficit_hidrico_occurred,
+                                source, notes, created_at
+                         FROM disease_observations
+                         WHERE parcel_id = ?1
+                         ORDER BY id DESC LIMIT ?2",
+                    )
+                    .map_err(|e| format!("Erro prepare disease_observations (parcel): {e}"))?;
+                let rows = stmt
+                    .query_map(params![pid, lim], map_row)
+                    .map_err(|e| format!("Erro query disease_observations: {e}"))?;
+                for item in rows {
+                    out.push(item.map_err(|e| format!("Erro row disease_observations: {e}"))?);
+                }
+            }
+            (None, Some(crop)) => {
+                let mut stmt = conn
+                    .prepare(
+                        "SELECT id, parcel_id, observed_at, crop_type, cultivar,
+                                temperature_c, relative_humidity_pct, leaf_wetness_hours_72h,
+                                precipitation_mm_72h, soil_moisture_pct, vpd_kpa,
+                                ndvi_mean, ndre_mean, prior_disease_pct,
+                                mildio_occurred, sarna_occurred, deficit_hidrico_occurred,
+                                source, notes, created_at
+                         FROM disease_observations
+                         WHERE crop_type = ?1
+                         ORDER BY id DESC LIMIT ?2",
+                    )
+                    .map_err(|e| format!("Erro prepare disease_observations (crop): {e}"))?;
+                let rows = stmt
+                    .query_map(params![crop, lim], map_row)
+                    .map_err(|e| format!("Erro query disease_observations: {e}"))?;
+                for item in rows {
+                    out.push(item.map_err(|e| format!("Erro row disease_observations: {e}"))?);
+                }
+            }
+            (None, None) => {
+                let mut stmt = conn
+                    .prepare(
+                        "SELECT id, parcel_id, observed_at, crop_type, cultivar,
+                                temperature_c, relative_humidity_pct, leaf_wetness_hours_72h,
+                                precipitation_mm_72h, soil_moisture_pct, vpd_kpa,
+                                ndvi_mean, ndre_mean, prior_disease_pct,
+                                mildio_occurred, sarna_occurred, deficit_hidrico_occurred,
+                                source, notes, created_at
+                         FROM disease_observations
+                         ORDER BY id DESC LIMIT ?1",
+                    )
+                    .map_err(|e| format!("Erro prepare disease_observations: {e}"))?;
+                let rows = stmt
+                    .query_map(params![lim], map_row)
+                    .map_err(|e| format!("Erro query disease_observations: {e}"))?;
+                for item in rows {
+                    out.push(item.map_err(|e| format!("Erro row disease_observations: {e}"))?);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn insert_disease_observation(
+        &self,
+        obs: &DiseaseObservationIn,
+    ) -> Result<DiseaseObservationOut, String> {
+        obs.validate()?;
+        let crop = ml_disease::normalize_crop_type(&obs.crop_type)?;
+        let now = Utc::now().to_rfc3339();
+        let observed_at = if obs.observed_at.trim().is_empty() {
+            now.clone()
+        } else {
+            obs.observed_at.trim().to_string()
+        };
+        let cultivar = if obs.cultivar.trim().is_empty() {
+            if crop == "maca" {
+                "Gala".to_string()
+            } else {
+                "Chardonnay".to_string()
+            }
+        } else {
+            obs.cultivar.trim().to_string()
+        };
+        let vpd = ml_disease::round4(obs.resolved_vpd());
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        conn.execute(
+            "INSERT INTO disease_observations (
+                parcel_id, observed_at, crop_type, cultivar,
+                temperature_c, relative_humidity_pct, leaf_wetness_hours_72h,
+                precipitation_mm_72h, soil_moisture_pct, vpd_kpa,
+                ndvi_mean, ndre_mean, prior_disease_pct,
+                mildio_occurred, sarna_occurred, deficit_hidrico_occurred,
+                source, notes, created_at
+             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
+            params![
+                obs.parcel_id.trim(),
+                observed_at,
+                crop,
+                cultivar,
+                obs.temperature_c,
+                obs.relative_humidity_pct,
+                obs.leaf_wetness_hours_72h,
+                obs.precipitation_mm_72h,
+                obs.soil_moisture_pct,
+                vpd,
+                obs.ndvi_mean,
+                obs.ndre_mean,
+                obs.prior_disease_pct,
+                if obs.mildio_occurred { 1i64 } else { 0i64 },
+                if obs.sarna_occurred { 1i64 } else { 0i64 },
+                if obs.deficit_hidrico_occurred { 1i64 } else { 0i64 },
+                obs.source,
+                obs.notes,
+                now
+            ],
+        )
+        .map_err(|e| format!("Erro inserindo disease_observation: {e}"))?;
+        let id = conn.last_insert_rowid();
+        Ok(DiseaseObservationOut {
+            id,
+            parcel_id: obs.parcel_id.trim().to_string(),
+            observed_at,
+            crop_type: crop,
+            cultivar,
+            temperature_c: obs.temperature_c,
+            relative_humidity_pct: obs.relative_humidity_pct,
+            leaf_wetness_hours_72h: obs.leaf_wetness_hours_72h,
+            precipitation_mm_72h: obs.precipitation_mm_72h,
+            soil_moisture_pct: obs.soil_moisture_pct,
+            vpd_kpa: vpd,
+            ndvi_mean: obs.ndvi_mean,
+            ndre_mean: obs.ndre_mean,
+            prior_disease_pct: obs.prior_disease_pct,
+            mildio_occurred: obs.mildio_occurred,
+            sarna_occurred: obs.sarna_occurred,
+            deficit_hidrico_occurred: obs.deficit_hidrico_occurred,
+            source: obs.source.clone(),
+            notes: obs.notes.clone(),
+            created_at: now,
+        })
+    }
+
+    pub fn count_disease_observations(&self) -> Result<usize, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let c: i64 = conn
+            .query_row("SELECT COUNT(*) FROM disease_observations", [], |r| r.get(0))
+            .map_err(|e| format!("Erro contando disease_observations: {e}"))?;
+        Ok(c.max(0) as usize)
+    }
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -2644,6 +2929,7 @@ pub struct TableCountsRaw {
     pub spray_plans: usize,
     pub edge_nodes: usize,
     pub harvest_history: usize,
+    pub disease_observations: usize,
 }
 
 #[derive(Clone, Debug, serde::Serialize)]

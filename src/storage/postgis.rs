@@ -993,14 +993,15 @@ mod tests {
         assert_eq!(plan.checksum_sha256.len(), 64);
         assert!(plan.extensions.iter().any(|e| e == "postgis"));
         assert!(plan.extensions.iter().any(|e| e == "pgcrypto"));
-        assert!(plan.tables.len() >= 14, "Esperado >=14 tabelas, obtido {:?}", plan.tables);
+        assert!(plan.tables.len() >= 15, "Esperado >=15 tabelas, obtido {:?}", plan.tables);
         assert!(plan.tables.iter().any(|t| t == "schema_migrations"));
         assert!(plan.tables.iter().any(|t| t == "properties"));
         assert!(plan.tables.iter().any(|t| t == "parcels"));
         assert!(plan.tables.iter().any(|t| t == "api_keys"));
         assert!(plan.tables.iter().any(|t| t == "audit_logs"));
         assert!(plan.tables.iter().any(|t| t == "harvest_history"));
-        assert!(plan.indexes.len() >= 12);
-        assert!(plan.seed_inserts >= 6);
+        assert!(plan.tables.iter().any(|t| t == "disease_observations"));
+        assert!(plan.indexes.len() >= 14);
+        assert!(plan.seed_inserts >= 7);
     }
 }

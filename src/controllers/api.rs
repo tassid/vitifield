@@ -35,8 +35,9 @@ use crate::models::{
 use crate::openapi;
 use crate::rate_limit::RateLimiter;
 use crate::services::{
-    alerts, backup, economics, edge, geo, governance, kml, lorawan, meteo, ml_yield, onnx_engine,
-    prescription, report, satellite, season, security, spray, vision, vision_analytics, vitigeoss,
+    alerts, backup, economics, edge, geo, governance, kml, lorawan, meteo, ml_disease, ml_yield,
+    onnx_engine, prescription, report, satellite, season, security, spray, vision, vision_analytics,
+    vitigeoss,
 };
 use crate::storage::{
     postgis::MigrationError, snapshot::ExportStateOptions, StorageManager,
@@ -53,6 +54,7 @@ pub struct AppState {
     pub auth_limiter: RateLimiter,
     pub iot_limiter: RateLimiter,
     pub ml_yield_model: Arc<RwLock<Option<ml_yield::TrainedYieldModel>>>,
+    pub ml_disease_model: Arc<RwLock<Option<ml_disease::TrainedDiseaseSuite>>>,
 }
 
 type ApiErr = (StatusCode, Json<Value>);
@@ -259,6 +261,15 @@ pub fn build_router(state: AppState) -> Router {
             "/api/v1/ml/yield/predict",
             get(ml_yield_predict_get).post(ml_yield_predict_post),
         )
+        .route("/api/v1/ml/train-disease", post(ml_disease_train))
+        .route(
+            "/api/v1/ml/predict-disease",
+            get(ml_disease_predict_get).post(ml_disease_predict_post),
+        )
+        .route(
+            "/api/v1/ml/disease/observations",
+            get(ml_disease_observations_get).post(ml_disease_observations_post),
+        )
         .route("/mcp", post(mcp_http_endpoint))
         .with_state(state.clone());
 
@@ -298,6 +309,13 @@ async fn prometheus_metrics(State(st): State<AppState>) -> Response {
         .ok()
         .and_then(|g| g.as_ref().map(|m| (m.cv_metrics.r2, m.cv_metrics.rmse_t_ha)))
         .unwrap_or((0.0, 0.0));
+    let disease_observations_count = st.db.count_disease_observations().unwrap_or(0);
+    let (ml_disease_macro_f1, ml_disease_macro_roc_auc) = st
+        .ml_disease_model
+        .read()
+        .ok()
+        .and_then(|g| g.as_ref().map(|m| (m.macro_f1, m.macro_roc_auc)))
+        .unwrap_or((0.0, 0.0));
     let onnx_file = onnx_engine::inspect_onnx_file(&st.cfg.onnx_model_path);
     let body = st.metrics.render_prometheus(
         parcels_count,
@@ -312,6 +330,9 @@ async fn prometheus_metrics(State(st): State<AppState>) -> Response {
         harvest_history_count,
         ml_yield_cv_r2,
         ml_yield_cv_rmse,
+        disease_observations_count,
+        ml_disease_macro_f1,
+        ml_disease_macro_roc_auc,
         st.storage.active_backend().as_str(),
         st.storage.postgis().is_configured(),
         onnx_file.exists,
@@ -360,6 +381,7 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
     let edge_nodes_count = st.db.count_edge_nodes().unwrap_or(0);
     let vision_logs_count = st.db.count_vision_logs().unwrap_or(0);
     let harvest_history_count = st.db.count_harvest_history().unwrap_or(0);
+    let disease_observations_count = st.db.count_disease_observations().unwrap_or(0);
     let onnx_status = onnx_engine::probe_onnx_runtime_status(&st.cfg);
     Json(json!({
         "status": "ok",
@@ -405,6 +427,10 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "ml_yield_history_api": "/api/v1/ml/yield/history",
         "ml_import_history_csv_api": "/api/v1/ml/import-history-csv",
         "ml_yield_engine": "Pure Rust Ridge L2 + Gradient Boosted Decision Stumps (5-fold CV + IC 90% conformal)",
+        "ml_disease_predict_api": "/api/v1/ml/predict-disease",
+        "ml_disease_train_api": "/api/v1/ml/train-disease",
+        "ml_disease_observations_api": "/api/v1/ml/disease/observations",
+        "ml_disease_engine": "Pure Rust L2 Logistic Regression (IRLS) + Platt Calibration OOF (Mildio, Sarna, Deficit Hidrico 72h)",
         "onnx_feature_compiled": onnx_status.compiled_with_onnx_feature,
         "onnx_coreml_compiled": onnx_status.compiled_with_coreml_feature,
         "onnx_execution_provider": onnx_status.execution_provider_active,
@@ -418,7 +444,8 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "edge_nodes_count": edge_nodes_count,
         "vision_logs_count": vision_logs_count,
         "harvest_history_count": harvest_history_count,
-        "mcp_tools_count": 37,
+        "disease_observations_count": disease_observations_count,
+        "mcp_tools_count": 39,
         "mcp_transports": ["stdio (--mcp-stdio)", "streamable-http (POST /mcp)"],
         "default_coordinates": {"lat": st.cfg.default_lat, "lon": st.cfg.default_lon, "altitude_m": st.cfg.default_altitude_m}
     }))
@@ -3485,6 +3512,377 @@ async fn ml_yield_predict_post(
         "model": model.to_report(),
         "prediction": pred
     })))
+}
+
+// --- Sprint AI-6 (v6.6.0): Classificador Probabilistico ML de Doencas & Estresse 72h ---
+
+fn train_and_cache_disease_suite(
+    st: &AppState,
+    cfg: &ml_disease::DiseaseTrainingConfig,
+) -> Result<ml_disease::TrainedDiseaseSuite, ApiErr> {
+    cfg.validate()
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    let obs = st
+        .db
+        .list_disease_observations(None, None, 3000)
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let suite = ml_disease::train_disease_suite(&obs, cfg)
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    if let Ok(mut guard) = st.ml_disease_model.write() {
+        *guard = Some(suite.clone());
+    }
+    st.metrics.inc_ml_disease_train();
+    Ok(suite)
+}
+
+fn ensure_trained_disease_suite(st: &AppState) -> Result<ml_disease::TrainedDiseaseSuite, ApiErr> {
+    if let Ok(guard) = st.ml_disease_model.read() {
+        if let Some(ref existing) = *guard {
+            return Ok(existing.clone());
+        }
+    }
+    train_and_cache_disease_suite(st, &ml_disease::DiseaseTrainingConfig::default())
+}
+
+async fn ml_disease_train(State(st): State<AppState>, body: Bytes) -> Result<Json<Value>, ApiErr> {
+    let trimmed = String::from_utf8_lossy(&body).trim().to_string();
+    let cfg: ml_disease::DiseaseTrainingConfig = if trimmed.is_empty() || trimmed == "{}" {
+        ml_disease::DiseaseTrainingConfig::default()
+    } else {
+        serde_json::from_str(&trimmed).map_err(|e| {
+            err_resp(
+                StatusCode::BAD_REQUEST,
+                format!("JSON de configuracao ML de doencas invalido: {e}"),
+            )
+        })?
+    };
+
+    let suite = train_and_cache_disease_suite(&st, &cfg)?;
+    let report = suite.to_report();
+
+    st.events.publish(
+        "ml_disease_retrained",
+        json!({
+            "type": "ml_disease_retrained",
+            "trigger": "manual_train",
+            "model_id": report.model_id,
+            "sample_count": report.sample_count,
+            "macro_f1": report.macro_f1,
+            "macro_roc_auc": report.macro_roc_auc,
+            "macro_brier_calibrated": report.macro_brier_calibrated
+        }),
+    );
+
+    Ok(Json(serde_json::to_value(report).unwrap_or_else(|_| json!({}))))
+}
+
+fn build_parcel_disease_prediction_live(
+    st: &AppState,
+    suite: &ml_disease::TrainedDiseaseSuite,
+    parcel: &crate::models::Parcel,
+    recent_iot: &[crate::models::IoTReadingOut],
+    overrides: Option<&ml_disease::DiseasePredictRequest>,
+) -> Result<ml_disease::ParcelDiseasePredictionOut, ApiErr> {
+    let latest_vis = st
+        .db
+        .list_vision_logs_filtered(Some(&parcel.id), 1)
+        .ok()
+        .and_then(|v| v.into_iter().next())
+        .map(|l| l.canopy_severity_pct);
+
+    let inp = ml_disease::build_live_disease_input_for_parcel(
+        parcel,
+        recent_iot,
+        latest_vis,
+        overrides,
+    )
+    .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+
+    suite
+        .predict(&inp, Some(parcel))
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))
+}
+
+async fn ml_disease_predict_get(
+    State(st): State<AppState>,
+    Query(q): Query<MlPredictQuery>,
+) -> Result<Json<Value>, ApiErr> {
+    let suite = ensure_trained_disease_suite(&st)?;
+    let recent_iot = st.db.list_iot(100).unwrap_or_default();
+    let pid_opt = q
+        .parcel_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    if let Some(pid) = pid_opt {
+        let parcel = st
+            .db
+            .get_parcel(pid)
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
+            .ok_or_else(|| {
+                err_resp(
+                    StatusCode::NOT_FOUND,
+                    format!("Parcela '{pid}' nao encontrada."),
+                )
+            })?;
+        let pred = build_parcel_disease_prediction_live(&st, &suite, &parcel, &recent_iot, None)?;
+        st.metrics.inc_ml_disease_predict();
+        return Ok(Json(json!({
+            "mode": "single_parcel",
+            "model": suite.to_report(),
+            "prediction": pred
+        })));
+    }
+
+    let parcels = st
+        .db
+        .list_parcels()
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let mut predictions = Vec::with_capacity(parcels.len());
+    let mut high_risk_parcels = 0usize;
+    let mut max_prob = 0.0_f64;
+    let mut top_alert_parcel: Option<String> = None;
+
+    for p in &parcels {
+        let pred = build_parcel_disease_prediction_live(&st, &suite, p, &recent_iot, None)?;
+        if pred.overall_risk_level == "alto" || pred.overall_risk_level == "critico" {
+            high_risk_parcels += 1;
+        }
+        if pred.highest_probability_pct > max_prob {
+            max_prob = pred.highest_probability_pct;
+            top_alert_parcel = Some(format!(
+                "{} ({} {:.1}%)",
+                p.id.to_uppercase(),
+                pred.highest_risk_target,
+                pred.highest_probability_pct
+            ));
+        }
+        predictions.push(pred);
+    }
+    st.metrics.inc_ml_disease_predict();
+
+    Ok(Json(json!({
+        "mode": "all_parcels",
+        "count": predictions.len(),
+        "farm_summary": {
+            "high_risk_parcels": high_risk_parcels,
+            "highest_probability_pct": ml_disease::round2(max_prob),
+            "top_priority_parcel": top_alert_parcel
+        },
+        "model": suite.to_report(),
+        "predictions": predictions
+    })))
+}
+
+async fn ml_disease_predict_post(
+    State(st): State<AppState>,
+    Json(req): Json<ml_disease::DiseasePredictRequest>,
+) -> Result<Json<Value>, ApiErr> {
+    let suite = ensure_trained_disease_suite(&st)?;
+    let recent_iot = st.db.list_iot(100).unwrap_or_default();
+
+    if let Some(ref pid) = req.parcel_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let parcel = st
+            .db
+            .get_parcel(pid)
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
+            .ok_or_else(|| {
+                err_resp(
+                    StatusCode::NOT_FOUND,
+                    format!("Parcela '{pid}' nao encontrada."),
+                )
+            })?;
+        let pred =
+            build_parcel_disease_prediction_live(&st, &suite, &parcel, &recent_iot, Some(&req))?;
+        st.metrics.inc_ml_disease_predict();
+        return Ok(Json(json!({
+            "mode": "parcel_with_overrides",
+            "model": suite.to_report(),
+            "prediction": pred
+        })));
+    }
+
+    let crop_type = ml_disease::normalize_crop_type(req.crop_type.as_deref().unwrap_or("uva"))
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    let cultivar = req
+        .cultivar
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| {
+            if crop_type == "maca" {
+                "Gala".to_string()
+            } else {
+                "Syrah".to_string()
+            }
+        });
+    let temp = req.temperature_c.unwrap_or(19.5);
+    let rh = req.relative_humidity_pct.unwrap_or(82.0);
+    let vpd = req
+        .vpd_kpa
+        .unwrap_or_else(|| ml_disease::round4(ml_disease::compute_vpd_kpa(temp, rh)));
+
+    let inp = ml_disease::DiseaseFeatureInput {
+        crop_type,
+        cultivar,
+        temperature_c: temp,
+        relative_humidity_pct: rh,
+        leaf_wetness_hours_72h: req.leaf_wetness_hours_72h.unwrap_or(16.0),
+        precipitation_mm_72h: req.precipitation_mm_72h.unwrap_or(14.0),
+        soil_moisture_pct: req.soil_moisture_pct.unwrap_or(27.0),
+        vpd_kpa: vpd,
+        ndvi_mean: req.ndvi_mean.unwrap_or(0.70),
+        ndre_mean: req.ndre_mean.unwrap_or(0.45),
+        prior_disease_pct: req.prior_disease_pct.unwrap_or(4.0),
+    };
+
+    let pred = suite
+        .predict(&inp, None)
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    st.metrics.inc_ml_disease_predict();
+
+    Ok(Json(json!({
+        "mode": "custom_features",
+        "model": suite.to_report(),
+        "prediction": pred
+    })))
+}
+
+#[derive(Deserialize)]
+struct DiseaseObsQuery {
+    parcel_id: Option<String>,
+    crop_type: Option<String>,
+    #[serde(default = "default_obs_limit")]
+    limit: usize,
+}
+
+fn default_obs_limit() -> usize {
+    120
+}
+
+async fn ml_disease_observations_get(
+    State(st): State<AppState>,
+    Query(q): Query<DiseaseObsQuery>,
+) -> Result<Json<Value>, ApiErr> {
+    if q.limit == 0 || q.limit > 5000 {
+        return Err(err_resp(
+            StatusCode::BAD_REQUEST,
+            "Parametro limit deve estar entre 1 e 5000.",
+        ));
+    }
+    let parcel_filter = q
+        .parcel_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    let crop_filter = match q
+        .crop_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(raw) => Some(
+            ml_disease::normalize_crop_type(raw)
+                .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?,
+        ),
+        None => None,
+    };
+
+    let obs = st
+        .db
+        .list_disease_observations(parcel_filter.as_deref(), crop_filter.as_deref(), q.limit)
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let total_in_db = st
+        .db
+        .count_disease_observations()
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let prevalence = ml_disease::summarize_observations(&obs);
+
+    Ok(Json(json!({
+        "count": obs.len(),
+        "total_in_db": total_in_db,
+        "prevalence": prevalence,
+        "observations": obs
+    })))
+}
+
+async fn ml_disease_observations_post(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<ml_disease::DiseaseObservationIn>,
+) -> Result<(StatusCode, Json<Value>), ApiErr> {
+    let claims = extract_jwt(&headers, &st.cfg)?;
+    if claims.role != "admin" && claims.role != "agronomo" {
+        return Err(err_resp(
+            StatusCode::FORBIDDEN,
+            "Apenas admin ou agronomo podem registrar observacoes epidemiologicas rotuladas.",
+        ));
+    }
+
+    req.validate()
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    let pid = req.parcel_id.trim();
+    if st
+        .db
+        .get_parcel(pid)
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
+        .is_none()
+    {
+        return Err(err_resp(
+            StatusCode::NOT_FOUND,
+            format!("Parcela '{pid}' nao encontrada."),
+        ));
+    }
+    let saved = st
+        .db
+        .insert_disease_observation(&req)
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    let suite = train_and_cache_disease_suite(&st, &ml_disease::DiseaseTrainingConfig::default())?;
+    let report = suite.to_report();
+
+    st.events.publish(
+        "ml_disease_retrained",
+        json!({
+            "type": "ml_disease_retrained",
+            "trigger": "observation_created",
+            "observation_id": saved.id,
+            "sample_count": report.sample_count,
+            "macro_f1": report.macro_f1,
+            "macro_roc_auc": report.macro_roc_auc
+        }),
+    );
+
+    record_audit(
+        &st,
+        &headers,
+        &claims.sub,
+        &claims.role,
+        "POST",
+        "/api/v1/ml/disease/observations",
+        "create_disease_observation",
+        "disease_observations",
+        &saved.id.to_string(),
+        StatusCode::CREATED,
+        &format!(
+            "Observacao epidemiologica #{} registrada em {} e classificador L2+Platt re-treinado (macro AUC={:.4}).",
+            saved.id, saved.parcel_id, report.macro_roc_auc
+        ),
+        json!({
+            "observation_id": saved.id,
+            "parcel_id": saved.parcel_id,
+            "macro_f1": report.macro_f1,
+            "macro_roc_auc": report.macro_roc_auc
+        }),
+    );
+
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({
+            "observation": saved,
+            "retrained_model": report
+        })),
+    ))
 }
 
 async fn mcp_http_endpoint(

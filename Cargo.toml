@@ -1,8 +1,8 @@
 [package]
 name = "vitifield-rs"
-version = "6.5.0"
+version = "6.6.0"
 edition = "2021"
-description = "Plataforma independente v6.5 em Rust (Axum/Tokio) para fruticultura de clima temperado com Motor ML Preditivo de Produtividade em Rust Puro (Regressao Ridge L2 + Gradient Boosted Decision Stumps + validacao cruzada 5-fold R2/MAE/RMSE + IC 90% conformal + historico harvest_history CSV), Visao Computacional Avancada (produtividade por cultivar + escala Horsfall-Barratt 1-12), ONNX Runtime / CoreML YOLOv8, Copiloto IA ReAct & SSE, Auditoria de Seguranca, Hardware Edge v2, Calda & Deriva 72h, Dual-Backend SQLite/PostGIS, Multi-Propriedade, WebGIS PWA, OpenAPI 3.1, Prometheus e MCP (37 tools)."
+description = "Plataforma independente v6.6 em Rust (Axum/Tokio) para fruticultura de clima temperado com Classificador Probabilistico ML de Doencas & Estresse 72h em Rust Puro (Regressao Logistica L2 IRLS + Calibracao Platt OOF + Precision/Recall/F1/ROC-AUC/Brier + Explicabilidade Aditiva), Motor ML de Produtividade (Ridge L2 + GBDS 5-fold CV + IC 90%), Visao Computacional Avancada (Horsfall-Barratt 1-12), ONNX Runtime / CoreML YOLOv8, Copiloto IA ReAct & SSE, Auditoria de Seguranca, Hardware Edge v2, Calda & Deriva 72h, Dual-Backend SQLite/PostGIS, Multi-Propriedade, WebGIS PWA, OpenAPI 3.1, Prometheus e MCP (39 tools)."
 
 [features]
 default = []

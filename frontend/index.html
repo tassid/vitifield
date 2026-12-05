@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0E1412" />
-  <meta name="description" content="VitiField Pro v6.5 — Plataforma independente de fruticultura de precisão (uva e maçã) com Motor ML Preditivo de Produtividade em Rust Puro (Regressão Ridge L2 + Gradient Boosted Decision Stumps + validação cruzada 5-fold + IC 90% conformal + importação CSV harvest_history), Visão Computacional Avançada (Horsfall-Barratt 1-12), ONNX Runtime / CoreML YOLOv8, Copiloto IA ReAct Streaming SSE (37 MCP tools), Segurança, Hardware Edge v2, Calda &amp; Deriva 72h, Dual-Backend SQLite/PostGIS, WebGIS PWA, OpenAPI e Prometheus." />
-  <title>VitiField Pro v6.5 — Plataforma Independente de Fruticultura de Precisão</title>
+  <meta name="description" content="VitiField Pro v6.6 — Plataforma independente de fruticultura de precisão (uva e maçã) com Classificador Probabilístico ML de Doenças Foliares e Estresse 72h em Rust Puro (Regressão Logística L2 IRLS + Calibração Platt OOF + F1/ROC-AUC/Brier + Explicabilidade Aditiva), Motor ML de Produtividade (Ridge L2 + GBDS 5-fold CV + IC 90%), Visão Computacional Avançada (Horsfall-Barratt 1-12), ONNX Runtime / CoreML YOLOv8, Copiloto IA ReAct Streaming SSE (39 MCP tools), Segurança, Hardware Edge v2, Calda &amp; Deriva 72h, Dual-Backend SQLite/PostGIS, WebGIS PWA, OpenAPI e Prometheus." />
+  <title>VitiField Pro v6.6 — Plataforma Independente de Fruticultura de Precisão</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
@@ -31,7 +31,7 @@
           <h1>VitiField Pro</h1>
           <span class="region-tag">Vacaria/RS · Campos de Cima da Serra · 970 m</span>
         </div>
-        <p class="provenance-seal">Produto independente · Motor nativo Rust · WebGIS v6.5 — ML Preditivo de Produtividade (Ridge + GBDS 5-Fold CV &amp; IC 90%), Visão Avançada (Produtividade &amp; Horsfall-Barratt), ONNX Runtime / CoreML YOLOv8, Copiloto IA ReAct Streaming SSE, Segurança &amp; Hardening, Hardware Edge AU915/MQTT, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS · PWA · SSE Live · OpenAPI · Prometheus · MCP (37 tools)</p>
+        <p class="provenance-seal">Produto independente · Motor nativo Rust · WebGIS v6.6 — Classificador Probabilístico ML de Doenças 72h (Logística L2 + Platt · F1/ROC-AUC), ML Produtividade (Ridge + GBDS 5-Fold CV &amp; IC 90%), Visão Avançada (Horsfall-Barratt), ONNX Runtime / CoreML YOLOv8, Copiloto IA ReAct SSE, Segurança, Hardware Edge AU915/MQTT, Calda Antideriva 72h, SQLite/PostGIS · PWA · OpenAPI · Prometheus · MCP (39 tools)</p>
       </div>
     </div>
 
@@ -48,7 +48,7 @@
         <span class="badge-sub mono" id="engineVersion">axum</span>
       </div>
 
-      <button type="button" class="btn-secondary btn-sm topbar-copilot-btn" id="btnOpenCopilotTab" title="Abrir Copiloto IA Agronômico integrado às 33 ferramentas MCP">
+      <button type="button" class="btn-secondary btn-sm topbar-copilot-btn" id="btnOpenCopilotTab" title="Abrir Copiloto IA Agronômico integrado às 39 ferramentas MCP">
         <span class="copilot-spark-dot" aria-hidden="true"></span>
         Copiloto IA
       </button>
@@ -354,7 +354,7 @@
         </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="satellite">Satélite STAC</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="vision">Visão IA</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="ml">ML Produtividade</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="ml">ML Preditivo</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="optimizer">Otimizador</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="spray">Calda &amp; Deriva</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="edge">Hardware Edge</button>
@@ -487,7 +487,7 @@
               <div class="alerts-title-wrap">
                 <h3>Copiloto IA Agronômico · ReAct SSE</h3>
                 <span class="copilot-provider-pill is-local mono" id="copilotProviderPill" title="Verificando provedores de IA em GET /api/v1/ai/providers">
-                  Router Local ReAct (32 MCP)
+                  Router Local ReAct (39 MCP)
                 </span>
               </div>
               <p class="panel-sub" id="copilotSubLine">Streaming progressivo SSE com plano ReAct encadeado e cartões de evidências (<code class="mono">POST /api/v1/copilot/stream</code>)</p>
@@ -508,7 +508,7 @@
                 <span>Provedor IA</span>
                 <select id="copilotProviderSelect" class="select-input mono" aria-label="Selecionar provedor de IA do Copiloto">
                   <option value="auto" selected>auto (recomendado)</option>
-                  <option value="local_router">local_router (ReAct 32 MCP)</option>
+                  <option value="local_router">local_router (ReAct 39 MCP)</option>
                   <option value="ollama">ollama (local streaming)</option>
                 </select>
               </label>
@@ -540,6 +540,7 @@
                 <button type="button" class="copilot-prompt-chip" data-prompt="Posso colher a P3 hoje verificando a carência PHI?">Posso colher a P3 hoje verificando a carência PHI?</button>
                 <button type="button" class="copilot-prompt-chip" data-prompt="Qual a margem estimada e o ROI com 2 estações ESP32?">Qual a margem estimada e o ROI com 2 estações ESP32?</button>
                 <button type="button" class="copilot-prompt-chip" data-prompt="Qual a previsão ML de produtividade em t/ha com intervalo de confiança 90% e importância de variáveis?">Previsão ML de produtividade (t/ha · IC 90% · R²)</button>
+                <button type="button" class="copilot-prompt-chip" data-prompt="Qual o risco probabilístico 72h de míldio, sarna e déficit hídrico na P3 com métricas ROC-AUC e F1?">Risco Probabilístico 72h (Míldio/Sarna/Déficit · ML)</button>
                 <button type="button" class="copilot-prompt-chip" data-prompt="Resuma a saúde das estações edge e a segurança do sistema">Resuma a saúde das estações edge e a segurança do sistema</button>
               </div>
             </div>
@@ -834,6 +835,144 @@
             </div>
           </div>
           <div id="mlHistoryList" class="ml-history-rows"></div>
+        </div>
+
+        <!-- SPRINT AI-6 (v6.6): CLASSIFICADOR PROBABILÍSTICO DE DOENÇAS & ESTRESSE 72H (LOGÍSTICA L2 + PLATT) -->
+        <div class="ml-disease-divider" aria-hidden="true"></div>
+
+        <div class="panel-header ml-disease-header">
+          <div>
+            <div class="alerts-title-wrap">
+              <h3>Classificador Probabilístico de Doenças &amp; Estresse 72h (Rust Puro)</h3>
+              <span class="risk-pill mono" id="mlDiseaseModelBadge">Logística L2 + Platt</span>
+            </div>
+            <p class="panel-sub">Míldio (<code class="mono">Plasmopara viticola</code>), Sarna (<code class="mono">Venturia inaequalis</code>) e Déficit Hídrico 72h — Regressão Logística L2 (IRLS) + Calibração de Platt out-of-fold, Precision/Recall/F1/ROC-AUC e explicabilidade aditiva (<code class="mono">/api/v1/ml/predict-disease</code> &amp; <code class="mono">/train-disease</code>)</p>
+          </div>
+          <div class="alerts-head-actions">
+            <button type="button" class="btn-primary btn-sm" id="btnMlDiseaseRetrain" title="Re-treina os 3 classificadores L2 + Platt em CV estratificada 5-fold (POST /api/v1/ml/train-disease)">
+              Re-treinar L2 + Platt
+            </button>
+            <button type="button" class="btn-secondary btn-sm" id="btnMlDiseaseRefresh" title="Atualiza probabilidades 72h e observações epidemiológicas">
+              Atualizar 72h
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-grid ml-kpi-grid" id="mlDiseaseKpiGrid">
+          <div class="kpi-card"><span class="k-label">Carregando classificadores 72h...</span><strong class="k-val mono">—</strong></div>
+        </div>
+
+        <div class="card-block ml-disease-targets-card">
+          <div class="block-head">
+            <h4>Métricas de Validação Cruzada Estratificada 5-Fold por Alvo (Out-of-Fold)</h4>
+            <span class="mono muted-sm" id="mlDiseaseMetaTag">—</span>
+          </div>
+          <div class="ml-compare-grid" id="mlDiseaseTargetMetricsGrid"></div>
+        </div>
+
+        <div class="vision-charts-grid ml-charts-grid">
+          <div class="vision-chart-box">
+            <div class="vision-chart-title">
+              <span>Curvas ROC Out-of-Fold (Míldio · Sarna · Déficit 72h)</span>
+              <span class="mono muted-sm" id="mlDiseaseRocLegendTag">AUC —</span>
+            </div>
+            <div id="mlDiseaseRocSvg" class="vision-svg-host"></div>
+          </div>
+          <div class="vision-chart-box">
+            <div class="vision-chart-title">
+              <span id="mlDiseaseExplainTitle">Explicabilidade Aditiva (Log-Odds &amp; pp)</span>
+              <div class="inline-actions-compact">
+                <select id="mlDiseaseExplainTargetSelect" class="select-sm mono" aria-label="Selecionar alvo para explicabilidade aditiva">
+                  <option value="mildio">Míldio</option>
+                  <option value="sarna">Sarna</option>
+                  <option value="deficit_hidrico">Déficit Hídrico</option>
+                </select>
+              </div>
+            </div>
+            <div id="mlDiseaseExplainSvg" class="vision-svg-host"></div>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <div class="block-head">
+            <h4>Probabilidades Calibradas 72h por Talhão (clique em um cartão para inspecionar fatores)</h4>
+            <span class="mono muted-sm" id="mlDiseaseFarmSummaryTag">—</span>
+          </div>
+          <div id="mlDiseasePredictionsGrid" class="ml-pred-grid">
+            <div class="muted-sm">Calculando probabilidades calibradas 72h para os talhões...</div>
+          </div>
+        </div>
+
+        <div class="card-block ml-disease-obs-card">
+          <div class="block-head">
+            <h4>Registrar Observação Epidemiológica Rotulada (<code class="mono">disease_observations</code>)</h4>
+            <span class="mono muted-sm" id="mlDiseaseObsCountTag">—</span>
+          </div>
+          <p class="helper-text">
+            Alimenta o aprendizado contínuo via <code class="mono">POST /api/v1/ml/disease/observations</code> (JWT admin/agrônomo) e re-treina automaticamente os 3 classificadores Logística L2 + Platt.
+          </p>
+          <form id="mlDiseaseObsForm" class="ml-disease-obs-form">
+            <div class="ml-disease-obs-grid">
+              <label class="mini-field">
+                <span>Parcela</span>
+                <select id="mlObsParcelSelect" class="select-input mono">
+                  <option value="p1">p1 (Chardonnay)</option>
+                  <option value="p2">p2 (Cabernet)</option>
+                  <option value="p3" selected>p3 (Syrah)</option>
+                  <option value="p4">p4 (Gala)</option>
+                  <option value="p5">p5 (Fuji)</option>
+                </select>
+              </label>
+              <label class="mini-field">
+                <span>Temp. 72h (°C)</span>
+                <input type="number" id="mlObsTemp" class="text-input mono" step="0.1" min="-15" max="50" value="19.2" required />
+              </label>
+              <label class="mini-field">
+                <span>UR 72h (%)</span>
+                <input type="number" id="mlObsRh" class="text-input mono" step="0.5" min="5" max="100" value="91.0" required />
+              </label>
+              <label class="mini-field">
+                <span>Molhamento 72h (h)</span>
+                <input type="number" id="mlObsWet" class="text-input mono" step="0.5" min="0" max="72" value="30.0" required />
+              </label>
+              <label class="mini-field">
+                <span>Chuva 72h (mm)</span>
+                <input type="number" id="mlObsRain" class="text-input mono" step="0.5" min="0" max="600" value="32.0" required />
+              </label>
+              <label class="mini-field">
+                <span>Solo (%)</span>
+                <input type="number" id="mlObsSoil" class="text-input mono" step="0.5" min="2" max="85" value="33.0" required />
+              </label>
+              <label class="mini-field">
+                <span>NDVI</span>
+                <input type="number" id="mlObsNdvi" class="text-input mono" step="0.01" min="0.05" max="0.99" value="0.70" required />
+              </label>
+              <label class="mini-field">
+                <span>NDRE</span>
+                <input type="number" id="mlObsNdre" class="text-input mono" step="0.01" min="0.02" max="0.95" value="0.44" required />
+              </label>
+              <label class="mini-field">
+                <span>Severidade Prévia (%)</span>
+                <input type="number" id="mlObsPrior" class="text-input mono" step="0.5" min="0" max="100" value="9.0" required />
+              </label>
+            </div>
+            <div class="inline-actions ml-csv-actions">
+              <label class="checkbox-inline">
+                <input type="checkbox" id="mlObsMildio" checked />
+                <span>Míldio confirmado</span>
+              </label>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="mlObsSarna" />
+                <span>Sarna confirmada</span>
+              </label>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="mlObsDeficit" />
+                <span>Déficit hídrico confirmado</span>
+              </label>
+              <button type="submit" class="btn-primary btn-sm" id="btnMlSaveDiseaseObs">Gravar &amp; Re-treinar (JWT)</button>
+            </div>
+          </form>
+          <div id="mlDiseaseObsResultBox" class="result-box hidden"></div>
         </div>
       </div>
 

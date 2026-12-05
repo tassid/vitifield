@@ -1,7 +1,7 @@
 {
   "name": "VitiField Pro",
   "short_name": "VitiField",
-  "description": "Plataforma independente de fruticultura de precisão (uva e maçã) — WebGIS v6.0 Final PWA com Auditoria de Segurança & Hardening HTTP/RBAC/WAL, Pacote Hardware Edge v2 (LoRaWAN AU915 10B & Ponte MQTT Offline), Calculadora de Calda & Janela Antideriva 72h, Camada Dual-Backend SQLite/PostGIS, Snapshot JSON SHA-256, Multi-Propriedade, Chaves IoT SHA-256, Auditoria, Frio Sazonal, Spatial Studio, SSE em tempo real, Visão IA e MCP (31 tools).",
+  "description": "Plataforma independente de fruticultura de precisão (uva e maçã) — WebGIS v6.6 PWA com Classificador Probabilístico ML de Doenças & Estresse 72h (Logística L2 + Platt), Motor ML de Produtividade (Ridge + GBDS 5-Fold CV & IC 90%), Visão Avançada (Horsfall-Barratt), ONNX/CoreML, Copiloto IA ReAct SSE, Segurança, Hardware Edge v2, Calda Antideriva 72h, SQLite/PostGIS e MCP (39 tools).",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

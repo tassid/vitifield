@@ -154,6 +154,15 @@
       history: [],
       sampleCsv: "",
     },
+    mlDisease: {
+      loaded: false,
+      model: null,
+      predictions: [],
+      farmSummary: null,
+      selectedParcelId: "p3",
+      selectedTarget: "mildio",
+      observationsCount: 0,
+    },
     lastUploadedFileBytes: null,
     lastUploadedFileName: null,
     lastAnnotatedObjectUrl: null,
@@ -3218,6 +3227,17 @@
       }
     });
 
+    es.addEventListener("ml_disease_retrained", (ev) => {
+      setSseStatus("live", "SSE Live");
+      const data = parseSseJson(ev) || {};
+      if (state.mlDisease && state.mlDisease.loaded) {
+        loadMlDiseaseAll(false).catch(() => {});
+      }
+      if (data.macro_roc_auc != null) {
+        showToast(`Classificadores ML 72h re-treinados (Macro ROC-AUC=${Number(data.macro_roc_auc).toFixed(4)} · F1=${Number(data.macro_f1 || 0).toFixed(4)}).`);
+      }
+    });
+
     es.addEventListener("alert", (ev) => {
       setSseStatus("live", "SSE Live");
       const data = parseSseJson(ev);
@@ -3592,6 +3612,25 @@
     }
     if ($("mlHistoryCropFilter")) {
       $("mlHistoryCropFilter").addEventListener("change", () => loadMlYieldHistory(false));
+    }
+    // Sprint AI-6 (v6.6): Classificador Probabilístico ML de Doenças & Estresse 72h
+    if ($("btnMlDiseaseRetrain")) {
+      $("btnMlDiseaseRetrain").addEventListener("click", () => retrainMlDiseaseSuite());
+    }
+    if ($("btnMlDiseaseRefresh")) {
+      $("btnMlDiseaseRefresh").addEventListener("click", () => loadMlDiseaseAll(true));
+    }
+    if ($("mlDiseaseExplainTargetSelect")) {
+      $("mlDiseaseExplainTargetSelect").addEventListener("change", () => {
+        state.mlDisease.selectedTarget = $("mlDiseaseExplainTargetSelect").value || "mildio";
+        renderMlDiseaseExplainSvg();
+      });
+    }
+    if ($("mlDiseaseObsForm")) {
+      $("mlDiseaseObsForm").addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        submitMlDiseaseObservation();
+      });
     }
     if ($("btnRefreshAiProviders")) {
       $("btnRefreshAiProviders").addEventListener("click", () => loadAiProviders(true));
@@ -5414,6 +5453,7 @@
     }
     if (target === "ml") {
       loadMlYieldAll(false).catch(() => {});
+      loadMlDiseaseAll(false).catch(() => {});
     }
     if (target === "copilot") {
       updateCopilotParcelContextTag();
@@ -6531,6 +6571,403 @@
         box.innerHTML = `<div class="muted-sm">Erro ao importar CSV: ${escapeHtml(err.message)}</div>`;
       }
       showToast(`Erro na importação CSV ML: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  // --- Sprint AI-6 (v6.6): Classificador Probabilístico ML de Doenças & Estresse 72h (Logística L2 + Platt) ---
+  function renderMlDiseaseRocSvg(model) {
+    const host = $("mlDiseaseRocSvg");
+    if (!host) return;
+    const targets = Array.isArray(model?.targets) ? model.targets : [];
+    if (targets.length === 0) {
+      host.innerHTML = `<div class="muted-sm">Sem curvas ROC disponíveis.</div>`;
+      return;
+    }
+
+    const width = 440;
+    const height = 228;
+    const padL = 42;
+    const padR = 16;
+    const padT = 14;
+    const padB = 34;
+    const plotW = width - padL - padR;
+    const plotH = height - padT - padB;
+    const toX = (fpr) => padL + Math.max(0, Math.min(1, Number(fpr || 0))) * plotW;
+    const toY = (tpr) => padT + (1 - Math.max(0, Math.min(1, Number(tpr || 0)))) * plotH;
+
+    const palette = {
+      mildio: "#35a177",
+      sarna: "#d4922a",
+      deficit_hidrico: "#d4527d",
+    };
+
+    const gridLines = [0.25, 0.5, 0.75, 1.0]
+      .map((v) => {
+        const x = toX(v).toFixed(1);
+        const y = toY(v).toFixed(1);
+        return `
+          <line x1="${padL}" y1="${y}" x2="${padL + plotW}" y2="${y}" stroke="currentColor" stroke-opacity="0.10" />
+          <line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="currentColor" stroke-opacity="0.10" />
+        `;
+      })
+      .join("");
+
+    const curvesSvg = targets
+      .map((t) => {
+        const pts = Array.isArray(t.cv_metrics?.roc_curve) ? t.cv_metrics.roc_curve : [];
+        if (pts.length < 2) return "";
+        const color = palette[t.target] || "#35a177";
+        const poly = pts.map((p) => `${toX(p.fpr).toFixed(1)},${toY(p.tpr).toFixed(1)}`).join(" ");
+        return `<polyline fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />`;
+      })
+      .join("");
+
+    const legendItems = targets
+      .map((t, idx) => {
+        const color = palette[t.target] || "#35a177";
+        const x = padL + 8 + idx * 126;
+        const y = height - 10;
+        const auc = Number(t.cv_metrics?.roc_auc || 0).toFixed(3);
+        const lbl = t.target === "mildio" ? "Míldio" : t.target === "sarna" ? "Sarna" : "Déficit";
+        return `
+          <g>
+            <rect x="${x}" y="${y - 7}" width="10" height="4" rx="2" fill="${color}" />
+            <text x="${x + 14}" y="${y - 2}" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="9.8">${lbl} ${auc}</text>
+          </g>
+        `;
+      })
+      .join("");
+
+    if ($("mlDiseaseRocLegendTag")) {
+      $("mlDiseaseRocLegendTag").textContent = `Macro AUC ${Number(model.macro_roc_auc || 0).toFixed(4)}`;
+    }
+
+    host.innerHTML = `
+      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Curvas ROC out-of-fold para Míldio, Sarna e Déficit Hídrico">
+        ${gridLines}
+        <rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="currentColor" stroke-opacity="0.24" />
+        <line x1="${toX(0).toFixed(1)}" y1="${toY(0).toFixed(1)}" x2="${toX(1).toFixed(1)}" y2="${toY(1).toFixed(1)}" stroke="currentColor" stroke-opacity="0.32" stroke-dasharray="4,4" stroke-width="1.2" />
+        ${curvesSvg}
+        <text x="${padL - 6}" y="${toY(1) + 4}" text-anchor="end" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="9.5" opacity="0.72">1.0</text>
+        <text x="${padL - 6}" y="${toY(0.5) + 4}" text-anchor="end" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="9.5" opacity="0.72">0.5</text>
+        <text x="${padL - 6}" y="${toY(0) + 4}" text-anchor="end" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="9.5" opacity="0.72">0.0</text>
+        <text x="${padL + plotW / 2}" y="${padT + plotH + 13}" text-anchor="middle" fill="currentColor" font-size="9.5" opacity="0.72">Taxa de Falsos Positivos (FPR) · Eixo Y = Sensibilidade (TPR)</text>
+        ${legendItems}
+      </svg>
+    `;
+  }
+
+  function renderMlDiseaseExplainSvg() {
+    const host = $("mlDiseaseExplainSvg");
+    if (!host) return;
+    const preds = Array.isArray(state.mlDisease.predictions) ? state.mlDisease.predictions : [];
+    const targetKey = state.mlDisease.selectedTarget || "mildio";
+    const chosenParcel =
+      preds.find((p) => p.parcel_id === state.mlDisease.selectedParcelId) ||
+      preds.find((p) => p.parcel_id === state.selectedParcelId) ||
+      preds[0];
+    if (!chosenParcel) {
+      host.innerHTML = `<div class="muted-sm">Sem previsão carregada para explicabilidade aditiva.</div>`;
+      return;
+    }
+    const tObj = (chosenParcel.targets || []).find((t) => t.target === targetKey) || (chosenParcel.targets || [])[0];
+    if (!tObj) {
+      host.innerHTML = `<div class="muted-sm">Alvo não encontrado.</div>`;
+      return;
+    }
+
+    if ($("mlDiseaseExplainTitle")) {
+      const pCode = (chosenParcel.parcel_id || "—").toUpperCase();
+      $("mlDiseaseExplainTitle").textContent = `Fatores Aditivos · ${pCode} (${tObj.short_label_pt}: Base ${Number(tObj.baseline_probability_pct || 0).toFixed(1)}% → ${Number(tObj.probability_pct || 0).toFixed(1)}%)`;
+    }
+
+    const contribs = (Array.isArray(tObj.contributions) ? tObj.contributions : []).slice(0, 7);
+    const maxAbs = Math.max(0.5, ...contribs.map((c) => Math.abs(Number(c.logit_contribution || 0))));
+    const width = 460;
+    const rowH = 26;
+    const padTop = 10;
+    const labelW = 188;
+    const rightMetaW = 76;
+    const barZoneW = width - labelW - rightMetaW;
+    const midX = labelW + barZoneW / 2;
+    const halfW = barZoneW / 2 - 4;
+    const height = padTop + contribs.length * rowH + 14;
+
+    const bars = contribs
+      .map((c, idx) => {
+        const y = padTop + idx * rowH;
+        const val = Number(c.logit_contribution || 0);
+        const pp = Number(c.probability_impact_pct || 0);
+        const w = Math.max(3, (Math.abs(val) / maxAbs) * halfW);
+        const x = val >= 0 ? midX : midX - w;
+        const color = val >= 0 ? "#d4527d" : "#35a177";
+        const shortLbl = String(c.label || c.feature).length > 27
+          ? `${String(c.label || c.feature).slice(0, 26)}…`
+          : String(c.label || c.feature);
+        const sign = pp >= 0 ? "+" : "";
+        return `
+          <g>
+            <text x="4" y="${y + 15}" fill="currentColor" font-size="10.2" opacity="0.88">${escapeHtml(shortLbl)}</text>
+            <rect x="${x.toFixed(1)}" y="${y + 5}" width="${w.toFixed(1)}" height="12" rx="3" fill="${color}" />
+            <text x="${(width - 4).toFixed(1)}" y="${y + 15}" text-anchor="end" fill="${color}" font-family="IBM Plex Mono, monospace" font-size="10.2" font-weight="600">${sign}${pp.toFixed(1)} pp</text>
+          </g>
+        `;
+      })
+      .join("");
+
+    host.innerHTML = `
+      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Explicabilidade aditiva de risco de doenças 72h">
+        <line x1="${midX.toFixed(1)}" y1="${padTop - 2}" x2="${midX.toFixed(1)}" y2="${height - 8}" stroke="currentColor" stroke-opacity="0.32" stroke-dasharray="2,2" />
+        ${bars}
+      </svg>
+    `;
+  }
+
+  function renderMlDiseaseModel(model) {
+    if (!model) return;
+    const kpiGrid = $("mlDiseaseKpiGrid");
+    if (kpiGrid) {
+      kpiGrid.innerHTML = `
+        <div class="kpi-card kpi-highlight">
+          <span class="k-label">Macro ROC-AUC (5-Fold)</span>
+          <strong class="k-val mono">${Number(model.macro_roc_auc || 0).toFixed(4)}</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="k-label">Macro F1-Score</span>
+          <strong class="k-val mono">${Number(model.macro_f1 || 0).toFixed(4)}</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="k-label">Precision / Recall</span>
+          <strong class="k-val mono">${Number(model.macro_precision || 0).toFixed(3)} / ${Number(model.macro_recall || 0).toFixed(3)}</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="k-label">Brier Calib. / Treino</span>
+          <strong class="k-val mono">${Number(model.macro_brier_calibrated || 0).toFixed(4)} · ${Number(model.train_elapsed_ms || 0).toFixed(2)} ms</strong>
+        </div>
+      `;
+    }
+    if ($("mlDiseaseModelBadge")) {
+      $("mlDiseaseModelBadge").textContent = `L2 + Platt · AUC ${Number(model.macro_roc_auc || 0).toFixed(3)} · F1 ${Number(model.macro_f1 || 0).toFixed(3)}`;
+    }
+    if ($("mlDiseaseMetaTag")) {
+      $("mlDiseaseMetaTag").textContent = `${model.sample_count || 0} observações · λ=${model.config?.l2_lambda ?? 1.5} · ${model.config?.cv_folds ?? 5}-fold estratificado`;
+    }
+
+    const targetsGrid = $("mlDiseaseTargetMetricsGrid");
+    if (targetsGrid) {
+      const targets = Array.isArray(model.targets) ? model.targets : [];
+      targetsGrid.innerHTML = targets
+        .map((t) => {
+          const m = t.cv_metrics || {};
+          const cm = m.confusion_matrix || {};
+          return `
+            <div class="ml-compare-card is-selected">
+              <div class="ml-compare-head">
+                <span>${escapeHtml(t.short_label_pt || t.target)}</span>
+                <span class="status-badge st-active mono">AUC ${Number(m.roc_auc || 0).toFixed(3)}</span>
+              </div>
+              <div class="ml-compare-stats mono">
+                <span>F1 <strong>${Number(m.f1_score || 0).toFixed(3)}</strong></span>
+                <span>Prec <strong>${Number(m.precision || 0).toFixed(3)}</strong></span>
+                <span>Rec <strong>${Number(m.recall || 0).toFixed(3)}</strong></span>
+                <span>PR-AUC <strong>${Number(m.pr_auc || 0).toFixed(3)}</strong></span>
+              </div>
+              <div class="ml-cm-strip mono">
+                <span>Brier ${Number(m.brier_score_raw || 0).toFixed(3)}→<strong>${Number(m.brier_score_calibrated || 0).toFixed(3)}</strong></span>
+                <span>ECE ${Number(m.ece_calibrated || 0).toFixed(3)}</span>
+                <span>Thr ${Math.round(Number(m.optimal_threshold || 0.5) * 100)}%</span>
+                <span>TP:${cm.tp ?? 0} FP:${cm.fp ?? 0} TN:${cm.tn ?? 0} FN:${cm.fn_count ?? 0}</span>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    renderMlDiseaseRocSvg(model);
+  }
+
+  function renderMlDiseasePredictions(predictions, farmSummary) {
+    const grid = $("mlDiseasePredictionsGrid");
+    if ($("mlDiseaseFarmSummaryTag") && farmSummary) {
+      const top = farmSummary.top_priority_parcel || "nenhuma";
+      $("mlDiseaseFarmSummaryTag").textContent = `Alto/Crítico: ${farmSummary.high_risk_parcels ?? 0} talhão(ões) · Prioridade: ${top}`;
+    }
+    if (!grid) return;
+    if (!Array.isArray(predictions) || predictions.length === 0) {
+      grid.innerHTML = `<div class="muted-sm">Nenhuma previsão probabilística 72h calculada ainda.</div>`;
+      return;
+    }
+
+    grid.innerHTML = predictions
+      .map((p) => {
+        const isSel = p.parcel_id === state.mlDisease.selectedParcelId;
+        const lvl = String(p.overall_risk_level || "baixo").toLowerCase();
+        const topTargetObj = (p.targets || []).find((t) => t.target === p.highest_risk_target) || (p.targets || [])[0];
+        const barsHtml = (p.targets || [])
+          .map((t) => {
+            const pct = Math.max(0, Math.min(100, Number(t.probability_pct || 0)));
+            const thr = Math.max(0, Math.min(100, Number(t.decision_threshold_pct || 50)));
+            const tLvl = String(t.risk_level || "baixo").toLowerCase();
+            return `
+              <div class="ml-disease-bar-row">
+                <div class="ml-disease-bar-head mono">
+                  <span>${escapeHtml(t.short_label_pt || t.target)}</span>
+                  <strong>${pct.toFixed(1)}% <span class="muted-sm">(${escapeHtml(tLvl)})</span></strong>
+                </div>
+                <div class="ml-disease-track" title="Limiar ótimo F1: ${thr.toFixed(0)}%">
+                  <div class="ml-disease-fill lvl-${tLvl}" style="width:${pct.toFixed(1)}%"></div>
+                  <span class="ml-disease-thr-mark" style="left:${thr.toFixed(1)}%"></span>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        return `
+          <div class="ml-disease-card risk-${lvl} ${isSel ? "is-selected-parcel" : ""}" data-disease-parcel="${escapeHtml(p.parcel_id || "")}">
+            <div class="ml-pred-top">
+              <strong class="mono">${escapeHtml((p.parcel_id || "—").toUpperCase())} · ${escapeHtml(p.cultivar || p.crop_type)}</strong>
+              <span class="risk-pill mono">${escapeHtml(lvl.toUpperCase())} · ${Number(p.highest_probability_pct || 0).toFixed(1)}%</span>
+            </div>
+            <div class="ml-disease-bars">${barsHtml}</div>
+            ${topTargetObj ? `<p class="ml-disease-rec"><strong>Fator líder:</strong> ${escapeHtml(topTargetObj.dominant_driver || "—")}</p>` : ""}
+            ${topTargetObj ? `<p class="ml-disease-rec">${escapeHtml(topTargetObj.recommendation || "")}</p>` : ""}
+          </div>
+        `;
+      })
+      .join("");
+
+    grid.querySelectorAll(".ml-disease-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const pid = card.getAttribute("data-disease-parcel");
+        if (!pid) return;
+        state.mlDisease.selectedParcelId = pid;
+        const pObj = state.mlDisease.predictions.find((x) => x.parcel_id === pid);
+        if (pObj && pObj.highest_risk_target) {
+          state.mlDisease.selectedTarget = pObj.highest_risk_target;
+          if ($("mlDiseaseExplainTargetSelect")) {
+            $("mlDiseaseExplainTargetSelect").value = pObj.highest_risk_target;
+          }
+        }
+        renderMlDiseasePredictions(state.mlDisease.predictions, state.mlDisease.farmSummary);
+        renderMlDiseaseExplainSvg();
+      });
+    });
+
+    renderMlDiseaseExplainSvg();
+  }
+
+  async function loadMlDiseaseAll(showNotice) {
+    try {
+      const [predRes, obsRes] = await Promise.all([
+        apiFetchJson("/api/v1/ml/predict-disease"),
+        apiFetchJson("/api/v1/ml/disease/observations?limit=20"),
+      ]);
+      const payload = predRes.data || {};
+      const obsPayload = obsRes.data || {};
+      state.mlDisease.loaded = true;
+      state.mlDisease.model = payload.model || null;
+      state.mlDisease.predictions = Array.isArray(payload.predictions) ? payload.predictions : [];
+      state.mlDisease.farmSummary = payload.farm_summary || null;
+      state.mlDisease.observationsCount = Number(obsPayload.total_in_db || 0);
+      if (
+        state.selectedParcelId &&
+        state.mlDisease.predictions.some((p) => p.parcel_id === state.selectedParcelId) &&
+        !state.mlDisease.selectedParcelId
+      ) {
+        state.mlDisease.selectedParcelId = state.selectedParcelId;
+      }
+      if ($("mlDiseaseObsCountTag")) {
+        $("mlDiseaseObsCountTag").textContent = `${state.mlDisease.observationsCount} observações no banco`;
+      }
+      if (state.mlDisease.model) renderMlDiseaseModel(state.mlDisease.model);
+      renderMlDiseasePredictions(state.mlDisease.predictions, state.mlDisease.farmSummary);
+      if (showNotice) showToast("Classificador probabilístico 72h (Logística L2 + Platt) atualizado.");
+    } catch (err) {
+      showToast(`Erro no classificador ML de doenças 72h: ${err.message}`);
+    }
+  }
+
+  async function retrainMlDiseaseSuite() {
+    const btn = $("btnMlDiseaseRetrain");
+    if (btn) btn.disabled = true;
+    try {
+      const { data: report } = await apiFetchJson("/api/v1/ml/train-disease", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      state.mlDisease.model = report;
+      renderMlDiseaseModel(report);
+      await loadMlDiseaseAll(false);
+      showToast(`Classificadores L2 + Platt re-treinados em ${Number(report.train_elapsed_ms || 0).toFixed(2)} ms (Macro ROC-AUC=${Number(report.macro_roc_auc || 0).toFixed(4)}).`);
+    } catch (err) {
+      showToast(`Erro ao re-treinar classificadores de doenças: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function submitMlDiseaseObservation() {
+    if (!state.auth.token) {
+      showToast("Autentique como Admin ou Agrônomo (JWT) para gravar observação epidemiológica.");
+      openAuthModal();
+      return;
+    }
+    const pid = $("mlObsParcelSelect")?.value || "p3";
+    const pObj = state.parcels.find((p) => p.id === pid);
+    const cropType = pObj ? pObj.crop_type : (pid === "p4" || pid === "p5" ? "maca" : "uva");
+    const cultivar = pObj ? pObj.cultivar : "";
+    const payload = {
+      parcel_id: pid,
+      crop_type: cropType,
+      cultivar,
+      temperature_c: Number($("mlObsTemp")?.value ?? 19.2),
+      relative_humidity_pct: Number($("mlObsRh")?.value ?? 91.0),
+      leaf_wetness_hours_72h: Number($("mlObsWet")?.value ?? 30.0),
+      precipitation_mm_72h: Number($("mlObsRain")?.value ?? 32.0),
+      soil_moisture_pct: Number($("mlObsSoil")?.value ?? 33.0),
+      ndvi_mean: Number($("mlObsNdvi")?.value ?? 0.70),
+      ndre_mean: Number($("mlObsNdre")?.value ?? 0.44),
+      prior_disease_pct: Number($("mlObsPrior")?.value ?? 9.0),
+      mildio_occurred: Boolean($("mlObsMildio")?.checked),
+      sarna_occurred: Boolean($("mlObsSarna")?.checked),
+      deficit_hidrico_occurred: Boolean($("mlObsDeficit")?.checked),
+      source: "webgis_campo",
+      notes: "Observação rotulada registrada via painel WebGIS ML 72h",
+    };
+
+    const btn = $("btnMlSaveDiseaseObs");
+    const box = $("mlDiseaseObsResultBox");
+    if (btn) btn.disabled = true;
+    try {
+      const { data } = await apiFetchJson("/api/v1/ml/disease/observations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...buildAuthHeaders() },
+        body: JSON.stringify(payload),
+      });
+      if (box) {
+        box.classList.remove("hidden");
+        const rm = data.retrained_model || {};
+        box.innerHTML = `
+          <div class="admin-item-head">
+            <span class="status-badge st-active mono">Observação #${data.observation?.id ?? "—"} gravada (${escapeHtml(pid.toUpperCase())})</span>
+            <span class="mono muted-sm">${rm.sample_count ?? 0} registros no banco</span>
+          </div>
+          <p class="storage-meta-line mono">Suite re-treinada em ${Number(rm.train_elapsed_ms || 0).toFixed(2)} ms · Macro ROC-AUC=${Number(rm.macro_roc_auc || 0).toFixed(4)} · Macro F1=${Number(rm.macro_f1 || 0).toFixed(4)} · Brier=${Number(rm.macro_brier_calibrated || 0).toFixed(4)}</p>
+        `;
+      }
+      await loadMlDiseaseAll(false);
+      showToast(`Observação #${data.observation?.id} gravada e classificadores 72h re-treinados!`);
+    } catch (err) {
+      if (box) {
+        box.classList.remove("hidden");
+        box.innerHTML = `<div class="muted-sm">Erro ao registrar observação: ${escapeHtml(err.message)}</div>`;
+      }
+      showToast(`Erro ao gravar observação epidemiológica: ${err.message}`);
     } finally {
       if (btn) btn.disabled = false;
     }

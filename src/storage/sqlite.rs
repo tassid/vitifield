@@ -65,7 +65,8 @@ impl SqliteRepository {
             + tc.audit_logs
             + tc.spray_plans
             + tc.edge_nodes
-            + tc.harvest_history;
+            + tc.harvest_history
+            + tc.disease_observations;
 
         Ok(SqliteStatusInfo {
             engine: "sqlite3-bundled".to_string(),
