@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "vitifield-pro-rust-local": {
+      "command": "C:\\Users\\TASSI\\OpenBot\\Agents\\agent-06e1c82b-f58b-473d-a855-62d02a27a2e8\\vitifield-rs\\target\\release\\vitifield-rs.exe",
+      "args": [
+        "--mcp-stdio"
+      ],
+      "env": {
+        "VITIFIELD_DB_PATH": "C:\\Users\\TASSI\\OpenBot\\Agents\\agent-06e1c82b-f58b-473d-a855-62d02a27a2e8\\vitifield-rs\\data\\vitifield_rs.db",
+        "RUST_LOG": "warn"
+      }
+    },
+    "vitifield-pro-oci-remote": {
+      "url": "https://<dominio>/mcp",
+      "transport": "streamable-http",
+      "headers": {
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      }
+    }
+  }
+}

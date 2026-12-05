@@ -1,0 +1,41 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+
+# Local SQLite databases, WAL journals and online backups
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+data/backups/
+
+# Environment variables and secrets
+.env
+.env.*
+infra/.env
+infra/.env.*
+
+# Terraform state and sensitive variables
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+!**/terraform.tfvars.example
+**/tfplan
+
+# Trained binary ML weights (generate via ml_training/train_wgisd_yolov8_onnx.py)
+models/*.onnx
+models/*.pt
+ml_training/work/
+ml_training/artifacts/
+ml_training/runs/
+
+# Python / OS / Editor artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

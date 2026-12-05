@@ -1,0 +1,116 @@
+name: CI & ARM64 Release (OCI Ampere A1)
+
+on:
+  push:
+    branches: ["main", "master"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Rust Format, Tests & WebGIS PWA Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check Rust formatting (advisory)
+        run: cargo fmt --all -- --check
+        continue-on-error: true
+
+      - name: Run Cargo tests (unit + integration)
+        run: cargo test --all-targets
+
+      - name: Validate WebGIS v3 PWA assets (JS & Manifest)
+        run: |
+          node --check frontend/app.js
+          node --check frontend/sw.js
+          python3 -I -c "import json; json.load(open('frontend/manifest.json', encoding='utf-8'))"
+
+  release-arm64:
+    name: Build Linux aarch64 Release Artifact
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ARM64 cross-compilation toolchain
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+
+      - name: Install Rust stable toolchain + aarch64 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-gnu
+
+      - name: Cache Cargo dependencies (ARM64)
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: aarch64-unknown-linux-gnu
+
+      - name: Build optimized aarch64-unknown-linux-gnu binary
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
+          AR_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ar
+        run: cargo build --release --target aarch64-unknown-linux-gnu
+
+      - name: Package ARM64 release tarball & checksum
+        id: pkg
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME:-v3.0.0-manual}"
+          ASSET_BASE="vitifield-rs-${TAG}-aarch64-unknown-linux-gnu"
+          STAGE_DIR="dist/${ASSET_BASE}"
+          mkdir -p "${STAGE_DIR}"
+          cp target/aarch64-unknown-linux-gnu/release/vitifield-rs "${STAGE_DIR}/vitifield-rs"
+          chmod +x "${STAGE_DIR}/vitifield-rs"
+          cp -r frontend "${STAGE_DIR}/frontend"
+          cp -r infra "${STAGE_DIR}/infra"
+          cp README.md "${STAGE_DIR}/README.md"
+          tar -C dist -czf "dist/${ASSET_BASE}.tar.gz" "${ASSET_BASE}"
+          (cd dist && sha256sum "${ASSET_BASE}.tar.gz" > "${ASSET_BASE}.tar.gz.sha256")
+          echo "tarball=dist/${ASSET_BASE}.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "sha256=dist/${ASSET_BASE}.tar.gz.sha256" >> "$GITHUB_OUTPUT"
+          echo "name=${ASSET_BASE}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload ARM64 release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pkg.outputs.name }}
+          path: |
+            ${{ steps.pkg.outputs.tarball }}
+            ${{ steps.pkg.outputs.sha256 }}
+          retention-days: 30
+
+      - name: Attach ARM64 artifact to GitHub Release (on v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            ${{ steps.pkg.outputs.tarball }}
+            ${{ steps.pkg.outputs.sha256 }}
