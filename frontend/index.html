@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0E1412" />
-  <meta name="description" content="VitiField Pro v6.2 — Plataforma independente de fruticultura de precisão (uva e maçã) com Copiloto IA ReAct Streaming SSE (Ollama / Router Local + 32 MCP tools), Auditoria de Segurança &amp; Hardening HTTP/RBAC/WAL, Pacote Hardware Edge v2 (LoRaWAN AU915 Brasil 10B, Ponte MQTT-HTTP Offline &amp; Codec RF), Calculadora Agronômica de Calda &amp; Deriva 72h, Camada Dual-Backend SQLite/PostGIS, Multi-Propriedade, Chaves IoT SHA-256, Auditoria, Horas de Frio, WebGIS, Caderno de Campo, ROI, SSE e MCP (32 tools)." />
-  <title>VitiField Pro v6.2 — Plataforma Independente de Fruticultura de Precisão</title>
+  <meta name="description" content="VitiField Pro v6.3 — Plataforma independente de fruticultura de precisão (uva e maçã) com Motor Neural ONNX Runtime (ort + CoreML Apple Silicon + decodificador YOLOv8 [1,5,8400] + NMS IoU), Copiloto IA ReAct Streaming SSE (Ollama / Router Local + 33 MCP tools), Auditoria de Segurança &amp; Hardening HTTP/RBAC/WAL, Pacote Hardware Edge v2, Calculadora Agronômica de Calda &amp; Deriva 72h, Dual-Backend SQLite/PostGIS, Multi-Propriedade, Horas de Frio, WebGIS, ROI, SSE e MCP (33 tools)." />
+  <title>VitiField Pro v6.3 — Plataforma Independente de Fruticultura de Precisão</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
@@ -31,7 +31,7 @@
           <h1>VitiField Pro</h1>
           <span class="region-tag">Vacaria/RS · Campos de Cima da Serra · 970 m</span>
         </div>
-        <p class="provenance-seal">Produto independente · Motor nativo Rust · WebGIS v6.2 — Copiloto IA ReAct Streaming SSE (Ollama &amp; Router Local), Segurança &amp; Hardening, Hardware Edge AU915/MQTT, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS · PWA · SSE Live · OpenAPI · Prometheus · MCP (32 tools)</p>
+        <p class="provenance-seal">Produto independente · Motor nativo Rust · WebGIS v6.3 — Motor Neural ONNX Runtime / CoreML YOLOv8, Copiloto IA ReAct Streaming SSE, Segurança &amp; Hardening, Hardware Edge AU915/MQTT, Calda Antideriva 72h, Dual-Backend SQLite/PostGIS · PWA · SSE Live · OpenAPI · Prometheus · MCP (33 tools)</p>
       </div>
     </div>
 
@@ -48,7 +48,7 @@
         <span class="badge-sub mono" id="engineVersion">axum</span>
       </div>
 
-      <button type="button" class="btn-secondary btn-sm topbar-copilot-btn" id="btnOpenCopilotTab" title="Abrir Copiloto IA Agronômico integrado às 32 ferramentas MCP">
+      <button type="button" class="btn-secondary btn-sm topbar-copilot-btn" id="btnOpenCopilotTab" title="Abrir Copiloto IA Agronômico integrado às 33 ferramentas MCP">
         <span class="copilot-spark-dot" aria-hidden="true"></span>
         Copiloto IA
       </button>
@@ -603,9 +603,23 @@
       <div class="tab-panel" id="panel-vision" role="tabpanel">
         <div class="panel-header">
           <div>
-            <h3>Visão Computacional Nativa (Rust / ONNX WGISD)</h3>
-            <p class="panel-sub">Análise JSON (<code class="mono">/vision/analyze</code>) e renderização PNG real no servidor (<code class="mono">/vision/annotate</code>)</p>
+            <h3>Visão Computacional Nativa (Rust / ONNX Runtime &amp; CoreML)</h3>
+            <p class="panel-sub">Motor neural YOLOv8 <code class="mono">[1,5,8400]</code> (<code class="mono">ort</code> + CoreML Apple Silicon + fallback transparente), JSON (<code class="mono">/vision/analyze</code>) e PNG anotado (<code class="mono">/vision/annotate</code>)</p>
           </div>
+        </div>
+
+        <div class="card-block onnx-status-card" id="onnxStatusCard">
+          <div class="block-head">
+            <h4>Motor Neural ONNX Runtime &amp; CoreML (Apple Silicon)</h4>
+            <div class="inline-actions-compact">
+              <button type="button" class="btn-ghost-sm" id="btnRefreshOnnxStatus">Atualizar Status</button>
+              <button type="button" class="btn-secondary btn-sm" id="btnVisionDecodeTest">Testar Decodificador YOLOv8 [1,5,8400]</button>
+            </div>
+          </div>
+          <div class="onnx-badges-row" id="onnxStatusBadges">
+            <span class="onnx-badge is-neutral mono">Carregando diagnóstico ONNX...</span>
+          </div>
+          <p class="helper-text mono" id="onnxStatusDetail">Consultando GET /api/v1/vision/onnx/status...</p>
         </div>
 
         <div class="inline-actions">
@@ -618,11 +632,24 @@
           <span class="mono latency-inline" id="visionElapsedPill">Inferência: — ms</span>
         </div>
 
+        <div class="vision-thresholds-row">
+          <label class="threshold-field mono">
+            <span>Confiança mínima (conf)</span>
+            <input type="number" id="visionConfInput" min="0.05" max="0.95" step="0.05" value="0.25" />
+          </label>
+          <label class="threshold-field mono">
+            <span>NMS IoU (iou)</span>
+            <input type="number" id="visionIouInput" min="0.05" max="0.95" step="0.05" value="0.45" />
+          </label>
+        </div>
+
+        <div class="onnx-telemetry-bar mono hidden" id="visionOnnxTelemetry"></div>
+
         <div class="canvas-frame">
           <canvas id="visionCanvas" width="640" height="360"></canvas>
           <img id="visionAnnotatedImg" class="annotated-img hidden" alt="Imagem PNG anotada pelo servidor Rust" />
           <div class="canvas-caption-bar">
-            <span class="canvas-caption" id="visionCaption">Clique em "Analisar Amostra Sintética", "Gerar PNG anotado (Rust)" ou envie uma foto de campo.</span>
+            <span class="canvas-caption" id="visionCaption">Clique em "Analisar Amostra Sintética", "Testar Decodificador YOLOv8", "Gerar PNG anotado" ou envie uma foto de campo.</span>
             <a id="visionPngDownloadLink" class="btn-ghost-sm hidden" download="vitifield_anotado.png">Baixar PNG</a>
           </div>
         </div>
@@ -1079,6 +1106,7 @@
           <button type="button" class="chip-btn chip-accent" data-tool="diagnosticar_nos_edge" data-args='{"include_provision":true}'>diagnosticar_nos_edge</button>
           <button type="button" class="chip-btn chip-accent" data-tool="auditar_seguranca_sistema" data-args="{}">auditar_seguranca_sistema</button>
           <button type="button" class="chip-btn chip-accent" data-tool="perguntar_copiloto_agronomico" data-args='{"message":"Quais alertas críticos estão ativos e qual a ação recomendada?","parcel_id":"p1","session_id":"mcp-playground"}'>perguntar_copiloto_agronomico</button>
+          <button type="button" class="chip-btn chip-accent" data-tool="diagnosticar_motor_onnx" data-args='{"run_decode_self_test":true,"parcel_id":"p2","conf_threshold":0.25,"iou_threshold":0.45}'>diagnosticar_motor_onnx</button>
         </div>
 
         <div class="card-block">

@@ -269,15 +269,42 @@ pub fn build_openapi_spec() -> Value {
             "/api/v1/vision/analyze": {
                 "post": {
                     "tags": ["Visao Computacional"],
-                    "summary": "Detecta cachos/frutos e lesoes foliares em imagem PNG/JPG retornando JSON",
-                    "responses": {"200": {"description": "Deteccoes e cobertura percentual"}}
+                    "summary": "Detecta cachos/frutos e lesoes foliares via ONNX Runtime (YOLOv8 + CoreML Apple Silicon quando ativo) ou fallback nativo Rust, retornando JSON com telemetria onnx_runtime",
+                    "parameters": [
+                        {"name": "parcel_id", "in": "query", "schema": {"type": "string", "default": "p1"}},
+                        {"name": "mode", "in": "query", "schema": {"type": "string", "default": "clusters_3d"}},
+                        {"name": "use_sample", "in": "query", "schema": {"type": "boolean", "default": false}},
+                        {"name": "conf", "in": "query", "schema": {"type": "number", "minimum": 0.01, "maximum": 0.99, "default": 0.25}},
+                        {"name": "iou", "in": "query", "schema": {"type": "number", "minimum": 0.05, "maximum": 0.95, "default": 0.45}}
+                    ],
+                    "responses": {
+                        "200": {"description": "Deteccoes, cobertura percentual e telemetria do motor ONNX/fallback"},
+                        "400": {"description": "Imagem ausente/invalida ou limiares conf/iou fora de faixa"}
+                    }
                 }
             },
             "/api/v1/vision/annotate": {
                 "post": {
                     "tags": ["Visao Computacional"],
-                    "summary": "Retorna imagem PNG anotada no servidor Rust com bounding boxes desenhados",
+                    "summary": "Retorna imagem PNG anotada no servidor Rust (ONNX YOLOv8 ou fallback) com bounding boxes e cabecalho X-Vision-Backend",
                     "responses": {"200": {"description": "Imagem image/png"}}
+                }
+            },
+            "/api/v1/vision/onnx/status": {
+                "get": {
+                    "tags": ["Visao Computacional", "Copiloto IA & Modelos"],
+                    "summary": "Diagnostica o motor neural ONNX Runtime (feature ort, suporte CoreML Apple Silicon, validacao protobuf ModelProto do .onnx, SHA-256, dylib e status de fallback)",
+                    "responses": {"200": {"description": "Status completo do motor neural ONNX Runtime"}}
+                }
+            },
+            "/api/v1/vision/onnx/decode-test": {
+                "post": {
+                    "tags": ["Visao Computacional", "Copiloto IA & Modelos"],
+                    "summary": "Executa o decodificador completo de tensores YOLOv8 ([1,5,8400], [1,4+C,N] ou [1,N,4+C]) com reversao de letterbox 640x640 e supressao NMS IoU",
+                    "responses": {
+                        "200": {"description": "Deteccoes decodificadas, caixas suprimidas pelo NMS e latencia de decodificacao"},
+                        "400": {"description": "Dimensoes ou parametros de decodificacao invalidos"}
+                    }
                 }
             },
             "/api/v1/optimizer/schedule": {
@@ -611,7 +638,7 @@ pub fn build_openapi_spec() -> Value {
             "/mcp": {
                 "post": {
                     "tags": ["Servidor MCP Nativo"],
-                    "summary": "Endpoint JSON-RPC 2.0 Streamable HTTP expondo 32 ferramentas agronomicas, Copiloto IA ReAct, Hardware Edge AU915, calda antideriva, seguranca, governanca e storage para agentes de IA",
+                    "summary": "Endpoint JSON-RPC 2.0 Streamable HTTP expondo 33 ferramentas agronomicas, Motor Neural ONNX/CoreML, Copiloto IA ReAct, Hardware Edge AU915, calda antideriva, seguranca, governanca e storage para agentes de IA",
                     "responses": {"200": {"description": "Resposta JSON-RPC 2.0"}}
                 }
             }
@@ -625,7 +652,7 @@ pub fn render_docs_html() -> String {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VitiField Pro v6.2 — Documentacao Interativa OpenAPI 3.1</title>
+  <title>VitiField Pro v6.3 — Documentacao Interativa OpenAPI 3.1</title>
   <style>
     :root { --bg:#0e1412; --card:#151f1c; --border:#24352f; --text:#eef2ef; --muted:#9fb0a8; --accent:#35a177; --warn:#d4922a; }
     * { box-sizing:border-box; }

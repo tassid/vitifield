@@ -11,6 +11,9 @@ pub struct AppConfig {
     pub migrations_dir: PathBuf,
     pub frontend_dir: PathBuf,
     pub onnx_model_path: PathBuf,
+    pub onnx_dylib_path: Option<PathBuf>,
+    pub onnx_conf_threshold: f32,
+    pub onnx_iou_threshold: f32,
     pub jwt_secret: String,
     pub iot_api_key: String,
     pub alert_webhook_url: Option<String>,
@@ -62,6 +65,22 @@ impl AppConfig {
             onnx_model_path: env::var("VITIFIELD_ONNX_MODEL")
                 .map(PathBuf::from)
                 .unwrap_or_else(|_| cwd.join("models").join("vitifield_wgisd.onnx")),
+            onnx_dylib_path: env::var("ORT_DYLIB_PATH")
+                .or_else(|_| env::var("VITIFIELD_ORT_DYLIB_PATH"))
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from),
+            onnx_conf_threshold: env::var("VITIFIELD_ONNX_CONF")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .map(|v| v.clamp(0.05, 0.95))
+                .unwrap_or(0.25),
+            onnx_iou_threshold: env::var("VITIFIELD_ONNX_IOU")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .map(|v| v.clamp(0.05, 0.95))
+                .unwrap_or(0.45),
             jwt_secret: env::var("VITIFIELD_JWT_SECRET")
                 .unwrap_or_else(|_| "vitifield_dev_jwt_secret_change_in_oci_prod_2026".to_string()),
             iot_api_key: env::var("VITIFIELD_IOT_API_KEY")

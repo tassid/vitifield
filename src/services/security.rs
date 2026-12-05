@@ -241,14 +241,32 @@ pub fn run_security_audit(
         });
     }
 
-    // 9. ONNX Vision Model availability
-    if cfg.onnx_model_path.exists() {
+    // 9. ONNX Vision Model availability & protobuf header validation
+    let onnx_info = crate::services::onnx_engine::inspect_onnx_file(&cfg.onnx_model_path);
+    if onnx_info.exists && onnx_info.header_valid {
         checks.push(SecurityCheckItem {
             id: "vision_onnx_model".into(),
             category: "Visao IA".into(),
             status: "pass".into(),
-            summary: format!("Modelo ONNX presente em {}.", cfg.onnx_model_path.display()),
+            summary: format!(
+                "Modelo ONNX valido em {} (IR v{}, produtor {}, SHA-256 {}...).",
+                cfg.onnx_model_path.display(),
+                onnx_info.ir_version.unwrap_or(0),
+                onnx_info.producer_name.as_deref().unwrap_or("n/d"),
+                onnx_info.sha256_prefix.as_deref().unwrap_or("n/d")
+            ),
             remediation: None,
+        });
+    } else if onnx_info.exists {
+        checks.push(SecurityCheckItem {
+            id: "vision_onnx_model".into(),
+            category: "Visao IA".into(),
+            status: "warn".into(),
+            summary: format!(
+                "Arquivo ONNX encontrado em {}, mas cabecalho protobuf invalido; fallback Rust ativo.",
+                cfg.onnx_model_path.display()
+            ),
+            remediation: Some("Regere o modelo via ml_training/export_smoke_onnx.py ou ml_training/train_wgisd_yolov8_onnx.py.".into()),
         });
     } else {
         checks.push(SecurityCheckItem {
@@ -256,7 +274,7 @@ pub fn run_security_audit(
             category: "Visao IA".into(),
             status: "warn".into(),
             summary: "Modelo ONNX YOLOv8-WGISD nao instalado; motor operando em fallback deterministico HSV/RGB.".into(),
-            remediation: Some("Treine ml_training/train_wgisd_yolov8_onnx.py e copie o arquivo .onnx para models/vitifield_wgisd.onnx.".into()),
+            remediation: Some("Treine ml_training/train_wgisd_yolov8_onnx.py (ou gere modelo de teste com ml_training/export_smoke_onnx.py) e copie para models/vitifield_wgisd.onnx.".into()),
         });
     }
 

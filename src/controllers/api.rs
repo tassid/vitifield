@@ -34,8 +34,8 @@ use crate::models::{
 use crate::openapi;
 use crate::rate_limit::RateLimiter;
 use crate::services::{
-    alerts, backup, economics, edge, geo, governance, kml, lorawan, meteo, prescription, report,
-    satellite, season, security, spray, vision, vitigeoss,
+    alerts, backup, economics, edge, geo, governance, kml, lorawan, meteo, onnx_engine,
+    prescription, report, satellite, season, security, spray, vision, vitigeoss,
 };
 use crate::storage::{
     postgis::MigrationError, snapshot::ExportStateOptions, StorageManager,
@@ -215,6 +215,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/satellite/scenes", get(satellite_scenes))
         .route("/api/v1/vision/analyze", post(vision_analyze))
         .route("/api/v1/vision/annotate", post(vision_annotate))
+        .route("/api/v1/vision/onnx/status", get(vision_onnx_status))
+        .route("/api/v1/vision/onnx/decode-test", post(vision_onnx_decode_test))
         .route("/api/v1/optimizer/schedule", post(optimizer_schedule))
         .route("/api/v1/spray/windows", get(spray_windows))
         .route("/api/v1/spray/plan", post(spray_plan))
@@ -277,6 +279,7 @@ async fn prometheus_metrics(State(st): State<AppState>) -> Response {
     let audit_logs_count = st.db.count_audit_logs().unwrap_or(0);
     let spray_plans_saved = st.db.count_spray_plans().unwrap_or(0);
     let edge_nodes_count = st.db.count_edge_nodes().unwrap_or(0);
+    let onnx_file = onnx_engine::inspect_onnx_file(&st.cfg.onnx_model_path);
     let body = st.metrics.render_prometheus(
         parcels_count,
         active_alerts,
@@ -288,6 +291,8 @@ async fn prometheus_metrics(State(st): State<AppState>) -> Response {
         edge_nodes_count,
         st.storage.active_backend().as_str(),
         st.storage.postgis().is_configured(),
+        onnx_file.exists,
+        onnx_file.header_valid,
     );
     (
         StatusCode::OK,
@@ -330,6 +335,7 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
     let audit_logs_count = st.db.count_audit_logs().unwrap_or(0);
     let spray_plans_count = st.db.count_spray_plans().unwrap_or(0);
     let edge_nodes_count = st.db.count_edge_nodes().unwrap_or(0);
+    let onnx_status = onnx_engine::probe_onnx_runtime_status(&st.cfg);
     Json(json!({
         "status": "ok",
         "service": "VitiField Pro (Rust Native Engine)",
@@ -362,8 +368,13 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "ai_providers_api": "/api/v1/ai/providers",
         "rate_limiting": "bounded sliding-window per-IP (auth 20/min, iot 180/min, cap 4096 IPs)",
         "http_security_headers": ["X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy"],
-        "onnx_model_loaded": st.cfg.onnx_model_path.exists(),
-        "onnx_model_path": st.cfg.onnx_model_path.to_string_lossy(),
+        "onnx_model_loaded": onnx_status.model_exists && onnx_status.model_onnx_header_valid,
+        "onnx_model_path": onnx_status.model_path,
+        "onnx_status_api": "/api/v1/vision/onnx/status",
+        "onnx_decode_test_api": "/api/v1/vision/onnx/decode-test",
+        "onnx_feature_compiled": onnx_status.compiled_with_onnx_feature,
+        "onnx_coreml_compiled": onnx_status.compiled_with_coreml_feature,
+        "onnx_execution_provider": onnx_status.execution_provider_active,
         "properties_count": properties_count,
         "parcels_count": parcels_count,
         "active_alerts_count": active_alerts,
@@ -372,7 +383,7 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "audit_logs_count": audit_logs_count,
         "spray_plans_count": spray_plans_count,
         "edge_nodes_count": edge_nodes_count,
-        "mcp_tools_count": 32,
+        "mcp_tools_count": 33,
         "mcp_transports": ["stdio (--mcp-stdio)", "streamable-http (POST /mcp)"],
         "default_coordinates": {"lat": st.cfg.default_lat, "lon": st.cfg.default_lon, "altitude_m": st.cfg.default_altitude_m}
     }))
@@ -1090,6 +1101,10 @@ struct VisionQuery {
     mode: String,
     #[serde(default)]
     use_sample: bool,
+    #[serde(default)]
+    conf: Option<f32>,
+    #[serde(default)]
+    iou: Option<f32>,
 }
 fn def_mode() -> String { "clusters_3d".into() }
 
@@ -1110,9 +1125,24 @@ async fn vision_analyze(
         ));
     };
 
-    let mut res = vision::analyze_image_bytes(&img_bytes, &q.parcel_id, &q.mode)
-        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    let outcome = onnx_engine::analyze_with_onnx_or_fallback(
+        &img_bytes,
+        &q.parcel_id,
+        &q.mode,
+        &st.cfg,
+        q.conf,
+        q.iou,
+    )
+    .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
 
+    if outcome.onnx_used {
+        st.metrics.inc_vision_onnx();
+        st.metrics.inc_vision_yolov8_decode();
+    } else {
+        st.metrics.inc_vision_fallback();
+    }
+
+    let mut res = outcome.payload;
     let clusters = res.get("clusters_or_fruits_detected").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
     let lesion_pct = res
         .get("coverage_pct")
@@ -1120,9 +1150,13 @@ async fn vision_analyze(
         .and_then(|v| v.as_f64())
         .unwrap_or(0.0);
     let elapsed_ms = res.get("elapsed_ms").and_then(|v| v.as_f64()).unwrap_or(0.0);
-    let engine = res.get("engine").and_then(|v| v.as_str()).unwrap_or("rust_native");
+    let engine = res
+        .get("engine")
+        .and_then(|v| v.as_str())
+        .unwrap_or("rust_native")
+        .to_string();
 
-    if let Ok(log_id) = st.db.log_vision(&q.parcel_id, engine, clusters, lesion_pct, elapsed_ms) {
+    if let Ok(log_id) = st.db.log_vision(&q.parcel_id, &engine, clusters, lesion_pct, elapsed_ms) {
         if let Some(obj) = res.as_object_mut() {
             obj.insert("log_id".into(), json!(log_id));
             obj.insert("onnx_model_loaded".into(), json!(st.cfg.onnx_model_path.exists()));
@@ -1143,9 +1177,23 @@ async fn vision_annotate(
         vision::generate_sample_vineyard_png()
     };
 
-    let (png_bytes, analysis) = vision::annotate_image_png(&img_bytes, &q.parcel_id)
-        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    let (png_bytes, outcome) = onnx_engine::annotate_with_onnx_or_fallback(
+        &img_bytes,
+        &q.parcel_id,
+        &st.cfg,
+        q.conf,
+        q.iou,
+    )
+    .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
 
+    if outcome.onnx_used {
+        st.metrics.inc_vision_onnx();
+        st.metrics.inc_vision_yolov8_decode();
+    } else {
+        st.metrics.inc_vision_fallback();
+    }
+
+    let analysis = &outcome.payload;
     let clusters = analysis.get("clusters_or_fruits_detected").and_then(|v| v.as_u64()).unwrap_or(0);
     let lesions = analysis.get("lesion_spots_detected").and_then(|v| v.as_u64()).unwrap_or(0);
     let lesion_pct = analysis
@@ -1154,7 +1202,12 @@ async fn vision_annotate(
         .and_then(|v| v.as_f64())
         .unwrap_or(0.0);
     let elapsed_ms = analysis.get("elapsed_ms").and_then(|v| v.as_f64()).unwrap_or(0.0);
-    let _ = st.db.log_vision(&q.parcel_id, "rust_native_annotate_png", clusters as usize, lesion_pct, elapsed_ms);
+    let log_engine = if outcome.onnx_used {
+        "ort_yolov8_annotate_png"
+    } else {
+        "rust_native_annotate_png"
+    };
+    let _ = st.db.log_vision(&q.parcel_id, log_engine, clusters as usize, lesion_pct, elapsed_ms);
 
     let mut resp = (StatusCode::OK, [(header::CONTENT_TYPE, "image/png")], png_bytes).into_response();
     if let Ok(v) = HeaderValue::from_str(&clusters.to_string()) {
@@ -1163,7 +1216,25 @@ async fn vision_annotate(
     if let Ok(v) = HeaderValue::from_str(&lesions.to_string()) {
         resp.headers_mut().insert("X-Lesions-Detected", v);
     }
+    if let Ok(v) = HeaderValue::from_str(&outcome.execution_provider) {
+        resp.headers_mut().insert("X-Vision-Backend", v);
+    }
     Ok(resp)
+}
+
+async fn vision_onnx_status(State(st): State<AppState>) -> Json<Value> {
+    let status = onnx_engine::probe_onnx_runtime_status(&st.cfg);
+    Json(serde_json::to_value(status).unwrap_or_else(|_| json!({})))
+}
+
+async fn vision_onnx_decode_test(
+    State(st): State<AppState>,
+    Json(req): Json<onnx_engine::OnnxDecodeTestRequest>,
+) -> Result<Json<Value>, ApiErr> {
+    let decoded = onnx_engine::run_decode_test(&st.cfg, &req)
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    st.metrics.inc_vision_yolov8_decode();
+    Ok(Json(serde_json::to_value(decoded).unwrap_or_else(|_| json!({}))))
 }
 
 async fn optimizer_schedule(

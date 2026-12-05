@@ -1,8 +1,13 @@
 [package]
 name = "vitifield-rs"
-version = "6.2.0"
+version = "6.3.0"
 edition = "2021"
-description = "Plataforma independente v6.2 em Rust (Axum/Tokio) para fruticultura de clima temperado com Copiloto IA ReAct Multi-Ferramenta & Streaming SSE, Auditoria de Seguranca & Hardening HTTP/RBAC/WAL, Pacote Hardware Edge v2 (LoRaWAN AU915 Brasil 10B, ChirpStack/TTN, Ponte MQTT-HTTP Offline Batch, Codec & RF Airtime), Calculadora Agronomica de Calda & Deriva 72h, Camada Dual-Backend SQLite/PostGIS, Multi-Propriedade, Chaves IoT SHA-256, Auditoria, Horas de Frio, WebGIS PWA, OpenAPI 3.1, Prometheus e MCP (32 tools)."
+description = "Plataforma independente v6.3 em Rust (Axum/Tokio) para fruticultura de clima temperado com Motor Neural ONNX Runtime (ort + CoreML Apple Silicon + decodificador YOLOv8 [1,5,8400] + NMS IoU + fallback transparente), Copiloto IA ReAct Multi-Ferramenta & Streaming SSE, Auditoria de Seguranca & Hardening HTTP/RBAC/WAL, Pacote Hardware Edge v2, Calculadora de Calda & Deriva 72h, Dual-Backend SQLite/PostGIS, Multi-Propriedade, WebGIS PWA, OpenAPI 3.1, Prometheus e MCP (33 tools)."
+
+[features]
+default = []
+onnx = ["dep:ort"]
+onnx-coreml = ["onnx", "ort/coreml"]
 
 [dependencies]
 axum = "0.8"
@@ -21,6 +26,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 hmac = "0.12"
 sha2 = "0.10"
 base64 = "0.22"
+ort = { version = "2.0.0-rc.15", optional = true, default-features = false, features = ["std", "tracing", "load-dynamic", "api-17"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

@@ -77,4 +77,19 @@ python train_wgisd_yolov8_onnx.py --install-deps --model yolov8n.pt --epochs 80 
    # cp artifacts/vitifield_wgisd_int8.onnx vitifield-rs/models/vitifield_wgisd.onnx
    ```
 2. (Opcional) Defina a variável de ambiente `VITIFIELD_ONNX_MODEL=/opt/vitifield-rs/models/vitifield_wgisd.onnx`.
-3. Inicie o `vitifield-rs`: o endpoint `/api/v1/health` reportará `onnx_model_loaded: true` confirmando a presença dos pesos em `models/vitifield_wgisd.onnx`. Para ativar a inferência neural com os pesos treinados em substituição ao detector HSV/RGB nativo de demonstração, adicione a crate `ort` (`onnxruntime` em Rust) no `Cargo.toml` e conecte o tensor `[1, 3, 640, 640]` em `src/services/vision.rs`.
+3. Inicie o `vitifield-rs` compilado com o motor neural ONNX Runtime (`src/services/onnx_engine.rs`):
+   - **Linux / OCI ARM64 / Windows:** `cargo build --release --features onnx` (com `ORT_DYLIB_PATH` apontando para `libonnxruntime.so` / `onnxruntime.dll`).
+   - **macOS Apple Silicon (Neural Engine via CoreML):** `cargo build --release --features onnx-coreml` (usa `libonnxruntime.dylib` do Homebrew e registra `CoreMLExecutionProvider` com fallback automático para CPU).
+   - **Perfil padrão zero-dep (`cargo build --release`):** valida o cabeçalho protobuf do `.onnx` em `GET /api/v1/vision/onnx/status` e opera em fallback determinístico Rust sem falhas.
+
+---
+
+## 6. Smoke-Test Rápido sem GPU (`export_smoke_onnx.py`)
+
+Para testar o motor neural ONNX Runtime e o decodificador YOLOv8 `[1, 5, 8400]` localmente sem precisar treinar pesos em GPU:
+
+```bash
+python ml_training/export_smoke_onnx.py --output models/vitifield_wgisd.onnx --verify
+```
+
+O script gera um arquivo `.onnx` válido (`IR v8`, `Opset 17`, entrada `images: float32[1, 3, 640, 640]`, saída `output0: float32[1, 5, 8400]`) em Python puro e, com `--verify`, valida a inferência em `onnxruntime`.

@@ -1380,6 +1380,8 @@ pub async fn detect_ai_providers(http: &reqwest::Client, cfg: &AppConfig) -> Val
         _ => (false, Vec::new()),
     };
 
+    let onnx_status = crate::services::onnx_engine::probe_onnx_runtime_status(cfg);
+
     json!({
         "default_provider": cfg.llm_provider,
         "ollama": {
@@ -1394,13 +1396,20 @@ pub async fn detect_ai_providers(http: &reqwest::Client, cfg: &AppConfig) -> Val
         },
         "local_router": {
             "available": true,
-            "mcp_tools_connected": 32,
+            "mcp_tools_connected": 33,
             "mode": "react_multi_tool_orchestrator_v2",
             "streaming_sse": true
         },
         "onnx_vision": {
-            "model_loaded": cfg.onnx_model_path.exists(),
-            "model_path": cfg.onnx_model_path.to_string_lossy()
+            "model_loaded": onnx_status.model_exists && onnx_status.model_onnx_header_valid,
+            "model_exists": onnx_status.model_exists,
+            "model_valid": onnx_status.model_onnx_header_valid,
+            "model_path": onnx_status.model_path,
+            "compiled_with_onnx_feature": onnx_status.compiled_with_onnx_feature,
+            "compiled_with_coreml_feature": onnx_status.compiled_with_coreml_feature,
+            "execution_provider_active": onnx_status.execution_provider_active,
+            "session_ready": onnx_status.session_ready,
+            "fallback_active": onnx_status.fallback_active
         }
     })
 }

@@ -34,7 +34,7 @@ async fn test_health_openapi_docs_prometheus_and_parcels() {
     let body = read_json(resp).await;
     assert_eq!(body["status"], "ok");
     assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
-    assert_eq!(body["mcp_tools_count"], 32);
+    assert_eq!(body["mcp_tools_count"], 33);
     assert_eq!(body["edge_nodes_count"], 2);
     assert_eq!(body["properties_count"], 1);
     assert_eq!(body["storage_backend"], "sqlite");
@@ -327,7 +327,7 @@ async fn test_vision_optimizer_and_native_mcp_15_tools() {
         .await
         .unwrap();
     let lb = read_json(list).await;
-    assert_eq!(lb["result"]["tools"].as_array().unwrap().len(), 32);
+    assert_eq!(lb["result"]["tools"].as_array().unwrap().len(), 33);
 
     let sim_call = app
         .oneshot(
@@ -2726,7 +2726,7 @@ async fn test_v6_security_hardening_rbac_headers_audit_and_mcp_31_tools() {
             .unwrap(),
     )
     .await;
-    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 32);
+    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 33);
 
     let mcp_sec = read_json(
         app.oneshot(
@@ -2761,7 +2761,7 @@ async fn test_v61_ai_copilot_chat_history_providers_and_mcp_32() {
     assert_eq!(prov.status(), StatusCode::OK);
     let pbody = read_json(prov).await;
     assert_eq!(pbody["local_router"]["available"], true);
-    assert_eq!(pbody["local_router"]["mcp_tools_connected"], 32);
+    assert_eq!(pbody["local_router"]["mcp_tools_connected"], 33);
 
     // 2. Empty message returns 400
     let bad = app
@@ -3112,4 +3112,242 @@ async fn test_v62_copilot_sse_stream_react_chaining_evidence_and_verdicts() {
     assert!(mcp_react["result"]["structuredContent"]["react_steps"].as_array().unwrap().len() >= 4);
     assert!(mcp_react["result"]["structuredContent"]["evidence_cards"].as_array().unwrap().len() >= 4);
     assert!(mcp_react["result"]["structuredContent"]["decision"].is_object());
+}
+
+#[tokio::test]
+async fn test_v63_onnx_engine_status_decode_test_fallback_metrics_openapi_and_mcp_33() {
+    let app = test_app();
+
+    // 1. GET /api/v1/vision/onnx/status
+    let st_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/vision/onnx/status")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(st_resp.status(), StatusCode::OK);
+    let st = read_json(st_resp).await;
+    assert_eq!(st["fallback_engine"], "rust_native_image_cc");
+    assert!(st["decoder_supported_shapes"].as_array().unwrap().len() >= 3);
+    assert!(st["recommended_build_command"].as_str().unwrap().contains("cargo build"));
+
+    // 2. POST /api/v1/vision/onnx/decode-test (WGISD [1, 5, 8400] padrao)
+    let dec_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/vision/onnx/decode-test")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "parcel_id": "p2",
+                        "orig_w": 640,
+                        "orig_h": 360,
+                        "num_classes": 1,
+                        "num_anchors": 8400,
+                        "conf_threshold": 0.25,
+                        "iou_threshold": 0.45
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(dec_resp.status(), StatusCode::OK);
+    let dec = read_json(dec_resp).await;
+    assert_eq!(dec["tensor_shape"], json!([1, 5, 8400]));
+    assert_eq!(dec["layout"], "chw_yolov8");
+    assert_eq!(dec["candidates_before_nms"], 4);
+    assert_eq!(dec["suppressed_by_nms"], 1);
+    assert_eq!(dec["detections"].as_array().unwrap().len(), 3);
+    assert_eq!(dec["detections"][0]["bbox_px"], json!([117, 128, 183, 192]));
+
+    // 3. POST /api/v1/vision/onnx/decode-test multiclasse transposto [1, 8400, 6]
+    let mc_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/vision/onnx/decode-test")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "parcel_id": "p3",
+                        "orig_w": 1280,
+                        "orig_h": 720,
+                        "num_classes": 2,
+                        "num_anchors": 8400,
+                        "transposed": true,
+                        "boxes": [
+                            {"cx": 320.0, "cy": 320.0, "w": 100.0, "h": 80.0, "confidence": 0.92, "class_id": 0, "anchor_index": 5},
+                            {"cx": 322.0, "cy": 321.0, "w": 96.0, "h": 78.0, "confidence": 0.85, "class_id": 1, "anchor_index": 6}
+                        ]
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(mc_resp.status(), StatusCode::OK);
+    let mc = read_json(mc_resp).await;
+    assert_eq!(mc["layout"], "hwc_transposed");
+    assert_eq!(mc["detections"].as_array().unwrap().len(), 2);
+    assert_eq!(mc["suppressed_by_nms"], 0);
+    // Unletterbox 1280x720 (scale=0.5, pad_y=140): (320,320,100,80) -> [540, 280, 740, 440]
+    assert_eq!(mc["detections"][0]["bbox_px"], json!([540, 280, 740, 440]));
+
+    // 4. Validacoes de erro 400 (limiares e dimensoes invalidas)
+    let bad_dec = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/vision/onnx/decode-test")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"conf_threshold": 1.5}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad_dec.status(), StatusCode::BAD_REQUEST);
+
+    let bad_zero = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/vision/onnx/decode-test")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"orig_w": 0, "orig_h": 360}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad_zero.status(), StatusCode::BAD_REQUEST);
+
+    let bad_vision_conf = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/vision/analyze?parcel_id=p2&use_sample=true&conf=1.8")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad_vision_conf.status(), StatusCode::BAD_REQUEST);
+
+    // 5. Analyze + Annotate com telemetria onnx_runtime e header X-Vision-Backend
+    let an_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/vision/analyze?parcel_id=p2&use_sample=true&conf=0.30&iou=0.45")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(an_resp.status(), StatusCode::OK);
+    let an = read_json(an_resp).await;
+    assert_eq!(an["clusters_or_fruits_detected"], 3);
+    assert!(an["onnx_runtime"].is_object());
+    assert_eq!(an["onnx_runtime"]["fallback_used"], true);
+
+    let ann_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/vision/annotate?parcel_id=p2&use_sample=true&conf=0.25&iou=0.45")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ann_resp.status(), StatusCode::OK);
+    assert!(ann_resp.headers().get("X-Vision-Backend").is_some());
+
+    // 6. Metricas Prometheus + OpenAPI 3.1
+    let met_resp = app
+        .clone()
+        .oneshot(Request::builder().uri("/metrics").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(met_resp.status(), StatusCode::OK);
+    let met_text = String::from_utf8(
+        met_resp.into_body().collect().await.unwrap().to_bytes().to_vec(),
+    )
+    .unwrap();
+    assert!(met_text.contains("vitifield_vision_onnx_inferences_total"));
+    assert!(met_text.contains("vitifield_vision_fallback_inferences_total 2"));
+    assert!(met_text.contains("vitifield_vision_yolov8_decodes_total 2"));
+    assert!(met_text.contains("vitifield_onnx_engine_info{"));
+
+    let oa_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/openapi.json")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(oa_resp.status(), StatusCode::OK);
+    let oa = read_json(oa_resp).await;
+    assert!(oa["paths"]["/api/v1/vision/onnx/status"].is_object());
+    assert!(oa["paths"]["/api/v1/vision/onnx/decode-test"].is_object());
+
+    // 7. MCP tool #33 diagnosticar_motor_onnx
+    let mcp_onnx = read_json(
+        app.oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/mcp")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "jsonrpc": "2.0",
+                        "id": 93,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "diagnosticar_motor_onnx",
+                            "arguments": {
+                                "run_decode_self_test": true,
+                                "parcel_id": "p2",
+                                "conf_threshold": 0.25,
+                                "iou_threshold": 0.45
+                            }
+                        }
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap(),
+    )
+    .await;
+    assert_eq!(mcp_onnx["result"]["isError"], false);
+    assert_eq!(
+        mcp_onnx["result"]["structuredContent"]["decode_self_test"]["detections"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    assert_eq!(
+        mcp_onnx["result"]["structuredContent"]["decode_self_test"]["suppressed_by_nms"],
+        1
+    );
 }

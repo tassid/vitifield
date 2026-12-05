@@ -19,6 +19,9 @@ pub struct AppMetrics {
     pub copilot_queries_total: Arc<AtomicU64>,
     pub copilot_streams_total: Arc<AtomicU64>,
     pub copilot_react_steps_total: Arc<AtomicU64>,
+    pub vision_onnx_inferences_total: Arc<AtomicU64>,
+    pub vision_fallback_inferences_total: Arc<AtomicU64>,
+    pub vision_yolov8_decodes_total: Arc<AtomicU64>,
 }
 
 impl AppMetrics {
@@ -39,6 +42,9 @@ impl AppMetrics {
             copilot_queries_total: Arc::new(AtomicU64::new(0)),
             copilot_streams_total: Arc::new(AtomicU64::new(0)),
             copilot_react_steps_total: Arc::new(AtomicU64::new(0)),
+            vision_onnx_inferences_total: Arc::new(AtomicU64::new(0)),
+            vision_fallback_inferences_total: Arc::new(AtomicU64::new(0)),
+            vision_yolov8_decodes_total: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -84,6 +90,15 @@ impl AppMetrics {
     pub fn add_copilot_react_steps(&self, n: u64) {
         self.copilot_react_steps_total.fetch_add(n, Ordering::Relaxed);
     }
+    pub fn inc_vision_onnx(&self) {
+        self.vision_onnx_inferences_total.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn inc_vision_fallback(&self) {
+        self.vision_fallback_inferences_total.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn inc_vision_yolov8_decode(&self) {
+        self.vision_yolov8_decodes_total.fetch_add(1, Ordering::Relaxed);
+    }
 
     #[allow(clippy::too_many_arguments)]
     pub fn render_prometheus(
@@ -98,6 +113,8 @@ impl AppMetrics {
         edge_nodes_count: usize,
         active_backend: &str,
         postgis_configured: bool,
+        onnx_model_present: bool,
+        onnx_model_valid: bool,
     ) -> String {
         let uptime_s = self.started_at.elapsed().as_secs();
         format!(
@@ -147,6 +164,18 @@ impl AppMetrics {
                 "# HELP vitifield_copilot_react_steps_total Total de passos ReAct (ferramentas MCP encadeadas) executados pelo Copiloto IA.\n",
                 "# TYPE vitifield_copilot_react_steps_total counter\n",
                 "vitifield_copilot_react_steps_total {}\n",
+                "# HELP vitifield_vision_onnx_inferences_total Total de inferencias neurais executadas via ONNX Runtime (crate ort).\n",
+                "# TYPE vitifield_vision_onnx_inferences_total counter\n",
+                "vitifield_vision_onnx_inferences_total {}\n",
+                "# HELP vitifield_vision_fallback_inferences_total Total de analises de visao executadas em fallback deterministico Rust.\n",
+                "# TYPE vitifield_vision_fallback_inferences_total counter\n",
+                "vitifield_vision_fallback_inferences_total {}\n",
+                "# HELP vitifield_vision_yolov8_decodes_total Total de decodificacoes de tensores YOLOv8 (unletterbox + NMS IoU).\n",
+                "# TYPE vitifield_vision_yolov8_decodes_total counter\n",
+                "vitifield_vision_yolov8_decodes_total {}\n",
+                "# HELP vitifield_onnx_engine_info Metadados do motor neural ONNX Runtime e suporte CoreML compilados.\n",
+                "# TYPE vitifield_onnx_engine_info gauge\n",
+                "vitifield_onnx_engine_info{{feature_onnx=\"{}\",feature_coreml=\"{}\",model_present=\"{}\",model_valid=\"{}\"}} 1\n",
                 "# HELP vitifield_build_info Metadados da compilacao nativa Rust do VitiField Pro.\n",
                 "# TYPE vitifield_build_info gauge\n",
                 "vitifield_build_info{{version=\"{}\",engine=\"axum-0.8\"}} 1\n",
@@ -193,6 +222,13 @@ impl AppMetrics {
             self.copilot_queries_total.load(Ordering::Relaxed),
             self.copilot_streams_total.load(Ordering::Relaxed),
             self.copilot_react_steps_total.load(Ordering::Relaxed),
+            self.vision_onnx_inferences_total.load(Ordering::Relaxed),
+            self.vision_fallback_inferences_total.load(Ordering::Relaxed),
+            self.vision_yolov8_decodes_total.load(Ordering::Relaxed),
+            cfg!(feature = "onnx"),
+            cfg!(feature = "onnx-coreml"),
+            onnx_model_present,
+            onnx_model_valid,
             env!("CARGO_PKG_VERSION"),
             active_backend,
             postgis_configured,

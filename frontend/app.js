@@ -1857,7 +1857,159 @@
     }
   }
 
-  // --- Aba 3: Visao Computacional Nativa (JSON + PNG Anotado Real no Rust) ---
+  // --- Aba 3: Visao Computacional Nativa (ONNX Runtime / CoreML YOLOv8 + Fallback Rust) ---
+  function getVisionThresholds() {
+    const confRaw = parseFloat(($("visionConfInput") && $("visionConfInput").value) || "0.25");
+    const iouRaw = parseFloat(($("visionIouInput") && $("visionIouInput").value) || "0.45");
+    const conf = Number.isFinite(confRaw) ? Math.min(0.95, Math.max(0.05, confRaw)) : 0.25;
+    const iou = Number.isFinite(iouRaw) ? Math.min(0.95, Math.max(0.05, iouRaw)) : 0.45;
+    return { conf, iou };
+  }
+
+  function renderOnnxStatus(st) {
+    const badgesEl = $("onnxStatusBadges");
+    const detailEl = $("onnxStatusDetail");
+    if (!badgesEl || !detailEl || !st) return;
+
+    const badges = [
+      {
+        label: st.compiled_with_onnx_feature ? "Feature ort: ATIVA" : "Feature ort: zero-dep",
+        cls: st.compiled_with_onnx_feature ? "is-ok" : "is-neutral",
+      },
+      {
+        label: st.compiled_with_coreml_feature
+          ? "CoreML ANE: ATIVO"
+          : st.apple_silicon_host
+            ? "Apple Silicon: pronto p/ CoreML"
+            : `Host: ${st.target_os}/${st.target_arch}`,
+        cls: st.compiled_with_coreml_feature ? "is-ok" : "is-neutral",
+      },
+      {
+        label: st.model_exists
+          ? st.model_onnx_header_valid
+            ? `Modelo ONNX: VÁLIDO (IR v${st.onnx_ir_version || "?"})`
+            : "Modelo ONNX: cabeçalho inválido"
+          : "Modelo .onnx: ausente (fallback)",
+        cls: st.model_exists && st.model_onnx_header_valid ? "is-ok" : "is-warn",
+      },
+      {
+        label: st.session_ready
+          ? `Provider: ${st.execution_provider_active}`
+          : "Fallback Rust determinístico ativo",
+        cls: st.session_ready ? "is-ok" : "is-warn",
+      },
+    ];
+
+    badgesEl.innerHTML = badges
+      .map((b) => `<span class="onnx-badge ${b.cls} mono">${escapeHtml(b.label)}</span>`)
+      .join("");
+
+    const parts = [
+      `Caminho: ${st.model_path || "models/vitifield_wgisd.onnx"}`,
+      st.model_sha256_prefix ? `SHA-256: ${st.model_sha256_prefix}…` : null,
+      st.onnx_producer ? `Produtor: ${st.onnx_producer}` : null,
+      st.dylib_path_resolved ? `Runtime: ${st.dylib_path_resolved}` : null,
+      st.session_error ? `Nota: ${st.session_error}` : null,
+      `Build neural: ${st.recommended_build_command || "cargo build --release --features onnx"}`,
+    ].filter(Boolean);
+    detailEl.textContent = parts.join(" · ");
+  }
+
+  async function loadOnnxStatus(showNotice = false) {
+    try {
+      const { data } = await apiFetchJson("/api/v1/vision/onnx/status");
+      state.onnxStatus = data;
+      renderOnnxStatus(data);
+      if (showNotice) {
+        showToast(
+          data.session_ready
+            ? `ONNX Runtime pronto (${data.execution_provider_active}).`
+            : "Status ONNX atualizado (fallback determinístico Rust ativo)."
+        );
+      }
+    } catch (err) {
+      if ($("onnxStatusDetail")) {
+        $("onnxStatusDetail").textContent = `Falha ao consultar status ONNX: ${err.message}`;
+      }
+    }
+  }
+
+  function renderOnnxTelemetryBar(onnxRt) {
+    const bar = $("visionOnnxTelemetry");
+    if (!bar) return;
+    if (!onnxRt) {
+      bar.classList.add("hidden");
+      bar.textContent = "";
+      return;
+    }
+    bar.classList.remove("hidden");
+    if (onnxRt.used) {
+      const t = onnxRt.timings_ms || {};
+      bar.textContent =
+        `ONNX Runtime ATIVO (${onnxRt.execution_provider}) · Tensor ${JSON.stringify(onnxRt.tensor_shape || [1, 5, 8400])} · ` +
+        `Candidatas: ${onnxRt.candidates_before_nms ?? 0} · Suprimidas NMS: ${onnxRt.suppressed_by_nms ?? 0} · ` +
+        `Letterbox ${t.preprocess_letterbox ?? 0} ms | ORT ${t.ort_inference ?? 0} ms | NMS ${t.postprocess_decode_nms ?? 0} ms`;
+    } else {
+      bar.textContent =
+        `Fallback transparente ativo (${onnxRt.execution_provider || "rust_native_image_cc_fallback"}) · ` +
+        `conf=${onnxRt.conf_threshold ?? 0.25} · iou=${onnxRt.iou_threshold ?? 0.45} · ` +
+        `${onnxRt.fallback_reason || "Modelo .onnx não instalado."}`;
+    }
+  }
+
+  async function runVisionDecodeTest() {
+    const pid = state.selectedParcelId || "p2";
+    const { conf, iou } = getVisionThresholds();
+    try {
+      const { data } = await apiFetchJson("/api/v1/vision/onnx/decode-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          parcel_id: pid,
+          orig_w: 640,
+          orig_h: 360,
+          num_classes: 1,
+          num_anchors: 8400,
+          conf_threshold: conf,
+          iou_threshold: iou,
+        }),
+      });
+
+      const adapted = {
+        parcel_id: pid,
+        engine: `yolov8_decoder (${data.layout} · ${JSON.stringify(data.tensor_shape)})`,
+        elapsed_ms: data.decode_ms || 0,
+        image_size: { width: data.letterbox?.orig_w || 640, height: data.letterbox?.orig_h || 360 },
+        clusters_or_fruits_detected: (data.detections || []).filter((d) => d.class_id === 0).length,
+        lesion_spots_detected: (data.detections || []).filter((d) => d.class_id === 1).length,
+        coverage_pct: { clusters_or_fruits: "—", foliar_lesions: "—", green_canopy: "—" },
+        detections: data.detections || [],
+        onnx_runtime: {
+          used: true,
+          execution_provider: "yolov8_tensor_decoder_self_test",
+          tensor_shape: data.tensor_shape,
+          candidates_before_nms: data.candidates_before_nms,
+          suppressed_by_nms: data.suppressed_by_nms,
+          timings_ms: {
+            preprocess_letterbox: 0,
+            ort_inference: 0,
+            postprocess_decode_nms: data.decode_ms || 0,
+          },
+        },
+        scientific_benchmark_note:
+          `Auto-teste do decodificador YOLOv8 ${JSON.stringify(data.tensor_shape)}: ` +
+          `reversão de letterbox (scale=${data.letterbox?.scale}, pad_y=${data.letterbox?.pad_y}px) + ` +
+          `NMS IoU (${data.iou_threshold}): ${data.candidates_before_nms} candidatas -> ${(data.detections || []).length} finais (${data.suppressed_by_nms} duplicatas suprimidas) em ${data.decode_ms} ms.`,
+      };
+      renderVisionResult(adapted, null);
+      showToast(
+        `Decodificador YOLOv8 [1,5,8400] validado: ${(data.detections || []).length} detecções (${data.suppressed_by_nms} suprimidas por NMS) em ${data.decode_ms} ms.`
+      );
+    } catch (err) {
+      showToast(`Erro no teste YOLOv8: ${err.message}`);
+    }
+  }
+
   function setVisionDisplayMode(mode) {
     const canvas = $("visionCanvas");
     const img = $("visionAnnotatedImg");
@@ -1982,19 +2134,21 @@
         : `<div class="muted-sm">Nenhuma detecção acima do limiar mínimo.</div>`;
 
     $("visionBenchmarkNote").textContent = data.scientific_benchmark_note || "";
+    renderOnnxTelemetryBar(data.onnx_runtime || null);
   }
 
   async function runVisionSample() {
     const pid = state.selectedParcelId || "p2";
+    const { conf, iou } = getVisionThresholds();
     state.lastUploadedFileBytes = null;
     state.lastUploadedFileName = null;
     try {
       const { data } = await apiFetchJson(
-        `/api/v1/vision/analyze?parcel_id=${encodeURIComponent(pid)}&use_sample=true`,
+        `/api/v1/vision/analyze?parcel_id=${encodeURIComponent(pid)}&use_sample=true&conf=${conf}&iou=${iou}`,
         { method: "POST" }
       );
       renderVisionResult(data, null);
-      showToast(`Análise concluída em ${data.elapsed_ms} ms no motor Rust.`);
+      showToast(`Análise concluída em ${data.elapsed_ms} ms (${data.onnx_runtime?.used ? "ONNX Runtime" : "fallback Rust"}).`);
     } catch (err) {
       showToast(`Erro visão: ${err.message}`);
     }
@@ -2002,10 +2156,11 @@
 
   async function runVisionAnnotatePng() {
     const pid = state.selectedParcelId || "p2";
+    const { conf, iou } = getVisionThresholds();
     const useUploaded = state.lastUploadedFileBytes !== null;
     const url = useUploaded
-      ? `/api/v1/vision/annotate?parcel_id=${encodeURIComponent(pid)}`
-      : `/api/v1/vision/annotate?parcel_id=${encodeURIComponent(pid)}&use_sample=true`;
+      ? `/api/v1/vision/annotate?parcel_id=${encodeURIComponent(pid)}&conf=${conf}&iou=${iou}`
+      : `/api/v1/vision/annotate?parcel_id=${encodeURIComponent(pid)}&use_sample=true&conf=${conf}&iou=${iou}`;
 
     const opts = {
       method: "POST",
@@ -2042,12 +2197,13 @@
 
       const clusters = resp.headers.get("X-Clusters-Detected") || resp.headers.get("x-clusters-detected") || "—";
       const lesions = resp.headers.get("X-Lesions-Detected") || resp.headers.get("x-lesions-detected") || "—";
+      const visionBackend = resp.headers.get("X-Vision-Backend") || resp.headers.get("x-vision-backend") || "rust_native_annotate_png";
       const us = resp.headers.get("X-Response-Time-Us") || resp.headers.get("x-response-time-us");
       const sizeKb = (blob.size / 1024).toFixed(1);
 
       $("visionElapsedPill").textContent = `PNG Rust: ${formatLatencyUs(us)}`;
-      $("visionEngineTag").textContent = "rust_native_annotate_png";
-      $("visionCaption").textContent = `PNG anotado no servidor Rust (${sizeKb} KB) · Parcela ${pid} · Cachos: ${clusters} · Lesões: ${lesions}`;
+      $("visionEngineTag").textContent = visionBackend;
+      $("visionCaption").textContent = `PNG anotado no servidor Rust (${sizeKb} KB) · Parcela ${pid} · Backend: ${visionBackend} · Cachos: ${clusters} · Lesões: ${lesions}`;
       $("visionMetricsGrid").innerHTML = [
         ["Cachos / Frutos", String(clusters), "Renderizado no Rust"],
         ["Focos Foliares", String(lesions), "Caixas no PNG"],
@@ -2085,8 +2241,9 @@
       });
       img.src = previewUrl;
 
+      const { conf, iou } = getVisionThresholds();
       const { data } = await apiFetchJson(
-        `/api/v1/vision/analyze?parcel_id=${encodeURIComponent(pid)}`,
+        `/api/v1/vision/analyze?parcel_id=${encodeURIComponent(pid)}&conf=${conf}&iou=${iou}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/octet-stream" },
@@ -3176,6 +3333,12 @@
     // Vision
     $("btnVisionSample").addEventListener("click", runVisionSample);
     $("btnVisionAnnotate").addEventListener("click", runVisionAnnotatePng);
+    if ($("btnRefreshOnnxStatus")) {
+      $("btnRefreshOnnxStatus").addEventListener("click", () => loadOnnxStatus(true));
+    }
+    if ($("btnVisionDecodeTest")) {
+      $("btnVisionDecodeTest").addEventListener("click", runVisionDecodeTest);
+    }
     $("visionFileInput").addEventListener("change", (ev) => {
       const file = ev.target.files && ev.target.files[0];
       if (file) runVisionUpload(file);
@@ -4798,6 +4961,9 @@
     const panel = $(`panel-${target}`);
     if (panel) panel.classList.add("active");
 
+    if (target === "vision") {
+      loadOnnxStatus(false).catch(() => {});
+    }
     if (target === "copilot") {
       updateCopilotParcelContextTag();
       loadAiProviders(false).catch(() => {});
@@ -4932,7 +5098,7 @@
     const openai = info.openai_compatible || {};
     const router = info.local_router || {};
     const onnx = info.onnx_vision || {};
-    const mcpCount = Number(router.mcp_tools_connected ?? 32);
+    const mcpCount = Number(router.mcp_tools_connected ?? 33);
     const installedModels = Array.isArray(ollama.installed_models) ? ollama.installed_models : [];
 
     if (pill) {

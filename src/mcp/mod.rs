@@ -9,8 +9,8 @@ use crate::models::{
     JsonRpcResponse, ParcelCreateIn,
 };
 use crate::services::{
-    alerts, backup, economics, edge, geo, governance, lorawan, meteo, prescription, report,
-    satellite, season, security, spray, vitigeoss,
+    alerts, backup, economics, edge, geo, governance, lorawan, meteo, onnx_engine, prescription,
+    report, satellite, season, security, spray, vitigeoss,
 };
 use crate::storage::{snapshot::ExportStateOptions, StorageManager};
 
@@ -405,7 +405,7 @@ pub fn list_tools_schema() -> Value {
             },
             {
                 "name": "perguntar_copiloto_agronomico",
-                "description": "Envia uma pergunta agronomica simples ou composta ao Copiloto IA ReAct Multi-Ferramenta (Ollama Apple Silicon, OpenAI-compativel ou Router Local aterrado nas 32 ferramentas MCP), retornando resposta, passos ReAct encadeados, cartoes de evidencias estruturados e veredito operacional.",
+                "description": "Envia uma pergunta agronomica simples ou composta ao Copiloto IA ReAct Multi-Ferramenta (Ollama Apple Silicon, OpenAI-compativel ou Router Local aterrado nas 33 ferramentas MCP), retornando resposta, passos ReAct encadeados, cartoes de evidencias estruturados e veredito operacional.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -417,6 +417,19 @@ pub fn list_tools_schema() -> Value {
                         "offline": {"type": "boolean", "default": false}
                     },
                     "required": ["message"]
+                }
+            },
+            {
+                "name": "diagnosticar_motor_onnx",
+                "description": "Diagnostica o motor neural ONNX Runtime (crate ort + CoreML Apple Silicon), valida o cabecalho protobuf do arquivo .onnx em disco e opcionalmente executa auto-teste do decodificador YOLOv8 [1,5,8400] (reversao letterbox + NMS IoU).",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "run_decode_self_test": {"type": "boolean", "default": true},
+                        "parcel_id": {"type": "string", "default": "p2"},
+                        "conf_threshold": {"type": "number", "minimum": 0.01, "maximum": 0.99},
+                        "iou_threshold": {"type": "number", "minimum": 0.05, "maximum": 0.95}
+                    }
                 }
             }
         ]
@@ -982,6 +995,40 @@ pub(crate) async fn execute_tool(
                 .map_err(|e| format!("Parametros do copiloto invalidos: {e}"))?;
             let resp = Box::pin(crate::services::copilot::run_copilot_chat(db, http, cfg, &req)).await?;
             Ok(serde_json::to_value(resp).map_err(|e| e.to_string())?)
+        }
+        "diagnosticar_motor_onnx" => {
+            let status = onnx_engine::probe_onnx_runtime_status(cfg);
+            let run_self_test = args
+                .get("run_decode_self_test")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let decode_self_test = if run_self_test {
+                let parcel_id = args
+                    .get("parcel_id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("p2")
+                    .to_string();
+                let conf = args.get("conf_threshold").and_then(|v| v.as_f64()).map(|v| v as f32);
+                let iou = args.get("iou_threshold").and_then(|v| v.as_f64()).map(|v| v as f32);
+                let req = onnx_engine::OnnxDecodeTestRequest {
+                    parcel_id,
+                    orig_w: 640,
+                    orig_h: 360,
+                    num_classes: 1,
+                    num_anchors: 8400,
+                    transposed: false,
+                    conf_threshold: conf,
+                    iou_threshold: iou,
+                    boxes: Vec::new(),
+                };
+                Some(onnx_engine::run_decode_test(cfg, &req)?)
+            } else {
+                None
+            };
+            Ok(json!({
+                "status": status,
+                "decode_self_test": decode_self_test
+            }))
         }
         other => Err(format!("Ferramenta MCP desconhecida: '{other}'.")),
     }

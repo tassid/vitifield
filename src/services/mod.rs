@@ -8,6 +8,7 @@ pub mod governance;
 pub mod kml;
 pub mod lorawan;
 pub mod meteo;
+pub mod onnx_engine;
 pub mod prescription;
 pub mod report;
 pub mod satellite;
