@@ -3,7 +3,7 @@
 Workspace: `C:\Users\TASSI\OpenBot\Agents\agent-06e1c82b-f58b-473d-a855-62d02a27a2e8\vitifield-rs`
 Início: `2026-12-04 15:23 BRT` | Término automático: `2026-12-04 19:23 BRT` (após Sprint 8)
 Regra de formatação das respostas ao usuário: **português, texto corrido, ZERO tabelas**, links `file:///`, explicação curta de termos técnicos, números 100% reais medidos.
-Regra de independência: **100% produto próprio e independente** (zero dependência ou referência de infra a UTFPR, AgDataBox ou Embrapa).
+Regra de independência: **100% produto próprio e independente** (zero dependência ou referência de infraestrutura a instituições ou plataformas de terceiros).
 
 ## Estado dos Sprints
 

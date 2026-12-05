@@ -1,4 +1,4 @@
-# VitiField Pro v6.3 — Motor Rust + Motor Neural ONNX/CoreML + Copiloto Agronômico IA (`vitifield-rs`)
+# VitiField Pro v7.0 AI — Motor Rust + IA Local (ML, RAG, Anomalias IoT, Visão ONNX/CoreML) + Copiloto Agronômico (`vitifield-rs`)
 
 Plataforma **100% propria e independente** de alta performance escrita em **Rust (Axum 0.8 + Tokio + Tower, organizada no padrao MVC/Service do Loco.rs)** para fruticultura de clima temperado (uva e maca), pronta para rodar em um unico binario leve na **Oracle Cloud Always Free (2026: Ampere A1 ARM — 2 OCPUs / 12 GB RAM)**.
 
@@ -26,7 +26,16 @@ Plataforma **100% propria e independente** de alta performance escrita em **Rust
 - **Pacote Hardware Edge v2 (`src/services/edge.rs`, `firmware/esp32_lorawan_node/`, `tools/mqtt_bridge.py`, `tools/docker-compose.edge.yml`):** firmware LoRaWAN 915 MHz AU915 Brasil Sub-Band 2 (916,8–918,2 MHz ANATEL, ESP32 + SX1276, codificador binario 10B big-endian bit-a-bit identico ao Rust + extensao opcional de bateria 12B), ponte MQTT-para-HTTP em Python com buffer persistente offline SQLite WAL (ChirpStack v4, TTN v3, Mosquitto), e 4 rotas dedicadas (`GET /api/v1/iot/edge/nodes`, `POST /api/v1/iot/edge/codec`, `POST /api/v1/iot/edge/batch`, `GET /api/v1/iot/edge/provision`) com calculadora Semtech Time-on-Air (SF7–SF12) e autonomia 18650.
 - **Auditoria de Seguranca & Hardening de Producao (`src/services/security.rs`, `GET /api/v1/admin/security-audit`):** inspecao em tempo real de segredos JWT/IoT, integridade SQLite (`PRAGMA quick_check`, `journal_mode=WAL`, `foreign_keys=ON`), cadeia SHA-256 da trilha de auditoria, bloqueio de escalonamento de privilegio no auto-registro (`admin`/`agronomo` exigem JWT admin), validacao estrita de cabecalho JWT `alg: HS256`, rate limiters deslizantes limitados em memoria (cap 4.096 IPs), cabecalhos HTTP (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), paridade PostGIS e prontidao ONNX.
 - **Copiloto Agronomico IA ReAct & Streaming SSE (`src/services/copilot.rs`, `POST /api/v1/copilot/chat`, `POST /api/v1/copilot/stream`, `GET/DELETE /api/v1/copilot/history`, `GET /api/v1/ai/providers`):** chat em linguagem natural direto no WebGIS conectado as 33 ferramentas MCP, com orquestracao encadeada ReAct multi-ferramenta, cartoes de evidencias, streaming progressivo SSE, deteccao automatica de **Ollama local no Apple Silicon** e **Router Agronomico Local Zero-Dep**.
-- **Servidor MCP Nativo (33 ferramentas):** `--mcp-stdio` e `POST /mcp` (incluindo `diagnosticar_motor_onnx`, `perguntar_copiloto_agronomico`, `auditar_seguranca_sistema`, `codificar_decodificar_lorawan_10b` e `diagnosticar_nos_edge`).
+- **Servidor MCP Nativo (44 ferramentas):** `--mcp-stdio` e `POST /mcp` (incluindo `diagnosticar_motor_onnx`, `perguntar_copiloto_agronomico`, `auditar_seguranca_sistema`, `prever_produtividade_ml`, `prever_risco_doencas_ml`, `simular_cenario_what_if`, `detectar_anomalias_sensores`, `buscar_conhecimento_agronomico` e `diagnosticar_ia_local`).
+- **IA v7.0 em Rust puro, sem nuvem:**
+  - *Produtividade (`src/services/ml_yield.rs`):* Ridge L2 + Gradient Boosted Decision Stumps, validação cruzada em 5 dobras (R² 0,9955, MAE 0,89 t/ha), intervalo conformal de 90% e importação de CSV de safras (`POST /api/v1/ml/import-history-csv`).
+  - *Doenças e estresse (`src/services/ml_disease.rs`):* regressão logística L2 (IRLS) com calibração de Platt para míldio, sarna e déficit hídrico 72 h (ROC-AUC macro 0,9955).
+  - *Laboratório de ML e what-if (`GET /api/v1/ml/models`, `POST /api/v1/ml/what-if`):* re-treino em milissegundos, presets climáticos e sensibilidade por variável.
+  - *Anomalias IoT (`POST /api/v1/ml/anomalies/scan`):* Z-score MAD estilo Hampel, pico, degrau, sensor congelado, deriva Theil-Sen e lacunas, com escore de confiabilidade por estação.
+  - *RAG agronômico BM25 (`POST /api/v1/rag/search`, `/api/v1/rag/documents`):* base técnica própria + registros vivos da fazenda, com citações automáticas no Copiloto.
+  - *Diagnóstico de IA local (`GET /api/v1/ai/status`):* Apple Silicon, Ollama, ONNX/CoreML, ML, RAG, sensores e checklist de prontidão 0–100.
+- **Pacote Apple Silicon:** `./start_mac.sh` (compila, sobe e abre o WebGIS; `--coreml`, `--mcp-stdio`), `scripts/setup_mac_ollama_ai.sh` (Ollama + modelo pela memória unificada), `infra/mcp_configs/macos_claude_desktop_config.json` e guia `docs/GUIA_APPLE_SILICON_IA_LOCAL.md`.
+- **Suíte científica (`tests/ai_tests.rs`) e benchmark (`scripts/benchmark_ai_v7.py`):** gabaritos matemáticos para R², ROC-AUC, anomalias injetadas, BM25 e YOLOv8, mais carga de 24 workers concorrentes.
 - **WebGIS v6.0 Final PWA Offline (`frontend/`):** instalavel no celular (`manifest.json` + `sw.js v6.0`), SSE ao vivo, aba `Admin & Gov` com bloco de Auditoria de Seguranca & Prontidao v6.0, aba dedicada `Hardware Edge` (monitor de nos AU915/MQTT com RSSI/SNR, laboratorio codec 10B + RF Semtech e kit de provisionamento copiavel), aba dedicada `Calda & Deriva`, filtro de propriedades no mapa, Rastreador Sazonal de Horas de Frio, Spatial Studio GeoJSON/KML/WKT, aba Caderno & ROI, exportacao KML/GeoJSON/CSV/Relatorio e MCP Playground com 31 ferramentas.
 - **Firmware ESP32 Wi-Fi + LoRaWAN AU915 (`firmware/`) e Infra OCI Always Free (`infra/` + `tools/` + `.github/workflows/`):** Docker ARM64, Compose (`vitifield-rs` + PostGIS 16 + Caddy HTTPS + stack Edge Mosquitto/Bridge), Terraform OCI Ampere A1 (2 OCPU / 12 GB RAM) e GitHub Actions ARM64.
 
@@ -40,4 +49,19 @@ cargo build --release
 # cargo build --release --features onnx
 # cargo build --release --features onnx-coreml
 .\target\release\vitifield-rs.exe
+```
+
+## Mac com Apple Silicon (M1/M2/M3/M4)
+
+```bash
+git clone https://github.com/tassid/vitifield.git ~/vitifield && cd ~/vitifield
+scripts/setup_mac_ollama_ai.sh     # Ollama + modelo LLM adequado à memória
+./start_mac.sh                     # compila em release, sobe o servidor e abre o WebGIS
+```
+
+## Verificação da IA
+
+```bash
+cargo test                                  # inclui a suíte científica tests/ai_tests.rs
+python3 scripts/benchmark_ai_v7.py          # benchmark ao vivo; sai com código 1 se algum critério falhar
 ```
