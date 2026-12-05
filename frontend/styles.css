@@ -3313,3 +3313,219 @@ button {
 [data-theme="light"] .copilot-prompt-chip.is-featured {
   background: rgba(30, 77, 59, 0.08);
 }
+
+/* --- Sprint AI-4 (v6.4): Visao Computacional Avancada (Produtividade, Horsfall-Barratt & Comparativo) --- */
+.vision-agronomic-card {
+  border-left: 3px solid var(--forest-bright);
+  margin-top: 10px;
+}
+
+.vision-yield-kpis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 10px;
+}
+
+.vision-hb-wrap {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 6px;
+}
+
+.vision-hb-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+  font-size: 12px;
+}
+
+.hb-scale-bar {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.hb-cell {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 5px 2px;
+  text-align: center;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.25;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.hb-cell .hb-grade {
+  display: block;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.hb-cell .hb-pct {
+  display: block;
+  font-size: 9px;
+  opacity: 0.85;
+}
+
+.hb-cell.is-active {
+  transform: translateY(-2px);
+  color: #ffffff;
+  border-color: var(--text);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.hb-cell.is-active.sev-sadio { background: #1e6b4e; }
+.hb-cell.is-active.sev-baixo { background: #2d8a65; }
+.hb-cell.is-active.sev-moderado { background: #c97a16; }
+.hb-cell.is-active.sev-alto { background: #b44a22; }
+.hb-cell.is-active.sev-critico { background: #8c1d40; }
+
+.vision-history-card {
+  border-left: 3px solid var(--amber);
+  margin-top: 12px;
+}
+
+.vision-compare-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 10px;
+}
+
+.vision-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.vision-chart-box {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 8px 10px;
+}
+
+.vision-chart-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: var(--text);
+}
+
+.vision-svg-host {
+  width: 100%;
+  min-height: 150px;
+}
+
+.vision-svg-host svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.vision-trends-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.vision-trend-card {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--forest-bright);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 8px 10px;
+  font-size: 11.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.vision-trend-card.sev-moderado { border-left-color: var(--amber); }
+.vision-trend-card.sev-alto,
+.vision-trend-card.sev-critico { border-left-color: var(--burgundy-bright); }
+
+.vision-trend-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.vision-trend-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.vision-trend-stats strong {
+  color: var(--text);
+}
+
+.vision-history-log-wrap h5 {
+  margin: 0;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.vision-history-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.vision-history-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  padding: 6px 9px;
+  font-size: 11px;
+}
+
+.hb-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+}
+
+.hb-pill.sev-sadio,
+.hb-pill.sev-baixo { color: var(--forest-bright); border-color: var(--forest-bright); }
+.hb-pill.sev-moderado { color: var(--amber); border-color: var(--amber); }
+.hb-pill.sev-alto,
+.hb-pill.sev-critico { color: var(--burgundy-bright); border-color: var(--burgundy-bright); }
+
+@media (max-width: 900px) {
+  .vision-yield-kpis,
+  .vision-compare-summary,
+  .vision-charts-grid {
+    grid-template-columns: 1fr;
+  }
+  .hb-scale-bar {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

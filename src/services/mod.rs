@@ -16,4 +16,5 @@ pub mod season;
 pub mod security;
 pub mod spray;
 pub mod vision;
+pub mod vision_analytics;
 pub mod vitigeoss;

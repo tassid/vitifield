@@ -311,6 +311,34 @@ pub fn build_initial_react_plan(
 
     if contains_any(
         &norm,
+        &[
+            "horsfall",
+            "barratt",
+            "visao",
+            "cacho",
+            "cachos",
+            "severidade foliar",
+            "historico de visao",
+            "inspecao visual",
+            "produtividade visual",
+        ],
+    ) {
+        let mut v_args = json!({"limit": 40});
+        if let Some(pid) = parcel_id_opt.filter(|s| !s.trim().is_empty()) {
+            v_args["parcel_id"] = json!(pid);
+        }
+        push_unique_step(
+            &mut plan,
+            cap,
+            "historico_comparativo_visao",
+            v_args,
+            "Consultando historico temporal de visao computacional (produtividade por cultivar e severidade na escala Horsfall-Barratt 1-12).",
+            "plan",
+        );
+    }
+
+    if contains_any(
+        &norm,
         &["parcela", "talhao", "talhoes", "uva", "maca", "cultivar", "resumo", "geral", "status"],
     ) || plan.is_empty()
     {
@@ -867,6 +895,44 @@ pub fn build_evidence_card(
                     duration_ms,
                 }
             }
+            "historico_comparativo_visao" => {
+                let total = val["total_inspections"].as_u64().unwrap_or(0);
+                let mean_y = val["comparative_summary"]["mean_yield_t_ha"]
+                    .as_f64()
+                    .unwrap_or(0.0);
+                let mean_sev = val["comparative_summary"]["mean_canopy_severity_pct"]
+                    .as_f64()
+                    .unwrap_or(0.0);
+                let max_hb = val["comparative_summary"]["highest_severity_hb_grade"]
+                    .as_u64()
+                    .unwrap_or(1);
+                let top_sev_pid = val["comparative_summary"]["highest_severity_parcel_id"]
+                    .as_str()
+                    .unwrap_or("—");
+                let status = if max_hb >= 6 {
+                    "critical"
+                } else if max_hb >= 4 {
+                    "warning"
+                } else {
+                    "ok"
+                };
+                CopilotEvidenceCard {
+                    id,
+                    step,
+                    tool_name: tool_name.into(),
+                    category: "visao".into(),
+                    title: "Visão Avançada & Horsfall-Barratt".into(),
+                    status: status.into(),
+                    summary,
+                    metrics: vec![
+                        metric("Inspeções", format!("{total}")),
+                        metric("Média Prod.", format!("{mean_y:.2} t/ha")),
+                        metric("Sev. Dossel", format!("{mean_sev:.1}%")),
+                        metric("Maior HB", format!("Grau {max_hb} ({top_sev_pid})")),
+                    ],
+                    duration_ms,
+                }
+            }
             "listar_parcelas" => {
                 let arr = val.as_array();
                 let count = arr.map(|a| a.len()).unwrap_or(0);
@@ -1396,7 +1462,7 @@ pub async fn detect_ai_providers(http: &reqwest::Client, cfg: &AppConfig) -> Val
         },
         "local_router": {
             "available": true,
-            "mcp_tools_connected": 33,
+            "mcp_tools_connected": 35,
             "mode": "react_multi_tool_orchestrator_v2",
             "streaming_sse": true
         },

@@ -34,7 +34,7 @@ async fn test_health_openapi_docs_prometheus_and_parcels() {
     let body = read_json(resp).await;
     assert_eq!(body["status"], "ok");
     assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
-    assert_eq!(body["mcp_tools_count"], 33);
+    assert_eq!(body["mcp_tools_count"], 35);
     assert_eq!(body["edge_nodes_count"], 2);
     assert_eq!(body["properties_count"], 1);
     assert_eq!(body["storage_backend"], "sqlite");
@@ -327,7 +327,7 @@ async fn test_vision_optimizer_and_native_mcp_15_tools() {
         .await
         .unwrap();
     let lb = read_json(list).await;
-    assert_eq!(lb["result"]["tools"].as_array().unwrap().len(), 33);
+    assert_eq!(lb["result"]["tools"].as_array().unwrap().len(), 35);
 
     let sim_call = app
         .oneshot(
@@ -2726,7 +2726,7 @@ async fn test_v6_security_hardening_rbac_headers_audit_and_mcp_31_tools() {
             .unwrap(),
     )
     .await;
-    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 33);
+    assert_eq!(mcp_list["result"]["tools"].as_array().unwrap().len(), 35);
 
     let mcp_sec = read_json(
         app.oneshot(
@@ -2761,7 +2761,7 @@ async fn test_v61_ai_copilot_chat_history_providers_and_mcp_32() {
     assert_eq!(prov.status(), StatusCode::OK);
     let pbody = read_json(prov).await;
     assert_eq!(pbody["local_router"]["available"], true);
-    assert_eq!(pbody["local_router"]["mcp_tools_connected"], 33);
+    assert_eq!(pbody["local_router"]["mcp_tools_connected"], 35);
 
     // 2. Empty message returns 400
     let bad = app
@@ -3349,5 +3349,319 @@ async fn test_v63_onnx_engine_status_decode_test_fallback_metrics_openapi_and_mc
     assert_eq!(
         mcp_onnx["result"]["structuredContent"]["decode_self_test"]["suppressed_by_nms"],
         1
+    );
+}
+
+#[tokio::test]
+async fn test_v64_vision_analytics_horsfall_barratt_history_calibration_errors_and_mcp_35() {
+    let app = test_app();
+
+    // 1. GET /api/v1/vision/calibration
+    let cal_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/vision/calibration")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cal_resp.status(), StatusCode::OK);
+    let cal = read_json(cal_resp).await;
+    assert_eq!(cal["horsfall_barratt_scale"].as_array().unwrap().len(), 12);
+    assert!(cal["cultivar_profiles"].as_array().unwrap().len() >= 10);
+
+    // 2. GET /api/v1/vision/history inicial (com seed temporal de 6 inspecoes em 4 parcelas)
+    let hist_init_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/vision/history")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(hist_init_resp.status(), StatusCode::OK);
+    let hist_init = read_json(hist_init_resp).await;
+    assert_eq!(hist_init["total_inspections"], 6);
+    assert_eq!(hist_init["comparative_summary"]["parcels_inspected"], 4);
+    assert_eq!(
+        hist_init["comparative_summary"]["highest_severity_parcel_id"],
+        "p3"
+    );
+
+    // 3. POST /api/v1/vision/analyze com calibracao explicita (plants_in_frame=0.25 -> 12 cachos visiveis/planta)
+    let analyze_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/vision/analyze?parcel_id=p1&use_sample=true&plants_in_frame=0.25")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(analyze_resp.status(), StatusCode::OK);
+    let an = read_json(analyze_resp).await;
+    assert!(an["log_id"].as_i64().unwrap() > 0);
+    let y = &an["agronomic_analytics"]["yield_estimate"];
+    let f = &an["agronomic_analytics"]["foliar_severity"];
+    assert_eq!(y["cultivar"], "Chardonnay");
+    assert_eq!(y["calibration_profile"], "chardonnay");
+    assert!(y["clusters_per_plant"].as_f64().unwrap() > 12.0);
+    assert!(y["kg_per_plant"].as_f64().unwrap() > 1.5);
+    assert!(y["estimated_yield_t_ha"].as_f64().unwrap() > 5.0);
+    assert!(y["confidence_interval"]["high_t_ha"].as_f64().unwrap() > y["confidence_interval"]["low_t_ha"].as_f64().unwrap());
+    let hb_grade = f["grade"].as_u64().unwrap();
+    assert!((1..=12).contains(&hb_grade));
+    assert!(f["canopy_severity_pct"].as_f64().unwrap() >= 0.0);
+
+    // 4. POST /api/v1/vision/annotate retorna PNG + cabecalhos X-Yield-Est-T-Ha e X-HB-Grade
+    let ann_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/vision/annotate?parcel_id=p4&use_sample=true&plants_in_frame=0.1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ann_resp.status(), StatusCode::OK);
+    assert!(ann_resp.headers().get("X-Yield-Est-T-Ha").is_some());
+    assert!(ann_resp.headers().get("X-HB-Grade").is_some());
+
+    // 5. GET /api/v1/vision/history filtrado por parcela p1 reflete nova inspecao (3 registros em p1)
+    let hist_p1_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/vision/history?parcel_id=p1&limit=20")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(hist_p1_resp.status(), StatusCode::OK);
+    let hist_p1 = read_json(hist_p1_resp).await;
+    assert_eq!(hist_p1["parcel_filter"], "p1");
+    assert_eq!(hist_p1["total_inspections"], 3);
+    assert_eq!(hist_p1["parcel_trends"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        hist_p1["parcel_trends"][0]["sparkline_points"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+
+    // 6. Casos de erro HTTP 400 e 404
+    let err_404_analyze = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/vision/analyze?parcel_id=nao-existe&use_sample=true")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(err_404_analyze.status(), StatusCode::NOT_FOUND);
+
+    let err_400_plants = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/vision/analyze?parcel_id=p1&use_sample=true&plants_in_frame=0")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(err_400_plants.status(), StatusCode::BAD_REQUEST);
+
+    let err_400_occ = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/vision/analyze?parcel_id=p1&use_sample=true&occlusion_factor=9.0")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(err_400_occ.status(), StatusCode::BAD_REQUEST);
+
+    let err_404_hist_parcel = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/vision/history?parcel_id=nao-existe")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(err_404_hist_parcel.status(), StatusCode::NOT_FOUND);
+
+    let err_404_hist_prop = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/vision/history?property_id=prop-inexistente")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(err_404_hist_prop.status(), StatusCode::NOT_FOUND);
+
+    let err_400_limit = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/vision/history?limit=0")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(err_400_limit.status(), StatusCode::BAD_REQUEST);
+
+    // 7. Prometheus & OpenAPI 3.1
+    let met_resp = app
+        .clone()
+        .oneshot(Request::builder().uri("/metrics").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let met_text =
+        String::from_utf8(met_resp.into_body().collect().await.unwrap().to_bytes().to_vec())
+            .unwrap();
+    assert!(met_text.contains("vitifield_vision_analytics_computed_total 2"));
+    assert!(met_text.contains("vitifield_vision_history_queries_total 2"));
+    assert!(met_text.contains("vitifield_vision_logs_total 8"));
+
+    let oa = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/openapi.json")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert!(oa["paths"]["/api/v1/vision/history"].is_object());
+    assert!(oa["paths"]["/api/v1/vision/calibration"].is_object());
+
+    // 8. MCP tools #34 analisar_produtividade_e_severidade_visao & #35 historico_comparativo_visao
+    let mcp_an = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/mcp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "jsonrpc": "2.0",
+                            "id": 94,
+                            "method": "tools/call",
+                            "params": {
+                                "name": "analisar_produtividade_e_severidade_visao",
+                                "arguments": {
+                                    "parcel_id": "p3",
+                                    "detected_units": 12,
+                                    "lesion_spots_detected": 3,
+                                    "image_lesion_coverage_pct": 5.5,
+                                    "green_canopy_coverage_pct": 28.0,
+                                    "plants_in_frame": 1.0,
+                                    "persist_log": true
+                                }
+                            }
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(mcp_an["result"]["isError"], false);
+    assert!(mcp_an["result"]["structuredContent"]["log_id"].as_i64().unwrap() > 0);
+    assert_eq!(
+        mcp_an["result"]["structuredContent"]["agronomic_analytics"]["foliar_severity"]["grade"],
+        5
+    );
+
+    let mcp_hist = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/mcp")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "jsonrpc": "2.0",
+                            "id": 95,
+                            "method": "tools/call",
+                            "params": {
+                                "name": "historico_comparativo_visao",
+                                "arguments": { "limit": 50 }
+                            }
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(mcp_hist["result"]["isError"], false);
+    assert_eq!(mcp_hist["result"]["structuredContent"]["total_inspections"], 9);
+
+    // 9. Copiloto IA ReAct aciona automaticamente historico_comparativo_visao para pergunta sobre Horsfall-Barratt
+    let cop_resp = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/copilot/chat")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "message": "Qual o historico de visao e severidade foliar Horsfall-Barratt da parcela P3?",
+                        "parcel_id": "p3",
+                        "provider": "local_router",
+                        "offline": true
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cop_resp.status(), StatusCode::OK);
+    let cop = read_json(cop_resp).await;
+    let executed: Vec<&str> = cop["tools_executed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    assert!(
+        executed.contains(&"historico_comparativo_visao"),
+        "Copiloto nao acionou historico_comparativo_visao: {executed:?}"
     );
 }

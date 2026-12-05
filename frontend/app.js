@@ -1857,13 +1857,387 @@
     }
   }
 
-  // --- Aba 3: Visao Computacional Nativa (ONNX Runtime / CoreML YOLOv8 + Fallback Rust) ---
+  // --- Aba 3: Visao Computacional Avancada (ONNX Runtime / CoreML YOLOv8 + Produtividade & Horsfall-Barratt) ---
+  const HORSFALL_BARRATT_SCALE = [
+    { grade: 1, label: "0%", sev: "sadio" },
+    { grade: 2, label: "0-3%", sev: "baixo" },
+    { grade: 3, label: "3-6%", sev: "baixo" },
+    { grade: 4, label: "6-12%", sev: "moderado" },
+    { grade: 5, label: "12-25%", sev: "moderado" },
+    { grade: 6, label: "25-50%", sev: "alto" },
+    { grade: 7, label: "50-75%", sev: "alto" },
+    { grade: 8, label: "75-88%", sev: "critico" },
+    { grade: 9, label: "88-94%", sev: "critico" },
+    { grade: 10, label: "94-97%", sev: "critico" },
+    { grade: 11, label: "97-99%", sev: "critico" },
+    { grade: 12, label: "100%", sev: "critico" },
+  ];
+
   function getVisionThresholds() {
     const confRaw = parseFloat(($("visionConfInput") && $("visionConfInput").value) || "0.25");
     const iouRaw = parseFloat(($("visionIouInput") && $("visionIouInput").value) || "0.45");
+    const plantsRaw = parseFloat(($("visionPlantsInput") && $("visionPlantsInput").value) || "1.0");
+    const occRaw = parseFloat(($("visionOcclusionInput") && $("visionOcclusionInput").value) || "");
     const conf = Number.isFinite(confRaw) ? Math.min(0.95, Math.max(0.05, confRaw)) : 0.25;
     const iou = Number.isFinite(iouRaw) ? Math.min(0.95, Math.max(0.05, iouRaw)) : 0.45;
-    return { conf, iou };
+    const plantsInFrame = Number.isFinite(plantsRaw) ? Math.min(50.0, Math.max(0.1, plantsRaw)) : 1.0;
+    const occlusionFactor =
+      Number.isFinite(occRaw) && occRaw >= 1.0 && occRaw <= 5.0 ? occRaw : null;
+    return { conf, iou, plantsInFrame, occlusionFactor };
+  }
+
+  function buildVisionQueryString(pid, useSample) {
+    const { conf, iou, plantsInFrame, occlusionFactor } = getVisionThresholds();
+    const qs = new URLSearchParams({
+      parcel_id: pid,
+      conf: String(conf),
+      iou: String(iou),
+      plants_in_frame: String(plantsInFrame),
+    });
+    if (useSample) qs.set("use_sample", "true");
+    if (occlusionFactor !== null) qs.set("occlusion_factor", String(occlusionFactor));
+    return qs.toString();
+  }
+
+  function renderVisionAgronomicAnalytics(analytics) {
+    const card = $("visionAgronomicCard");
+    if (!card) return;
+    if (!analytics || !analytics.yield_estimate || !analytics.foliar_severity) {
+      card.classList.add("hidden");
+      return;
+    }
+    card.classList.remove("hidden");
+    const y = analytics.yield_estimate;
+    const f = analytics.foliar_severity;
+    const ci = y.confidence_interval || {};
+    const unitLabel = y.unit_label || "cachos";
+    const deltaSign = Number(y.delta_vs_baseline_pct || 0) >= 0 ? "+" : "";
+
+    if ($("visionAgronomicCultivarTag")) {
+      $("visionAgronomicCultivarTag").textContent =
+        `${y.cultivar || "Cultivar"} · ${y.training_system || ""} · Oclusão ×${Number(y.effective_occlusion_factor || 1).toFixed(2)}`;
+    }
+
+    if ($("visionAgronomicKpis")) {
+      $("visionAgronomicKpis").innerHTML = [
+        [
+          `${unitLabel === "frutos" ? "Frutos" : "Cachos"} / Planta`,
+          `${Number(y.clusters_per_plant || 0).toFixed(1)}`,
+          `Visíveis: ${Number(y.visible_units_per_plant || 0).toFixed(1)} · ${y.plants_in_frame} pl/quadro`,
+        ],
+        [
+          "Carga por Planta",
+          `${Number(y.kg_per_plant || 0).toFixed(2)} kg`,
+          `Peso médio: ${Number(y.avg_unit_weight_g || 0).toFixed(0)} g · ${Number(y.plants_per_ha || 0).toFixed(0)} pl/ha`,
+        ],
+        [
+          "Produtividade Est.",
+          `${Number(y.estimated_yield_t_ha || 0).toFixed(2)} t/ha`,
+          `IC: ${Number(ci.low_t_ha || 0).toFixed(1)}–${Number(ci.high_t_ha || 0).toFixed(1)} t/ha (${deltaSign}${Number(y.delta_vs_baseline_pct || 0).toFixed(1)}% vs base)`,
+        ],
+        [
+          "Status da Carga",
+          String(y.crop_load_status || "—").toUpperCase(),
+          `Total talhão: ${Number(y.estimated_total_tons || 0).toFixed(1)} t`,
+        ],
+      ]
+        .map(
+          ([label, val, sub]) => `
+          <div class="kpi-card">
+            <span class="k-label">${escapeHtml(label)}</span>
+            <strong class="k-val mono">${escapeHtml(val)}</strong>
+            <span class="k-sub mono">${escapeHtml(sub)}</span>
+          </div>`
+        )
+        .join("");
+    }
+
+    if ($("visionHbHeadline")) {
+      $("visionHbHeadline").textContent =
+        `Escala Horsfall-Barratt (1945): Grau ${f.grade} — ${f.range_label || ""}`;
+    }
+    if ($("visionHbMeta")) {
+      $("visionHbMeta").textContent =
+        `Dossel afetado: ${Number(f.canopy_severity_pct || 0).toFixed(2)}% · Ponto médio HB: ${Number(f.midpoint_pct || 0).toFixed(1)}% · Classe: ${String(f.severity_class || "").toUpperCase()}`;
+    }
+    if ($("visionHbScaleBar")) {
+      $("visionHbScaleBar").innerHTML = HORSFALL_BARRATT_SCALE.map((entry) => {
+        const active = entry.grade === Number(f.grade);
+        return `
+          <div class="hb-cell mono ${active ? `is-active sev-${entry.sev}` : ""}" title="Grau ${entry.grade}: ${entry.label} (${entry.sev})">
+            <span class="hb-grade">G${entry.grade}</span>
+            <span class="hb-pct">${entry.label}</span>
+          </div>`;
+      }).join("");
+    }
+    if ($("visionHbRecommendation")) {
+      $("visionHbRecommendation").textContent = f.recommendation || "";
+    }
+    if ($("visionLoadRecommendation")) {
+      $("visionLoadRecommendation").textContent = y.load_recommendation || "";
+    }
+  }
+
+  function syncVisionHistoryParcelFilter() {
+    const sel = $("visionHistoryParcelFilter");
+    if (!sel) return;
+    const current = sel.value;
+    const parcels = Array.isArray(state.parcels) ? state.parcels : [];
+    const options = [`<option value="">Todas as parcelas (${parcels.length})</option>`].concat(
+      parcels.map(
+        (p) =>
+          `<option value="${escapeHtml(p.id)}">${escapeHtml(p.code)} · ${escapeHtml(p.cultivar)}</option>`
+      )
+    );
+    sel.innerHTML = options.join("");
+    if (current && parcels.some((p) => p.id === current)) {
+      sel.value = current;
+    }
+  }
+
+  function renderVisionYieldCompareSvg(trends) {
+    const host = $("visionYieldCompareSvg");
+    if (!host) return;
+    if (!Array.isArray(trends) || trends.length === 0) {
+      host.innerHTML = `<div class="muted-sm">Sem inspeções suficientes para comparativo.</div>`;
+      return;
+    }
+    const width = 460;
+    const height = 164;
+    const padL = 34;
+    const padR = 14;
+    const padT = 18;
+    const padB = 34;
+    const chartW = width - padL - padR;
+    const chartH = height - padT - padB;
+    const maxVal = Math.max(
+      10,
+      ...trends.map((t) => Math.max(Number(t.latest_yield_t_ha || 0), Number(t.baseline_yield_t_ha || 0)))
+    ) * 1.15;
+    const groupW = chartW / trends.length;
+    const barW = Math.min(24, Math.max(8, (groupW - 14) / 2));
+
+    const bars = trends
+      .map((t, i) => {
+        const cx = padL + i * groupW + groupW / 2;
+        const est = Number(t.latest_yield_t_ha || 0);
+        const base = Number(t.baseline_yield_t_ha || 0);
+        const estH = (est / maxVal) * chartH;
+        const baseH = (base / maxVal) * chartH;
+        const estY = padT + chartH - estH;
+        const baseY = padT + chartH - baseH;
+        const label = (t.parcel_id || "").toUpperCase();
+        return `
+          <rect x="${(cx - barW - 2).toFixed(1)}" y="${baseY.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, baseH).toFixed(1)}" rx="2" fill="var(--border-strong)" opacity="0.85">
+            <title>${escapeHtml(t.parcel_name)}: Baseline ${base.toFixed(2)} t/ha</title>
+          </rect>
+          <rect x="${(cx + 2).toFixed(1)}" y="${estY.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, estH).toFixed(1)}" rx="2" fill="var(--forest-bright)">
+            <title>${escapeHtml(t.parcel_name)}: Visão ${est.toFixed(2)} t/ha (${t.latest_clusters_per_plant} unid/planta)</title>
+          </rect>
+          <text x="${(cx + 2 + barW / 2).toFixed(1)}" y="${Math.max(11, estY - 4).toFixed(1)}" text-anchor="middle" font-size="9" fill="var(--text)" font-family="IBM Plex Mono, monospace">${est.toFixed(1)}</text>
+          <text x="${cx.toFixed(1)}" y="${(height - 14).toFixed(1)}" text-anchor="middle" font-size="10" fill="var(--text-muted)" font-family="IBM Plex Mono, monospace">${escapeHtml(label)}</text>
+        `;
+      })
+      .join("");
+
+    host.innerHTML = `
+      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Comparativo de produtividade estimada vs baseline">
+        <line x1="${padL}" y1="${padT + chartH}" x2="${width - padR}" y2="${padT + chartH}" stroke="var(--border-strong)" stroke-width="1"/>
+        <text x="${padL - 4}" y="${padT + 8}" text-anchor="end" font-size="9" fill="var(--text-muted)" font-family="IBM Plex Mono, monospace">${maxVal.toFixed(0)}</text>
+        <text x="${padL - 4}" y="${padT + chartH}" text-anchor="end" font-size="9" fill="var(--text-muted)" font-family="IBM Plex Mono, monospace">0</text>
+        ${bars}
+        <rect x="${padL}" y="${height - 8}" width="8" height="6" rx="1" fill="var(--border-strong)"/>
+        <text x="${padL + 11}" y="${height - 2}" font-size="8.5" fill="var(--text-muted)">Baseline</text>
+        <rect x="${padL + 66}" y="${height - 8}" width="8" height="6" rx="1" fill="var(--forest-bright)"/>
+        <text x="${padL + 77}" y="${height - 2}" font-size="8.5" fill="var(--text-muted)">Estimado Visão</text>
+      </svg>`;
+  }
+
+  function renderVisionTrendSvg(trends) {
+    const host = $("visionTrendSvg");
+    if (!host) return;
+    const palette = ["#35A177", "#EAB04E", "#D9536F", "#5CA9E6", "#A78BFA"];
+    const valid = (Array.isArray(trends) ? trends : []).filter(
+      (t) => Array.isArray(t.sparkline_points) && t.sparkline_points.length > 0
+    );
+    if (valid.length === 0) {
+      host.innerHTML = `<div class="muted-sm">Sem série temporal registrada.</div>`;
+      return;
+    }
+
+    const width = 460;
+    const height = 164;
+    const padL = 34;
+    const padR = 14;
+    const padT = 16;
+    const padB = 30;
+    const chartW = width - padL - padR;
+    const chartH = height - padT - padB;
+
+    const allSev = valid.flatMap((t) => t.sparkline_points.map((pt) => Number(pt.canopy_severity_pct || 0)));
+    const maxSev = Math.max(12, ...allSev) * 1.15;
+    const actionY = padT + chartH - (6.0 / maxSev) * chartH;
+
+    const seriesSvg = valid
+      .map((t, idx) => {
+        const color = palette[idx % palette.length];
+        const pts = t.sparkline_points;
+        const coords = pts.map((pt, j) => {
+          const x =
+            pts.length === 1
+              ? padL + chartW * ((idx + 1) / (valid.length + 1))
+              : padL + (j / (pts.length - 1)) * chartW;
+          const y = padT + chartH - (Number(pt.canopy_severity_pct || 0) / maxSev) * chartH;
+          return { x, y, pt };
+        });
+        const pathD =
+          coords.length > 1
+            ? coords.map((c, j) => `${j === 0 ? "M" : "L"}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ")
+            : "";
+        const dots = coords
+          .map(
+            (c) => `
+            <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.6" fill="${color}" stroke="var(--bg)" stroke-width="1.2">
+              <title>${escapeHtml(t.parcel_code)} · HB G${c.pt.horsfall_barratt_grade} · ${Number(c.pt.canopy_severity_pct || 0).toFixed(2)}% dossel · ${Number(c.pt.estimated_yield_t_ha || 0).toFixed(2)} t/ha</title>
+            </circle>`
+          )
+          .join("");
+        return `${pathD ? `<path d="${pathD}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"/>` : ""}${dots}`;
+      })
+      .join("");
+
+    const legend = valid
+      .slice(0, 5)
+      .map((t, idx) => {
+        const color = palette[idx % palette.length];
+        const lx = padL + idx * 82;
+        return `
+          <circle cx="${lx + 4}" cy="${height - 8}" r="3.5" fill="${color}"/>
+          <text x="${lx + 11}" y="${height - 5}" font-size="9" fill="var(--text-muted)" font-family="IBM Plex Mono, monospace">${escapeHtml(t.parcel_id.toUpperCase())} G${t.latest_hb_grade}</text>
+        `;
+      })
+      .join("");
+
+    host.innerHTML = `
+      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Evolução temporal da severidade foliar Horsfall-Barratt">
+        <line x1="${padL}" y1="${padT + chartH}" x2="${width - padR}" y2="${padT + chartH}" stroke="var(--border-strong)" stroke-width="1"/>
+        <line x1="${padL}" y1="${actionY.toFixed(1)}" x2="${width - padR}" y2="${actionY.toFixed(1)}" stroke="var(--amber)" stroke-width="1" stroke-dasharray="4 3" opacity="0.75"/>
+        <text x="${width - padR}" y="${Math.max(11, actionY - 3).toFixed(1)}" text-anchor="end" font-size="8.5" fill="var(--amber)" font-family="IBM Plex Mono, monospace">Limiar HB G4 (6%)</text>
+        <text x="${padL - 4}" y="${padT + 8}" text-anchor="end" font-size="9" fill="var(--text-muted)" font-family="IBM Plex Mono, monospace">${maxSev.toFixed(0)}%</text>
+        <text x="${padL - 4}" y="${padT + chartH}" text-anchor="end" font-size="9" fill="var(--text-muted)" font-family="IBM Plex Mono, monospace">0%</text>
+        ${seriesSvg}
+        ${legend}
+      </svg>`;
+  }
+
+  function renderVisionHistoryReport(report) {
+    if (!report) return;
+    const sum = report.comparative_summary || {};
+    const trends = Array.isArray(report.parcel_trends) ? report.parcel_trends : [];
+    const items = Array.isArray(report.items) ? report.items : [];
+
+    if ($("visionCompareSummaryGrid")) {
+      $("visionCompareSummaryGrid").innerHTML = [
+        ["Parcelas Inspecionadas", String(sum.parcels_inspected ?? 0), `${sum.total_inspections ?? 0} registros`],
+        ["Produtividade Média", `${Number(sum.mean_yield_t_ha || 0).toFixed(2)} t/ha`, `Maior: ${(sum.highest_yield_parcel_id || "—").toUpperCase()}`],
+        ["Severidade Média Dossel", `${Number(sum.mean_canopy_severity_pct || 0).toFixed(2)}%`, `Pico HB: G${sum.highest_severity_hb_grade ?? "—"} (${(sum.highest_severity_parcel_id || "—").toUpperCase()})`],
+        ["Acima Limiar HB ≥ 4", String(sum.parcels_above_action_threshold ?? 0), "Ação fitossanitária"],
+      ]
+        .map(
+          ([label, val, sub]) => `
+          <div class="kpi-card">
+            <span class="k-label">${escapeHtml(label)}</span>
+            <strong class="k-val mono">${escapeHtml(val)}</strong>
+            <span class="k-sub mono">${escapeHtml(sub)}</span>
+          </div>`
+        )
+        .join("");
+    }
+
+    renderVisionYieldCompareSvg(trends);
+    renderVisionTrendSvg(trends);
+
+    if ($("visionParcelTrendsGrid")) {
+      $("visionParcelTrendsGrid").innerHTML =
+        trends.length > 0
+          ? trends
+              .map((t) => {
+                const sevCls = `sev-${t.latest_severity_class || "sadio"}`;
+                const deltaSign = Number(t.yield_delta_vs_baseline_pct || 0) >= 0 ? "+" : "";
+                return `
+                  <div class="vision-trend-card ${escapeHtml(sevCls)}">
+                    <div class="vision-trend-top">
+                      <strong>${escapeHtml(t.parcel_code)} · ${escapeHtml(t.cultivar)}</strong>
+                      <span class="hb-pill mono ${escapeHtml(sevCls)}">HB G${t.latest_hb_grade}</span>
+                    </div>
+                    <div class="vision-trend-stats mono">
+                      <span>Prod.: <strong>${Number(t.latest_yield_t_ha || 0).toFixed(2)} t/ha</strong></span>
+                      <span>vs Base: <strong>${deltaSign}${Number(t.yield_delta_vs_baseline_pct || 0).toFixed(1)}%</strong></span>
+                      <span>Unid/pl: <strong>${Number(t.latest_clusters_per_plant || 0).toFixed(1)}</strong></span>
+                      <span>kg/pl: <strong>${Number(t.latest_kg_per_plant || 0).toFixed(2)}</strong></span>
+                      <span>Dossel: <strong>${Number(t.latest_canopy_severity_pct || 0).toFixed(2)}%</strong></span>
+                      <span>Tend.: <strong>${escapeHtml(t.severity_trend_direction)}</strong> (${t.inspections_count}x)</span>
+                    </div>
+                  </div>`;
+              })
+              .join("")
+          : `<div class="muted-sm">Nenhuma inspeção de visão registrada para o filtro atual.</div>`;
+    }
+
+    if ($("visionHistoryCountTag")) {
+      $("visionHistoryCountTag").textContent = `${items.length} inspeção(ões)`;
+    }
+    if ($("visionHistoryLogList")) {
+      $("visionHistoryLogList").innerHTML =
+        items.length > 0
+          ? items
+              .slice(0, 20)
+              .map((row) => {
+                const sevCls = `sev-${row.severity_class || "sadio"}`;
+                const dt = (row.analyzed_at || "").slice(0, 16).replace("T", " ");
+                return `
+                  <div class="vision-history-row mono">
+                    <span><strong>#${row.id}</strong> · ${escapeHtml(row.parcel_id.toUpperCase())} (${escapeHtml(row.cultivar || "—")}) · ${escapeHtml(dt)}</span>
+                    <span>${Number(row.clusters_per_plant || 0).toFixed(1)}/pl · <strong>${Number(row.estimated_yield_t_ha || 0).toFixed(2)} t/ha</strong> · <span class="hb-pill ${escapeHtml(sevCls)}">HB G${row.horsfall_barratt_grade} (${Number(row.canopy_severity_pct || 0).toFixed(1)}%)</span></span>
+                  </div>`;
+              })
+              .join("")
+          : `<div class="muted-sm">Sem inspeções gravadas no histórico.</div>`;
+    }
+  }
+
+  async function loadVisionHistory(showNotice = false) {
+    syncVisionHistoryParcelFilter();
+    const filterPid = ($("visionHistoryParcelFilter") && $("visionHistoryParcelFilter").value) || "";
+    const qs = new URLSearchParams({ limit: "60" });
+    if (filterPid) qs.set("parcel_id", filterPid);
+    else if (state.activePropertyId) qs.set("property_id", state.activePropertyId);
+    try {
+      const { data } = await apiFetchJson(`/api/v1/vision/history?${qs.toString()}`);
+      state.visionHistory = data;
+      renderVisionHistoryReport(data);
+      if (showNotice) {
+        showToast(`Histórico de visão atualizado (${data.total_inspections ?? 0} inspeções).`);
+      }
+    } catch (err) {
+      if (showNotice) showToast(`Erro carregando histórico de visão: ${err.message}`);
+    }
+  }
+
+  async function inspectAllParcelsSample() {
+    const parcels = Array.isArray(state.parcels) ? state.parcels : [];
+    if (parcels.length === 0) return;
+    try {
+      for (const p of parcels) {
+        await apiFetchJson(`/api/v1/vision/analyze?${buildVisionQueryString(p.id, true)}`, {
+          method: "POST",
+        });
+      }
+      await loadVisionHistory(false);
+      showToast(`Inspeção comparativa concluída em ${parcels.length} parcelas.`);
+    } catch (err) {
+      showToast(`Erro na inspeção em lote: ${err.message}`);
+    }
   }
 
   function renderOnnxStatus(st) {
@@ -2135,20 +2509,27 @@
 
     $("visionBenchmarkNote").textContent = data.scientific_benchmark_note || "";
     renderOnnxTelemetryBar(data.onnx_runtime || null);
+    renderVisionAgronomicAnalytics(data.agronomic_analytics || null);
   }
 
   async function runVisionSample() {
     const pid = state.selectedParcelId || "p2";
-    const { conf, iou } = getVisionThresholds();
     state.lastUploadedFileBytes = null;
     state.lastUploadedFileName = null;
     try {
       const { data } = await apiFetchJson(
-        `/api/v1/vision/analyze?parcel_id=${encodeURIComponent(pid)}&use_sample=true&conf=${conf}&iou=${iou}`,
+        `/api/v1/vision/analyze?${buildVisionQueryString(pid, true)}`,
         { method: "POST" }
       );
       renderVisionResult(data, null);
-      showToast(`Análise concluída em ${data.elapsed_ms} ms (${data.onnx_runtime?.used ? "ONNX Runtime" : "fallback Rust"}).`);
+      loadVisionHistory(false).catch(() => {});
+      const yStr = data.agronomic_analytics?.yield_estimate?.estimated_yield_t_ha;
+      const hbG = data.agronomic_analytics?.foliar_severity?.grade;
+      showToast(
+        `Análise concluída em ${data.elapsed_ms} ms` +
+          (yStr !== undefined ? ` · ${Number(yStr).toFixed(2)} t/ha · HB G${hbG}` : "") +
+          ` (${data.onnx_runtime?.used ? "ONNX Runtime" : "fallback Rust"}).`
+      );
     } catch (err) {
       showToast(`Erro visão: ${err.message}`);
     }
@@ -2156,11 +2537,8 @@
 
   async function runVisionAnnotatePng() {
     const pid = state.selectedParcelId || "p2";
-    const { conf, iou } = getVisionThresholds();
     const useUploaded = state.lastUploadedFileBytes !== null;
-    const url = useUploaded
-      ? `/api/v1/vision/annotate?parcel_id=${encodeURIComponent(pid)}&conf=${conf}&iou=${iou}`
-      : `/api/v1/vision/annotate?parcel_id=${encodeURIComponent(pid)}&use_sample=true&conf=${conf}&iou=${iou}`;
+    const url = `/api/v1/vision/annotate?${buildVisionQueryString(pid, !useUploaded)}`;
 
     const opts = {
       method: "POST",
@@ -2198,15 +2576,17 @@
       const clusters = resp.headers.get("X-Clusters-Detected") || resp.headers.get("x-clusters-detected") || "—";
       const lesions = resp.headers.get("X-Lesions-Detected") || resp.headers.get("x-lesions-detected") || "—";
       const visionBackend = resp.headers.get("X-Vision-Backend") || resp.headers.get("x-vision-backend") || "rust_native_annotate_png";
+      const yieldEst = resp.headers.get("X-Yield-Est-T-Ha") || resp.headers.get("x-yield-est-t-ha") || "—";
+      const hbGrade = resp.headers.get("X-HB-Grade") || resp.headers.get("x-hb-grade") || "—";
       const us = resp.headers.get("X-Response-Time-Us") || resp.headers.get("x-response-time-us");
       const sizeKb = (blob.size / 1024).toFixed(1);
 
       $("visionElapsedPill").textContent = `PNG Rust: ${formatLatencyUs(us)}`;
       $("visionEngineTag").textContent = visionBackend;
-      $("visionCaption").textContent = `PNG anotado no servidor Rust (${sizeKb} KB) · Parcela ${pid} · Backend: ${visionBackend} · Cachos: ${clusters} · Lesões: ${lesions}`;
+      $("visionCaption").textContent = `PNG anotado no servidor Rust (${sizeKb} KB) · Parcela ${pid} · Prod. ${yieldEst} t/ha · HB G${hbGrade} · Cachos: ${clusters} · Lesões: ${lesions}`;
       $("visionMetricsGrid").innerHTML = [
-        ["Cachos / Frutos", String(clusters), "Renderizado no Rust"],
-        ["Focos Foliares", String(lesions), "Caixas no PNG"],
+        ["Cachos / Frutos", String(clusters), `Prod. ${yieldEst} t/ha`],
+        ["Focos Foliares", String(lesions), `Horsfall-Barratt G${hbGrade}`],
         ["Saída Binária", `${sizeKb} KB`, "image/png real"],
       ]
         .map(
@@ -2219,7 +2599,8 @@
         )
         .join("");
 
-      showToast(`PNG anotado gerado no servidor Rust (${sizeKb} KB, ${clusters} cachos).`);
+      loadVisionHistory(false).catch(() => {});
+      showToast(`PNG anotado gerado no servidor Rust (${sizeKb} KB, ${yieldEst} t/ha, HB G${hbGrade}).`);
     } catch (err) {
       showToast(`Erro ao gerar PNG anotado: ${err.message}`);
     }
@@ -2241,9 +2622,8 @@
       });
       img.src = previewUrl;
 
-      const { conf, iou } = getVisionThresholds();
       const { data } = await apiFetchJson(
-        `/api/v1/vision/analyze?parcel_id=${encodeURIComponent(pid)}&conf=${conf}&iou=${iou}`,
+        `/api/v1/vision/analyze?${buildVisionQueryString(pid, false)}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/octet-stream" },
@@ -2253,6 +2633,7 @@
 
       const loaded = await imgLoaded.catch(() => null);
       renderVisionResult(data, loaded);
+      loadVisionHistory(false).catch(() => {});
       URL.revokeObjectURL(previewUrl);
       showToast(`Foto analisada em ${data.elapsed_ms} ms no Rust (clique em "Gerar PNG anotado" para renderização server-side).`);
     } catch (err) {
@@ -3338,6 +3719,15 @@
     }
     if ($("btnVisionDecodeTest")) {
       $("btnVisionDecodeTest").addEventListener("click", runVisionDecodeTest);
+    }
+    if ($("btnRefreshVisionHistory")) {
+      $("btnRefreshVisionHistory").addEventListener("click", () => loadVisionHistory(true));
+    }
+    if ($("btnInspectAllParcels")) {
+      $("btnInspectAllParcels").addEventListener("click", inspectAllParcelsSample);
+    }
+    if ($("visionHistoryParcelFilter")) {
+      $("visionHistoryParcelFilter").addEventListener("change", () => loadVisionHistory(false));
     }
     $("visionFileInput").addEventListener("change", (ev) => {
       const file = ev.target.files && ev.target.files[0];
@@ -4963,6 +5353,7 @@
 
     if (target === "vision") {
       loadOnnxStatus(false).catch(() => {});
+      loadVisionHistory(false).catch(() => {});
     }
     if (target === "copilot") {
       updateCopilotParcelContextTag();

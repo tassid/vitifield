@@ -269,25 +269,56 @@ pub fn build_openapi_spec() -> Value {
             "/api/v1/vision/analyze": {
                 "post": {
                     "tags": ["Visao Computacional"],
-                    "summary": "Detecta cachos/frutos e lesoes foliares via ONNX Runtime (YOLOv8 + CoreML Apple Silicon quando ativo) ou fallback nativo Rust, retornando JSON com telemetria onnx_runtime",
+                    "summary": "Detecta cachos/frutos e lesoes foliares via ONNX Runtime (YOLOv8 + CoreML Apple Silicon) ou fallback Rust, convertendo em produtividade calibrada por cultivar (cachos/planta, kg/planta, t/ha) e severidade foliar na escala Horsfall-Barratt (1-12)",
                     "parameters": [
                         {"name": "parcel_id", "in": "query", "schema": {"type": "string", "default": "p1"}},
                         {"name": "mode", "in": "query", "schema": {"type": "string", "default": "clusters_3d"}},
                         {"name": "use_sample", "in": "query", "schema": {"type": "boolean", "default": false}},
                         {"name": "conf", "in": "query", "schema": {"type": "number", "minimum": 0.01, "maximum": 0.99, "default": 0.25}},
-                        {"name": "iou", "in": "query", "schema": {"type": "number", "minimum": 0.05, "maximum": 0.95, "default": 0.45}}
+                        {"name": "iou", "in": "query", "schema": {"type": "number", "minimum": 0.05, "maximum": 0.95, "default": 0.45}},
+                        {"name": "plants_in_frame", "in": "query", "schema": {"type": "number", "minimum": 0.1, "maximum": 50.0, "default": 1.0}},
+                        {"name": "occlusion_factor", "in": "query", "schema": {"type": "number", "minimum": 1.0, "maximum": 5.0}},
+                        {"name": "plants_per_ha", "in": "query", "schema": {"type": "number", "minimum": 200, "maximum": 15000}},
+                        {"name": "unit_weight_g", "in": "query", "schema": {"type": "number", "minimum": 20, "maximum": 1200}}
                     ],
                     "responses": {
-                        "200": {"description": "Deteccoes, cobertura percentual e telemetria do motor ONNX/fallback"},
-                        "400": {"description": "Imagem ausente/invalida ou limiares conf/iou fora de faixa"}
+                        "200": {"description": "Deteccoes, cobertura percentual, telemetria ONNX/fallback e bloco agronomic_analytics (produtividade + Horsfall-Barratt)"},
+                        "400": {"description": "Imagem ausente/invalida ou parametros de calibracao/limiares fora de faixa"},
+                        "404": {"description": "Parcela nao encontrada"}
                     }
                 }
             },
             "/api/v1/vision/annotate": {
                 "post": {
                     "tags": ["Visao Computacional"],
-                    "summary": "Retorna imagem PNG anotada no servidor Rust (ONNX YOLOv8 ou fallback) com bounding boxes e cabecalho X-Vision-Backend",
-                    "responses": {"200": {"description": "Imagem image/png"}}
+                    "summary": "Retorna imagem PNG anotada no servidor Rust (ONNX YOLOv8 ou fallback) com bounding boxes e cabecalhos X-Vision-Backend, X-Yield-Est-T-Ha e X-HB-Grade",
+                    "responses": {
+                        "200": {"description": "Imagem image/png"},
+                        "404": {"description": "Parcela nao encontrada"}
+                    }
+                }
+            },
+            "/api/v1/vision/history": {
+                "get": {
+                    "tags": ["Visao Computacional"],
+                    "summary": "Retorna historico temporal de inspecoes de visao computacional por parcela/propriedade com tendencias de produtividade (t/ha), evolucao na escala Horsfall-Barratt (1-12), sparklines e ranking comparativo",
+                    "parameters": [
+                        {"name": "parcel_id", "in": "query", "schema": {"type": "string"}},
+                        {"name": "property_id", "in": "query", "schema": {"type": "string"}},
+                        {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 500, "default": 60}}
+                    ],
+                    "responses": {
+                        "200": {"description": "Historico temporal e comparativo multi-parcela"},
+                        "400": {"description": "Parametro limit fora da faixa 1..500"},
+                        "404": {"description": "Parcela ou propriedade nao encontrada"}
+                    }
+                }
+            },
+            "/api/v1/vision/calibration": {
+                "get": {
+                    "tags": ["Visao Computacional"],
+                    "summary": "Retorna tabela de calibracao agronomica por cultivar (uva e maca), fatores por sistema de conducao e escala completa de 12 graus de Horsfall-Barratt (1945)",
+                    "responses": {"200": {"description": "Catalogo de calibracao e escala Horsfall-Barratt"}}
                 }
             },
             "/api/v1/vision/onnx/status": {

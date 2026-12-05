@@ -1,8 +1,8 @@
 -- =============================================================================
--- VitiField Pro v6.1.0 — Schema Espacial PostgreSQL 16 + PostGIS 3.4
+-- VitiField Pro v6.4.0 — Schema Espacial PostgreSQL 16 + PostGIS 3.4
 -- Plataforma 100% própria e independente para fruticultura de clima temperado
--- (uva e maçã) — compatível com o modelo SQLite v6.1 + índices PostGIS/B-tree,
--- controle idempotente de migrações (schema_migrations) e histórico do Copiloto IA
+-- (uva e maçã) — compatível com o modelo SQLite v6.4 + índices PostGIS/B-tree,
+-- controle idempotente de migrações (schema_migrations), Copiloto IA e Visão Avançada (Horsfall-Barratt)
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS postgis;
@@ -150,19 +150,60 @@ CREATE TABLE IF NOT EXISTS satellite_scenes (
 
 CREATE INDEX IF NOT EXISTS idx_sat_parcel_date ON satellite_scenes (parcel_id, acquired_at DESC);
 
--- 8. Inspeções de visão computacional (motor Rust / ONNX Runtime)
+-- 8. Inspeções de visão computacional (motor Rust / ONNX Runtime + Produtividade & Horsfall-Barratt v6.4.0)
 CREATE TABLE IF NOT EXISTS vision_inspections (
-    id                   BIGSERIAL PRIMARY KEY,
-    parcel_id            TEXT NOT NULL REFERENCES parcels(id) ON DELETE CASCADE,
-    model_name           TEXT NOT NULL DEFAULT 'vitifield-rust-cv-v3',
-    inference_ms         DOUBLE PRECISION NOT NULL,
-    detections_count     INTEGER NOT NULL DEFAULT 0,
-    disease_severity_pct DOUBLE PRECISION NOT NULL DEFAULT 0.0,
-    detections_json      JSONB NOT NULL DEFAULT '[]'::jsonb,
-    inspected_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    id                      BIGSERIAL PRIMARY KEY,
+    parcel_id               TEXT NOT NULL REFERENCES parcels(id) ON DELETE CASCADE,
+    model_name              TEXT NOT NULL DEFAULT 'vitifield-rust-cv-v6.4',
+    execution_provider      TEXT NOT NULL DEFAULT 'rust_native_image_cc_fallback',
+    inference_ms            DOUBLE PRECISION NOT NULL,
+    detections_count        INTEGER NOT NULL DEFAULT 0,
+    lesion_spots_detected   INTEGER NOT NULL DEFAULT 0,
+    disease_severity_pct    DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    canopy_coverage_pct     DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    canopy_severity_pct     DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    horsfall_barratt_grade  SMALLINT NOT NULL DEFAULT 1 CHECK (horsfall_barratt_grade BETWEEN 1 AND 12),
+    horsfall_barratt_label  TEXT NOT NULL DEFAULT '0% (Sadio)',
+    severity_class          TEXT NOT NULL DEFAULT 'sadio',
+    cultivar                TEXT NOT NULL DEFAULT '',
+    plants_in_frame         DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+    clusters_per_plant      DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    kg_per_plant            DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    estimated_yield_t_ha    DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    detections_json         JSONB NOT NULL DEFAULT '[]'::jsonb,
+    analytics_json          JSONB NOT NULL DEFAULT '{}'::jsonb,
+    inspected_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS execution_provider TEXT NOT NULL DEFAULT 'rust_native_image_cc_fallback';
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS lesion_spots_detected INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS canopy_coverage_pct DOUBLE PRECISION NOT NULL DEFAULT 0.0;
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS canopy_severity_pct DOUBLE PRECISION NOT NULL DEFAULT 0.0;
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS horsfall_barratt_grade SMALLINT NOT NULL DEFAULT 1;
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS horsfall_barratt_label TEXT NOT NULL DEFAULT '0% (Sadio)';
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS severity_class TEXT NOT NULL DEFAULT 'sadio';
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS cultivar TEXT NOT NULL DEFAULT '';
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS plants_in_frame DOUBLE PRECISION NOT NULL DEFAULT 1.0;
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS clusters_per_plant DOUBLE PRECISION NOT NULL DEFAULT 0.0;
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS kg_per_plant DOUBLE PRECISION NOT NULL DEFAULT 0.0;
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS estimated_yield_t_ha DOUBLE PRECISION NOT NULL DEFAULT 0.0;
+ALTER TABLE vision_inspections
+    ADD COLUMN IF NOT EXISTS analytics_json JSONB NOT NULL DEFAULT '{}'::jsonb;
+
 CREATE INDEX IF NOT EXISTS idx_vision_parcel_time ON vision_inspections (parcel_id, inspected_at DESC);
+CREATE INDEX IF NOT EXISTS idx_vision_hb_grade ON vision_inspections (horsfall_barratt_grade DESC, inspected_at DESC);
 
 -- 9. Cronogramas otimizados VitiGEOSS e prescrições VRA (GeoJSON / KML)
 CREATE TABLE IF NOT EXISTS vra_prescriptions (

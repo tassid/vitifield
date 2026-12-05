@@ -121,8 +121,23 @@ impl Database {
                 engine TEXT NOT NULL,
                 clusters_detected INTEGER NOT NULL,
                 lesion_pct REAL NOT NULL,
-                elapsed_ms REAL NOT NULL
+                elapsed_ms REAL NOT NULL,
+                cultivar TEXT NOT NULL DEFAULT '',
+                plants_in_frame REAL NOT NULL DEFAULT 1.0,
+                clusters_per_plant REAL NOT NULL DEFAULT 0.0,
+                kg_per_plant REAL NOT NULL DEFAULT 0.0,
+                estimated_yield_t_ha REAL NOT NULL DEFAULT 0.0,
+                canopy_severity_pct REAL NOT NULL DEFAULT 0.0,
+                horsfall_barratt_grade INTEGER NOT NULL DEFAULT 1,
+                horsfall_barratt_label TEXT NOT NULL DEFAULT '0% (Sadio)',
+                severity_class TEXT NOT NULL DEFAULT 'sadio',
+                canopy_coverage_pct REAL NOT NULL DEFAULT 0.0,
+                lesion_spots_detected INTEGER NOT NULL DEFAULT 0,
+                execution_provider TEXT NOT NULL DEFAULT 'rust_native_image_cc_fallback',
+                analytics_json TEXT NOT NULL DEFAULT '{}'
             );
+
+            CREATE INDEX IF NOT EXISTS idx_vision_logs_parcel_time ON vision_logs (parcel_id, analyzed_at DESC, id DESC);
 
             CREATE TABLE IF NOT EXISTS field_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -298,6 +313,47 @@ impl Database {
                 [],
             )
             .map_err(|e| format!("Erro migrando coluna react_trace_json em copilot_messages: {e}"))?;
+        }
+
+        // Migracao retrocompativel: garantir colunas agronomicas e Horsfall-Barratt em vision_logs (v6.4.0)
+        {
+            let mut existing_vision_cols = std::collections::HashSet::new();
+            let mut pragma = conn
+                .prepare("PRAGMA table_info(vision_logs)")
+                .map_err(|e| format!("Erro PRAGMA table_info(vision_logs): {e}"))?;
+            let cols = pragma
+                .query_map([], |r| r.get::<_, String>(1))
+                .map_err(|e| format!("Erro lendo colunas vision_logs: {e}"))?;
+            for c in cols.flatten() {
+                existing_vision_cols.insert(c);
+            }
+            let vision_migrations: &[(&str, &str)] = &[
+                ("cultivar", "TEXT NOT NULL DEFAULT ''"),
+                ("plants_in_frame", "REAL NOT NULL DEFAULT 1.0"),
+                ("clusters_per_plant", "REAL NOT NULL DEFAULT 0.0"),
+                ("kg_per_plant", "REAL NOT NULL DEFAULT 0.0"),
+                ("estimated_yield_t_ha", "REAL NOT NULL DEFAULT 0.0"),
+                ("canopy_severity_pct", "REAL NOT NULL DEFAULT 0.0"),
+                ("horsfall_barratt_grade", "INTEGER NOT NULL DEFAULT 1"),
+                ("horsfall_barratt_label", "TEXT NOT NULL DEFAULT '0% (Sadio)'"),
+                ("severity_class", "TEXT NOT NULL DEFAULT 'sadio'"),
+                ("canopy_coverage_pct", "REAL NOT NULL DEFAULT 0.0"),
+                ("lesion_spots_detected", "INTEGER NOT NULL DEFAULT 0"),
+                ("execution_provider", "TEXT NOT NULL DEFAULT 'rust_native_image_cc_fallback'"),
+                ("analytics_json", "TEXT NOT NULL DEFAULT '{}'"),
+            ];
+            for &(col_name, col_def) in vision_migrations {
+                if !existing_vision_cols.contains(col_name) {
+                    let sql = format!("ALTER TABLE vision_logs ADD COLUMN {col_name} {col_def}");
+                    conn.execute(&sql, []).map_err(|e| {
+                        format!("Erro migrando coluna {col_name} em vision_logs: {e}")
+                    })?;
+                }
+            }
+            let _ = conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_vision_logs_parcel_time ON vision_logs (parcel_id, analyzed_at DESC, id DESC)",
+                [],
+            );
         }
 
         // Migracao retrocompativel: garantir coluna property_id em bancos SQLite ja existentes
@@ -496,6 +552,64 @@ impl Database {
                 ],
             )
             .map_err(|e| format!("Erro seed edge_node 2: {e}"))?;
+        }
+
+        let vision_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM vision_logs", [], |r| r.get(0))
+            .map_err(|e| format!("Erro contando vision_logs: {e}"))?;
+        if vision_count == 0 {
+            let seed_parcels = default_seed_parcels();
+            // Serie temporal inicial realista (14 dias atras ate ontem) calibrada pelo motor real
+            let seed_inspections: &[(&str, i64, usize, usize, f64, f64, f64)] = &[
+                // (parcel_id, days_ago, detected_units, lesion_spots, image_lesion_pct, green_canopy_pct, elapsed_ms)
+                ("p1", 12, 14, 0, 0.35, 36.5, 1.42),
+                ("p1", 2, 15, 1, 0.52, 37.8, 1.38),
+                ("p2", 8, 14, 2, 2.35, 33.0, 1.51),
+                ("p3", 10, 11, 2, 2.90, 29.5, 1.63),
+                ("p3", 1, 10, 4, 4.85, 27.2, 1.58),
+                ("p4", 4, 54, 1, 1.15, 41.0, 1.74),
+            ];
+            let overrides = crate::services::vision_analytics::VisionCalibrationOverrides::default();
+            for &(pid, days_ago, units, l_spots, img_les, canopy, ms) in seed_inspections {
+                if let Some(parcel) = seed_parcels.iter().find(|p| p.id == pid) {
+                    if let Ok(an) = crate::services::vision_analytics::compute_vision_agronomic_analytics(
+                        parcel, units, l_spots, img_les, canopy, 0.86, false, &overrides,
+                    ) {
+                        let ts = (Utc::now() - Duration::days(days_ago)).to_rfc3339();
+                        let an_json = serde_json::to_string(&an).unwrap_or_else(|_| "{}".into());
+                        conn.execute(
+                            "INSERT INTO vision_logs (
+                                parcel_id, analyzed_at, engine, clusters_detected, lesion_pct, elapsed_ms,
+                                cultivar, plants_in_frame, clusters_per_plant, kg_per_plant, estimated_yield_t_ha,
+                                canopy_severity_pct, horsfall_barratt_grade, horsfall_barratt_label, severity_class,
+                                canopy_coverage_pct, lesion_spots_detected, execution_provider, analytics_json
+                             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
+                            params![
+                                pid,
+                                ts,
+                                "rust_native_image_cc_seed",
+                                units as i64,
+                                img_les,
+                                ms,
+                                parcel.cultivar,
+                                an.yield_estimate.plants_in_frame,
+                                an.yield_estimate.clusters_per_plant,
+                                an.yield_estimate.kg_per_plant,
+                                an.yield_estimate.estimated_yield_t_ha,
+                                an.foliar_severity.canopy_severity_pct,
+                                an.foliar_severity.grade as i64,
+                                an.foliar_severity.range_label,
+                                an.foliar_severity.severity_class,
+                                canopy,
+                                l_spots as i64,
+                                "rust_native_image_cc_fallback",
+                                an_json
+                            ],
+                        )
+                        .map_err(|e| format!("Erro seed vision_logs ({pid}): {e}"))?;
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -816,13 +930,75 @@ impl Database {
     }
 
     pub fn log_vision(&self, parcel_id: &str, engine: &str, clusters: usize, lesion_pct: f64, elapsed_ms: f64) -> Result<i64, String> {
+        let hb = crate::services::vision_analytics::classify_horsfall_barratt_grade(lesion_pct);
         let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
         let now = Utc::now().to_rfc3339();
         conn.execute(
-            "INSERT INTO vision_logs (parcel_id, analyzed_at, engine, clusters_detected, lesion_pct, elapsed_ms) VALUES (?1,?2,?3,?4,?5,?6)",
-            params![parcel_id, now, engine, clusters as i64, lesion_pct, elapsed_ms],
+            "INSERT INTO vision_logs (
+                parcel_id, analyzed_at, engine, clusters_detected, lesion_pct, elapsed_ms,
+                canopy_severity_pct, horsfall_barratt_grade, horsfall_barratt_label, severity_class
+             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+            params![
+                parcel_id,
+                now,
+                engine,
+                clusters as i64,
+                lesion_pct,
+                elapsed_ms,
+                lesion_pct,
+                hb.grade as i64,
+                hb.range_label,
+                hb.severity_class
+            ],
         )
         .map_err(|e| format!("Erro insert vision_log: {e}"))?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn log_vision_enriched(
+        &self,
+        parcel_id: &str,
+        engine: &str,
+        clusters: usize,
+        lesion_pct: f64,
+        elapsed_ms: f64,
+        execution_provider: &str,
+        analytics: &crate::services::vision_analytics::VisionAgronomicAnalytics,
+    ) -> Result<i64, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let now = Utc::now().to_rfc3339();
+        let an_json = serde_json::to_string(analytics).unwrap_or_else(|_| "{}".into());
+        conn.execute(
+            "INSERT INTO vision_logs (
+                parcel_id, analyzed_at, engine, clusters_detected, lesion_pct, elapsed_ms,
+                cultivar, plants_in_frame, clusters_per_plant, kg_per_plant, estimated_yield_t_ha,
+                canopy_severity_pct, horsfall_barratt_grade, horsfall_barratt_label, severity_class,
+                canopy_coverage_pct, lesion_spots_detected, execution_provider, analytics_json
+             ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
+            params![
+                parcel_id,
+                now,
+                engine,
+                clusters as i64,
+                lesion_pct,
+                elapsed_ms,
+                analytics.yield_estimate.cultivar,
+                analytics.yield_estimate.plants_in_frame,
+                analytics.yield_estimate.clusters_per_plant,
+                analytics.yield_estimate.kg_per_plant,
+                analytics.yield_estimate.estimated_yield_t_ha,
+                analytics.foliar_severity.canopy_severity_pct,
+                analytics.foliar_severity.grade as i64,
+                analytics.foliar_severity.range_label,
+                analytics.foliar_severity.severity_class,
+                analytics.foliar_severity.green_canopy_coverage_pct,
+                analytics.foliar_severity.lesion_spots_detected as i64,
+                execution_provider,
+                an_json
+            ],
+        )
+        .map_err(|e| format!("Erro insert vision_log_enriched: {e}"))?;
         Ok(conn.last_insert_rowid())
     }
 
@@ -1517,31 +1693,84 @@ impl Database {
     }
 
     pub fn list_vision_logs(&self, limit: usize) -> Result<Vec<VisionLogOut>, String> {
+        self.list_vision_logs_filtered(None, limit)
+    }
+
+    pub fn list_vision_logs_filtered(
+        &self,
+        parcel_id: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<VisionLogOut>, String> {
         let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
-        let mut stmt = conn
-            .prepare(
-                "SELECT id, parcel_id, analyzed_at, engine, clusters_detected, lesion_pct, elapsed_ms
-                 FROM vision_logs ORDER BY id DESC LIMIT ?1",
-            )
-            .map_err(|e| format!("Erro prepare vision_logs: {e}"))?;
-        let rows = stmt
-            .query_map(params![limit.clamp(1, 5000) as i64], |r| {
-                Ok(VisionLogOut {
-                    id: r.get(0)?,
-                    parcel_id: r.get(1)?,
-                    analyzed_at: r.get(2)?,
-                    engine: r.get(3)?,
-                    clusters_detected: r.get(4)?,
-                    lesion_pct: r.get(5)?,
-                    elapsed_ms: r.get(6)?,
-                })
+        let map_row = |r: &rusqlite::Row<'_>| -> rusqlite::Result<VisionLogOut> {
+            let hb_raw: i64 = r.get(13)?;
+            Ok(VisionLogOut {
+                id: r.get(0)?,
+                parcel_id: r.get(1)?,
+                analyzed_at: r.get(2)?,
+                engine: r.get(3)?,
+                clusters_detected: r.get(4)?,
+                lesion_pct: r.get(5)?,
+                elapsed_ms: r.get(6)?,
+                cultivar: r.get(7)?,
+                plants_in_frame: r.get(8)?,
+                clusters_per_plant: r.get(9)?,
+                kg_per_plant: r.get(10)?,
+                estimated_yield_t_ha: r.get(11)?,
+                canopy_severity_pct: r.get(12)?,
+                horsfall_barratt_grade: hb_raw.clamp(1, 12) as u8,
+                horsfall_barratt_label: r.get(14)?,
+                severity_class: r.get(15)?,
+                canopy_coverage_pct: r.get(16)?,
+                lesion_spots_detected: r.get(17)?,
+                execution_provider: r.get(18)?,
             })
-            .map_err(|e| format!("Erro query vision_logs: {e}"))?;
+        };
+
+        let lim = limit.clamp(1, 5000) as i64;
         let mut out = Vec::new();
-        for item in rows {
-            out.push(item.map_err(|e| format!("Erro row vision_log: {e}"))?);
+        if let Some(pid) = parcel_id {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT id, parcel_id, analyzed_at, engine, clusters_detected, lesion_pct, elapsed_ms,
+                            cultivar, plants_in_frame, clusters_per_plant, kg_per_plant, estimated_yield_t_ha,
+                            canopy_severity_pct, horsfall_barratt_grade, horsfall_barratt_label, severity_class,
+                            canopy_coverage_pct, lesion_spots_detected, execution_provider
+                     FROM vision_logs WHERE parcel_id = ?1 ORDER BY analyzed_at DESC, id DESC LIMIT ?2",
+                )
+                .map_err(|e| format!("Erro prepare vision_logs filtrado: {e}"))?;
+            let rows = stmt
+                .query_map(params![pid, lim], map_row)
+                .map_err(|e| format!("Erro query vision_logs filtrado: {e}"))?;
+            for item in rows {
+                out.push(item.map_err(|e| format!("Erro row vision_log: {e}"))?);
+            }
+        } else {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT id, parcel_id, analyzed_at, engine, clusters_detected, lesion_pct, elapsed_ms,
+                            cultivar, plants_in_frame, clusters_per_plant, kg_per_plant, estimated_yield_t_ha,
+                            canopy_severity_pct, horsfall_barratt_grade, horsfall_barratt_label, severity_class,
+                            canopy_coverage_pct, lesion_spots_detected, execution_provider
+                     FROM vision_logs ORDER BY analyzed_at DESC, id DESC LIMIT ?1",
+                )
+                .map_err(|e| format!("Erro prepare vision_logs: {e}"))?;
+            let rows = stmt
+                .query_map(params![lim], map_row)
+                .map_err(|e| format!("Erro query vision_logs: {e}"))?;
+            for item in rows {
+                out.push(item.map_err(|e| format!("Erro row vision_log: {e}"))?);
+            }
         }
         Ok(out)
+    }
+
+    pub fn count_vision_logs(&self) -> Result<usize, String> {
+        let conn = self.conn.lock().map_err(|_| "Lock DB falhou".to_string())?;
+        let c: i64 = conn
+            .query_row("SELECT COUNT(*) FROM vision_logs", [], |r| r.get(0))
+            .map_err(|e| format!("Erro contando vision_logs: {e}"))?;
+        Ok(c.max(0) as usize)
     }
 
     pub fn list_season_chill_cache(&self) -> Result<Vec<SeasonChillCacheRow>, String> {

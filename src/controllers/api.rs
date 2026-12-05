@@ -35,7 +35,7 @@ use crate::openapi;
 use crate::rate_limit::RateLimiter;
 use crate::services::{
     alerts, backup, economics, edge, geo, governance, kml, lorawan, meteo, onnx_engine,
-    prescription, report, satellite, season, security, spray, vision, vitigeoss,
+    prescription, report, satellite, season, security, spray, vision, vision_analytics, vitigeoss,
 };
 use crate::storage::{
     postgis::MigrationError, snapshot::ExportStateOptions, StorageManager,
@@ -215,6 +215,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/satellite/scenes", get(satellite_scenes))
         .route("/api/v1/vision/analyze", post(vision_analyze))
         .route("/api/v1/vision/annotate", post(vision_annotate))
+        .route("/api/v1/vision/history", get(vision_history))
+        .route("/api/v1/vision/calibration", get(vision_calibration))
         .route("/api/v1/vision/onnx/status", get(vision_onnx_status))
         .route("/api/v1/vision/onnx/decode-test", post(vision_onnx_decode_test))
         .route("/api/v1/optimizer/schedule", post(optimizer_schedule))
@@ -279,6 +281,7 @@ async fn prometheus_metrics(State(st): State<AppState>) -> Response {
     let audit_logs_count = st.db.count_audit_logs().unwrap_or(0);
     let spray_plans_saved = st.db.count_spray_plans().unwrap_or(0);
     let edge_nodes_count = st.db.count_edge_nodes().unwrap_or(0);
+    let vision_logs_count = st.db.count_vision_logs().unwrap_or(0);
     let onnx_file = onnx_engine::inspect_onnx_file(&st.cfg.onnx_model_path);
     let body = st.metrics.render_prometheus(
         parcels_count,
@@ -289,6 +292,7 @@ async fn prometheus_metrics(State(st): State<AppState>) -> Response {
         audit_logs_count,
         spray_plans_saved,
         edge_nodes_count,
+        vision_logs_count,
         st.storage.active_backend().as_str(),
         st.storage.postgis().is_configured(),
         onnx_file.exists,
@@ -335,6 +339,7 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
     let audit_logs_count = st.db.count_audit_logs().unwrap_or(0);
     let spray_plans_count = st.db.count_spray_plans().unwrap_or(0);
     let edge_nodes_count = st.db.count_edge_nodes().unwrap_or(0);
+    let vision_logs_count = st.db.count_vision_logs().unwrap_or(0);
     let onnx_status = onnx_engine::probe_onnx_runtime_status(&st.cfg);
     Json(json!({
         "status": "ok",
@@ -372,6 +377,9 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "onnx_model_path": onnx_status.model_path,
         "onnx_status_api": "/api/v1/vision/onnx/status",
         "onnx_decode_test_api": "/api/v1/vision/onnx/decode-test",
+        "vision_history_api": "/api/v1/vision/history",
+        "vision_calibration_api": "/api/v1/vision/calibration",
+        "vision_analytics_scale": "Horsfall-Barratt (1945) 1-12 + cultivar yield calibration",
         "onnx_feature_compiled": onnx_status.compiled_with_onnx_feature,
         "onnx_coreml_compiled": onnx_status.compiled_with_coreml_feature,
         "onnx_execution_provider": onnx_status.execution_provider_active,
@@ -383,7 +391,8 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "audit_logs_count": audit_logs_count,
         "spray_plans_count": spray_plans_count,
         "edge_nodes_count": edge_nodes_count,
-        "mcp_tools_count": 33,
+        "vision_logs_count": vision_logs_count,
+        "mcp_tools_count": 35,
         "mcp_transports": ["stdio (--mcp-stdio)", "streamable-http (POST /mcp)"],
         "default_coordinates": {"lat": st.cfg.default_lat, "lon": st.cfg.default_lon, "altitude_m": st.cfg.default_altitude_m}
     }))
@@ -1105,14 +1114,46 @@ struct VisionQuery {
     conf: Option<f32>,
     #[serde(default)]
     iou: Option<f32>,
+    #[serde(default)]
+    plants_in_frame: Option<f64>,
+    #[serde(default)]
+    occlusion_factor: Option<f64>,
+    #[serde(default)]
+    plants_per_ha: Option<f64>,
+    #[serde(default)]
+    unit_weight_g: Option<f64>,
 }
 fn def_mode() -> String { "clusters_3d".into() }
+
+#[derive(Deserialize)]
+struct VisionHistoryQuery {
+    parcel_id: Option<String>,
+    property_id: Option<String>,
+    #[serde(default = "def_vision_history_limit")]
+    limit: usize,
+}
+fn def_vision_history_limit() -> usize { 60 }
 
 async fn vision_analyze(
     State(st): State<AppState>,
     Query(q): Query<VisionQuery>,
     body: Bytes,
 ) -> Result<Json<Value>, ApiErr> {
+    let parcel = st
+        .db
+        .get_parcel(&q.parcel_id)
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{}' nao encontrada.", q.parcel_id)))?;
+
+    let overrides = vision_analytics::VisionCalibrationOverrides {
+        plants_in_frame: q.plants_in_frame,
+        occlusion_factor: q.occlusion_factor,
+        plants_per_ha: q.plants_per_ha,
+        unit_weight_g: q.unit_weight_g,
+    };
+    vision_analytics::validate_calibration_overrides(&overrides)
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+
     st.metrics.inc_vision();
     let img_bytes = if !body.is_empty() && !q.use_sample {
         body.to_vec()
@@ -1143,6 +1184,15 @@ async fn vision_analyze(
     }
 
     let mut res = outcome.payload;
+    let analytics = vision_analytics::compute_analytics_from_vision_payload(
+        &parcel,
+        &res,
+        outcome.onnx_used,
+        &overrides,
+    )
+    .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    st.metrics.inc_vision_analytics();
+
     let clusters = res.get("clusters_or_fruits_detected").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
     let lesion_pct = res
         .get("coverage_pct")
@@ -1156,11 +1206,39 @@ async fn vision_analyze(
         .unwrap_or("rust_native")
         .to_string();
 
-    if let Ok(log_id) = st.db.log_vision(&q.parcel_id, &engine, clusters, lesion_pct, elapsed_ms) {
+    if let Ok(log_id) = st.db.log_vision_enriched(
+        &q.parcel_id,
+        &engine,
+        clusters,
+        lesion_pct,
+        elapsed_ms,
+        &outcome.execution_provider,
+        &analytics,
+    ) {
         if let Some(obj) = res.as_object_mut() {
             obj.insert("log_id".into(), json!(log_id));
             obj.insert("onnx_model_loaded".into(), json!(st.cfg.onnx_model_path.exists()));
+            obj.insert(
+                "agronomic_analytics".into(),
+                serde_json::to_value(&analytics).unwrap_or_else(|_| json!({})),
+            );
         }
+        st.events.publish(
+            "vision_inspection",
+            json!({
+                "log_id": log_id,
+                "parcel_id": q.parcel_id,
+                "cultivar": parcel.cultivar,
+                "estimated_yield_t_ha": analytics.yield_estimate.estimated_yield_t_ha,
+                "horsfall_barratt_grade": analytics.foliar_severity.grade,
+                "severity_class": analytics.foliar_severity.severity_class
+            }),
+        );
+    } else if let Some(obj) = res.as_object_mut() {
+        obj.insert(
+            "agronomic_analytics".into(),
+            serde_json::to_value(&analytics).unwrap_or_else(|_| json!({})),
+        );
     }
     Ok(Json(res))
 }
@@ -1170,6 +1248,21 @@ async fn vision_annotate(
     Query(q): Query<VisionQuery>,
     body: Bytes,
 ) -> Result<Response, ApiErr> {
+    let parcel = st
+        .db
+        .get_parcel(&q.parcel_id)
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{}' nao encontrada.", q.parcel_id)))?;
+
+    let overrides = vision_analytics::VisionCalibrationOverrides {
+        plants_in_frame: q.plants_in_frame,
+        occlusion_factor: q.occlusion_factor,
+        plants_per_ha: q.plants_per_ha,
+        unit_weight_g: q.unit_weight_g,
+    };
+    vision_analytics::validate_calibration_overrides(&overrides)
+        .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+
     st.metrics.inc_vision();
     let img_bytes = if !body.is_empty() && !q.use_sample {
         body.to_vec()
@@ -1194,6 +1287,15 @@ async fn vision_annotate(
     }
 
     let analysis = &outcome.payload;
+    let analytics = vision_analytics::compute_analytics_from_vision_payload(
+        &parcel,
+        analysis,
+        outcome.onnx_used,
+        &overrides,
+    )
+    .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+    st.metrics.inc_vision_analytics();
+
     let clusters = analysis.get("clusters_or_fruits_detected").and_then(|v| v.as_u64()).unwrap_or(0);
     let lesions = analysis.get("lesion_spots_detected").and_then(|v| v.as_u64()).unwrap_or(0);
     let lesion_pct = analysis
@@ -1207,7 +1309,15 @@ async fn vision_annotate(
     } else {
         "rust_native_annotate_png"
     };
-    let _ = st.db.log_vision(&q.parcel_id, log_engine, clusters as usize, lesion_pct, elapsed_ms);
+    let _ = st.db.log_vision_enriched(
+        &q.parcel_id,
+        log_engine,
+        clusters as usize,
+        lesion_pct,
+        elapsed_ms,
+        &outcome.execution_provider,
+        &analytics,
+    );
 
     let mut resp = (StatusCode::OK, [(header::CONTENT_TYPE, "image/png")], png_bytes).into_response();
     if let Ok(v) = HeaderValue::from_str(&clusters.to_string()) {
@@ -1219,7 +1329,110 @@ async fn vision_annotate(
     if let Ok(v) = HeaderValue::from_str(&outcome.execution_provider) {
         resp.headers_mut().insert("X-Vision-Backend", v);
     }
+    if let Ok(v) = HeaderValue::from_str(&format!("{:.2}", analytics.yield_estimate.estimated_yield_t_ha)) {
+        resp.headers_mut().insert("X-Yield-Est-T-Ha", v);
+    }
+    if let Ok(v) = HeaderValue::from_str(&analytics.foliar_severity.grade.to_string()) {
+        resp.headers_mut().insert("X-HB-Grade", v);
+    }
     Ok(resp)
+}
+
+async fn vision_history(
+    State(st): State<AppState>,
+    Query(q): Query<VisionHistoryQuery>,
+) -> Result<Json<Value>, ApiErr> {
+    if q.limit == 0 || q.limit > 500 {
+        return Err(err_resp(
+            StatusCode::BAD_REQUEST,
+            "Parametro limit deve estar entre 1 e 500.",
+        ));
+    }
+
+    let parcel_filter = q
+        .parcel_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    let property_filter = q
+        .property_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+
+    if let Some(ref pid) = parcel_filter {
+        if st
+            .db
+            .get_parcel(pid)
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
+            .is_none()
+        {
+            return Err(err_resp(
+                StatusCode::NOT_FOUND,
+                format!("Parcela '{}' nao encontrada.", pid),
+            ));
+        }
+    }
+
+    if let Some(ref prop_id) = property_filter {
+        if st
+            .db
+            .get_property(prop_id)
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
+            .is_none()
+        {
+            return Err(err_resp(
+                StatusCode::NOT_FOUND,
+                format!("Propriedade '{}' nao encontrada.", prop_id),
+            ));
+        }
+    }
+
+    let parcels = st
+        .db
+        .list_parcels_by_property(property_filter.as_deref())
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let mut logs = st
+        .db
+        .list_vision_logs_filtered(parcel_filter.as_deref(), q.limit)
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    if property_filter.is_some() {
+        let allowed: std::collections::HashSet<&str> = parcels.iter().map(|p| p.id.as_str()).collect();
+        logs.retain(|l| allowed.contains(l.parcel_id.as_str()));
+    }
+
+    st.metrics.inc_vision_history();
+    let report = vision_analytics::build_vision_history_report(
+        logs,
+        &parcels,
+        parcel_filter,
+        property_filter,
+        q.limit,
+    );
+    Ok(Json(serde_json::to_value(report).unwrap_or_else(|_| json!({}))))
+}
+
+async fn vision_calibration() -> Json<Value> {
+    Json(json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "cultivar_profiles": vision_analytics::cultivar_calibration_catalog(),
+        "horsfall_barratt_scale": vision_analytics::horsfall_barratt_scale_table(),
+        "training_system_factors": [
+            {"system": "Espaldeira vertical (VSP)", "density_multiplier": 1.00, "occlusion_multiplier": 1.00},
+            {"system": "Latada / Pergola", "density_multiplier": 0.70, "occlusion_multiplier": 0.92},
+            {"system": "Lira / Sistema Y", "density_multiplier": 0.90, "occlusion_multiplier": 1.08},
+            {"system": "Lider central adensado", "density_multiplier": 1.00, "occlusion_multiplier": 1.00}
+        ],
+        "formulas": {
+            "clusters_per_plant": "(detected_units / plants_in_frame) * effective_occlusion_factor",
+            "kg_per_plant": "(clusters_per_plant * avg_unit_weight_g) / 1000",
+            "estimated_yield_t_ha": "(kg_per_plant * plants_per_ha) / 1000",
+            "canopy_severity_pct": "100 * foliar_lesions_pct / (foliar_lesions_pct + green_canopy_pct)"
+        }
+    }))
 }
 
 async fn vision_onnx_status(State(st): State<AppState>) -> Json<Value> {

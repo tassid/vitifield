@@ -353,7 +353,36 @@ pub struct VisionLogOut {
     pub clusters_detected: i64,
     pub lesion_pct: f64,
     pub elapsed_ms: f64,
+    #[serde(default)]
+    pub cultivar: String,
+    #[serde(default = "default_plants_in_frame")]
+    pub plants_in_frame: f64,
+    #[serde(default)]
+    pub clusters_per_plant: f64,
+    #[serde(default)]
+    pub kg_per_plant: f64,
+    #[serde(default)]
+    pub estimated_yield_t_ha: f64,
+    #[serde(default)]
+    pub canopy_severity_pct: f64,
+    #[serde(default = "default_hb_grade")]
+    pub horsfall_barratt_grade: u8,
+    #[serde(default = "default_hb_label")]
+    pub horsfall_barratt_label: String,
+    #[serde(default = "default_severity_class")]
+    pub severity_class: String,
+    #[serde(default)]
+    pub canopy_coverage_pct: f64,
+    #[serde(default)]
+    pub lesion_spots_detected: i64,
+    #[serde(default)]
+    pub execution_provider: String,
 }
+
+fn default_plants_in_frame() -> f64 { 1.0 }
+fn default_hb_grade() -> u8 { 1 }
+fn default_hb_label() -> String { "0% (Sadio)".into() }
+fn default_severity_class() -> String { "sadio".into() }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PostgisCheckRequest {

@@ -10,7 +10,7 @@ use crate::models::{
 };
 use crate::services::{
     alerts, backup, economics, edge, geo, governance, lorawan, meteo, onnx_engine, prescription,
-    report, satellite, season, security, spray, vitigeoss,
+    report, satellite, season, security, spray, vision, vision_analytics, vitigeoss,
 };
 use crate::storage::{snapshot::ExportStateOptions, StorageManager};
 
@@ -405,7 +405,7 @@ pub fn list_tools_schema() -> Value {
             },
             {
                 "name": "perguntar_copiloto_agronomico",
-                "description": "Envia uma pergunta agronomica simples ou composta ao Copiloto IA ReAct Multi-Ferramenta (Ollama Apple Silicon, OpenAI-compativel ou Router Local aterrado nas 33 ferramentas MCP), retornando resposta, passos ReAct encadeados, cartoes de evidencias estruturados e veredito operacional.",
+                "description": "Envia uma pergunta agronomica simples ou composta ao Copiloto IA ReAct Multi-Ferramenta (Ollama Apple Silicon, OpenAI-compativel ou Router Local aterrado nas 35 ferramentas MCP), retornando resposta, passos ReAct encadeados, cartoes de evidencias estruturados e veredito operacional.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -429,6 +429,37 @@ pub fn list_tools_schema() -> Value {
                         "parcel_id": {"type": "string", "default": "p2"},
                         "conf_threshold": {"type": "number", "minimum": 0.01, "maximum": 0.99},
                         "iou_threshold": {"type": "number", "minimum": 0.05, "maximum": 0.95}
+                    }
+                }
+            },
+            {
+                "name": "analisar_produtividade_e_severidade_visao",
+                "description": "Converte deteccoes de visao computacional (imagem sintetica da parcela ou contagens informadas) em estimativa agronomica de produtividade (cachos ou frutos/planta, kg/planta e t/ha calibrado por cultivar) e severidade foliar na escala Horsfall-Barratt (graus 1 a 12), com opcao de persistir no historico.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "parcel_id": {"type": "string", "default": "p2"},
+                        "detected_units": {"type": "integer", "minimum": 0},
+                        "lesion_spots_detected": {"type": "integer", "minimum": 0},
+                        "image_lesion_coverage_pct": {"type": "number", "minimum": 0, "maximum": 100},
+                        "green_canopy_coverage_pct": {"type": "number", "minimum": 0, "maximum": 100},
+                        "plants_in_frame": {"type": "number", "minimum": 0.1, "maximum": 50.0, "default": 1.0},
+                        "occlusion_factor": {"type": "number", "minimum": 1.0, "maximum": 5.0},
+                        "plants_per_ha": {"type": "number", "minimum": 200, "maximum": 15000},
+                        "unit_weight_g": {"type": "number", "minimum": 20, "maximum": 1200},
+                        "persist_log": {"type": "boolean", "default": false}
+                    }
+                }
+            },
+            {
+                "name": "historico_comparativo_visao",
+                "description": "Consulta o historico temporal de inspecoes de visao computacional por parcela ou propriedade, retornando tendencias de produtividade estimada (t/ha), evolucao na escala Horsfall-Barratt (1-12), sparklines e ranking comparativo entre talhoes.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "parcel_id": {"type": "string"},
+                        "property_id": {"type": "string"},
+                        "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 60}
                     }
                 }
             }
@@ -1029,6 +1060,148 @@ pub(crate) async fn execute_tool(
                 "status": status,
                 "decode_self_test": decode_self_test
             }))
+        }
+        "analisar_produtividade_e_severidade_visao" => {
+            let parcel_id = args
+                .get("parcel_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("p2");
+            let parcel = db
+                .get_parcel(parcel_id)?
+                .ok_or_else(|| format!("Parcela '{parcel_id}' nao encontrada."))?;
+            let overrides = vision_analytics::VisionCalibrationOverrides {
+                plants_in_frame: args.get("plants_in_frame").and_then(|v| v.as_f64()),
+                occlusion_factor: args.get("occlusion_factor").and_then(|v| v.as_f64()),
+                plants_per_ha: args.get("plants_per_ha").and_then(|v| v.as_f64()),
+                unit_weight_g: args.get("unit_weight_g").and_then(|v| v.as_f64()),
+            };
+            let persist_log = args
+                .get("persist_log")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+
+            let (analytics, engine_label, provider_label, elapsed_ms) =
+                if let Some(units) = args.get("detected_units").and_then(|v| v.as_u64()) {
+                    let lesion_spots = args
+                        .get("lesion_spots_detected")
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0) as usize;
+                    let img_lesion = args
+                        .get("image_lesion_coverage_pct")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.0);
+                    let canopy = args
+                        .get("green_canopy_coverage_pct")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(35.0);
+                    let an = vision_analytics::compute_vision_agronomic_analytics(
+                        &parcel,
+                        units as usize,
+                        lesion_spots,
+                        img_lesion,
+                        canopy,
+                        0.87,
+                        false,
+                        &overrides,
+                    )?;
+                    (an, "mcp_direct_calibration".to_string(), "mcp_calibration".to_string(), 0.05)
+                } else {
+                    let sample = vision::generate_sample_vineyard_png();
+                    let outcome = onnx_engine::analyze_with_onnx_or_fallback(
+                        &sample,
+                        parcel_id,
+                        "clusters_3d",
+                        cfg,
+                        None,
+                        None,
+                    )?;
+                    let an = vision_analytics::compute_analytics_from_vision_payload(
+                        &parcel,
+                        &outcome.payload,
+                        outcome.onnx_used,
+                        &overrides,
+                    )?;
+                    let eng = outcome
+                        .payload
+                        .get("engine")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("rust_native")
+                        .to_string();
+                    let ms = outcome
+                        .payload
+                        .get("elapsed_ms")
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.0);
+                    (an, eng, outcome.execution_provider, ms)
+                };
+
+            let log_id = if persist_log {
+                Some(db.log_vision_enriched(
+                    parcel_id,
+                    &engine_label,
+                    analytics.yield_estimate.detected_units,
+                    analytics.foliar_severity.image_lesion_coverage_pct,
+                    elapsed_ms,
+                    &provider_label,
+                    &analytics,
+                )?)
+            } else {
+                None
+            };
+
+            Ok(json!({
+                "parcel_id": parcel.id,
+                "parcel_code": parcel.code,
+                "cultivar": parcel.cultivar,
+                "engine": engine_label,
+                "log_id": log_id,
+                "agronomic_analytics": analytics
+            }))
+        }
+        "historico_comparativo_visao" => {
+            let parcel_filter = args
+                .get("parcel_id")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string);
+            let property_filter = args
+                .get("property_id")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string);
+            let limit = args
+                .get("limit")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(60)
+                .clamp(1, 500) as usize;
+
+            if let Some(ref pid) = parcel_filter {
+                if db.get_parcel(pid)?.is_none() {
+                    return Err(format!("Parcela '{pid}' nao encontrada."));
+                }
+            }
+            if let Some(ref prop_id) = property_filter {
+                if db.get_property(prop_id)?.is_none() {
+                    return Err(format!("Propriedade '{prop_id}' nao encontrada."));
+                }
+            }
+
+            let parcels = db.list_parcels_by_property(property_filter.as_deref())?;
+            let mut logs = db.list_vision_logs_filtered(parcel_filter.as_deref(), limit)?;
+            if property_filter.is_some() {
+                let allowed: std::collections::HashSet<&str> = parcels.iter().map(|p| p.id.as_str()).collect();
+                logs.retain(|l| allowed.contains(l.parcel_id.as_str()));
+            }
+            let report = vision_analytics::build_vision_history_report(
+                logs,
+                &parcels,
+                parcel_filter,
+                property_filter,
+                limit,
+            );
+            Ok(serde_json::to_value(report).map_err(|e| e.to_string())?)
         }
         other => Err(format!("Ferramenta MCP desconhecida: '{other}'.")),
     }

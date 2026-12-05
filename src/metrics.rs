@@ -22,6 +22,8 @@ pub struct AppMetrics {
     pub vision_onnx_inferences_total: Arc<AtomicU64>,
     pub vision_fallback_inferences_total: Arc<AtomicU64>,
     pub vision_yolov8_decodes_total: Arc<AtomicU64>,
+    pub vision_analytics_computed_total: Arc<AtomicU64>,
+    pub vision_history_queries_total: Arc<AtomicU64>,
 }
 
 impl AppMetrics {
@@ -45,6 +47,8 @@ impl AppMetrics {
             vision_onnx_inferences_total: Arc::new(AtomicU64::new(0)),
             vision_fallback_inferences_total: Arc::new(AtomicU64::new(0)),
             vision_yolov8_decodes_total: Arc::new(AtomicU64::new(0)),
+            vision_analytics_computed_total: Arc::new(AtomicU64::new(0)),
+            vision_history_queries_total: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -99,6 +103,12 @@ impl AppMetrics {
     pub fn inc_vision_yolov8_decode(&self) {
         self.vision_yolov8_decodes_total.fetch_add(1, Ordering::Relaxed);
     }
+    pub fn inc_vision_analytics(&self) {
+        self.vision_analytics_computed_total.fetch_add(1, Ordering::Relaxed);
+    }
+    pub fn inc_vision_history(&self) {
+        self.vision_history_queries_total.fetch_add(1, Ordering::Relaxed);
+    }
 
     #[allow(clippy::too_many_arguments)]
     pub fn render_prometheus(
@@ -111,6 +121,7 @@ impl AppMetrics {
         audit_logs_count: usize,
         spray_plans_saved: usize,
         edge_nodes_count: usize,
+        vision_logs_count: usize,
         active_backend: &str,
         postgis_configured: bool,
         onnx_model_present: bool,
@@ -173,6 +184,12 @@ impl AppMetrics {
                 "# HELP vitifield_vision_yolov8_decodes_total Total de decodificacoes de tensores YOLOv8 (unletterbox + NMS IoU).\n",
                 "# TYPE vitifield_vision_yolov8_decodes_total counter\n",
                 "vitifield_vision_yolov8_decodes_total {}\n",
+                "# HELP vitifield_vision_analytics_computed_total Total de calculos agronomicos de produtividade e escala Horsfall-Barratt executados.\n",
+                "# TYPE vitifield_vision_analytics_computed_total counter\n",
+                "vitifield_vision_analytics_computed_total {}\n",
+                "# HELP vitifield_vision_history_queries_total Total de consultas ao historico temporal comparativo de visao computacional.\n",
+                "# TYPE vitifield_vision_history_queries_total counter\n",
+                "vitifield_vision_history_queries_total {}\n",
                 "# HELP vitifield_onnx_engine_info Metadados do motor neural ONNX Runtime e suporte CoreML compilados.\n",
                 "# TYPE vitifield_onnx_engine_info gauge\n",
                 "vitifield_onnx_engine_info{{feature_onnx=\"{}\",feature_coreml=\"{}\",model_present=\"{}\",model_valid=\"{}\"}} 1\n",
@@ -205,7 +222,10 @@ impl AppMetrics {
                 "vitifield_spray_plans_saved {}\n",
                 "# HELP vitifield_edge_nodes_total Numero de nos Hardware Edge (LoRaWAN AU915 / MQTT) monitorados.\n",
                 "# TYPE vitifield_edge_nodes_total gauge\n",
-                "vitifield_edge_nodes_total {}\n"
+                "vitifield_edge_nodes_total {}\n",
+                "# HELP vitifield_vision_logs_total Numero total de inspecoes de visao computacional armazenadas no historico.\n",
+                "# TYPE vitifield_vision_logs_total gauge\n",
+                "vitifield_vision_logs_total {}\n"
             ),
             uptime_s,
             self.http_requests_total.load(Ordering::Relaxed),
@@ -225,6 +245,8 @@ impl AppMetrics {
             self.vision_onnx_inferences_total.load(Ordering::Relaxed),
             self.vision_fallback_inferences_total.load(Ordering::Relaxed),
             self.vision_yolov8_decodes_total.load(Ordering::Relaxed),
+            self.vision_analytics_computed_total.load(Ordering::Relaxed),
+            self.vision_history_queries_total.load(Ordering::Relaxed),
             cfg!(feature = "onnx"),
             cfg!(feature = "onnx-coreml"),
             onnx_model_present,
@@ -239,7 +261,8 @@ impl AppMetrics {
             active_iot_keys,
             audit_logs_count,
             spray_plans_saved,
-            edge_nodes_count
+            edge_nodes_count,
+            vision_logs_count
         )
     }
 }

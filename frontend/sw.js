@@ -1,14 +1,14 @@
 /* ==========================================================================
-   VitiField Pro v6.3 — Service Worker PWA (Offline no Vinhedo / Pomar)
+   VitiField Pro v6.4 — Service Worker PWA (Offline no Vinhedo / Pomar)
    - Cache-first para casca estática (/, /styles.css, /app.js, /manifest.json, /icon.svg)
-   - Network-first com fallback em cache para /api/v1/properties, /api/v1/parcels, /api/v1/meteo/season-chill, /api/v1/spray/windows e /api/v1/iot/edge/nodes
+   - Network-first com fallback em cache para /api/v1/properties, /api/v1/parcels, /api/v1/meteo/season-chill, /api/v1/spray/windows, /api/v1/iot/edge/nodes e /api/v1/vision/history
    - Nunca intercepta ou armazena em cache /api/v1/events/stream (SSE), /metrics, /api/v1/copilot/*, /api/v1/ai/*, /api/v1/vision/onnx/* ou /api/v1/admin/*
    ========================================================================== */
 
 "use strict";
 
-const STATIC_CACHE = "vitifield-shell-v6.3";
-const DATA_CACHE = "vitifield-data-v6.3";
+const STATIC_CACHE = "vitifield-shell-v6.4";
+const DATA_CACHE = "vitifield-data-v6.4";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -66,7 +66,8 @@ self.addEventListener("fetch", (event) => {
     url.pathname === "/api/v1/parcels" ||
     url.pathname === "/api/v1/meteo/season-chill" ||
     url.pathname === "/api/v1/spray/windows" ||
-    url.pathname === "/api/v1/iot/edge/nodes"
+    url.pathname === "/api/v1/iot/edge/nodes" ||
+    url.pathname === "/api/v1/vision/history"
   ) {
     event.respondWith(
       fetch(req)
