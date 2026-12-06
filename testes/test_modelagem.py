@@ -46,3 +46,19 @@ def test_fontes_complementares():
     assert rs["r_uva_industrializada_mil_t_x_ibge_rs_mil_t"] > 0.9
     t, ri = F.comparar_inmet(d)
     assert ri["r_mediana"] > 0.8 and ri["horas_frio_metodo_r"] > 0.9
+
+
+def test_bagas_por_cacho():
+    """Ligação entre as partes: o tamanho da caixa prevê as bagas visíveis (precisa do WGISD baixado)."""
+    import json
+    import pytest
+    import bagas_por_cacho as B
+    if not (B.WGISD / "contrib" / "berries").exists():
+        r = json.loads((B.RES / "bagas_por_cacho.json").read_text(encoding="utf-8"))
+        assert r["teste_por_cacho_r"] > 0.7 and r["deteccao_por_foto_r"] > 0.7
+        pytest.skip("WGISD não baixado; conferido só o resultado salvo")
+    d = B.tabela_caixas()
+    assert len(d) == 4385
+    coef = B.ajustar(d)
+    te = d[d.divisao == "test"]
+    assert np.corrcoef(B.prever(coef, te.area_pct), te.bagas)[0, 1] > 0.7

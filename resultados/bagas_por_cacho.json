@@ -1,0 +1,23 @@
+{
+ "caixas": 4385,
+ "caixas_teste": 848,
+ "bagas_por_cacho_mediana": {
+  "Chardonnay": 34.5,
+  "Cabernet Franc": 51.5,
+  "Cabernet Sauvignon": 48.5,
+  "Sauvignon Blanc": 34.0,
+  "Syrah": 44.0
+ },
+ "coef_log_log": {
+  "intercepto": 3.639890391045565,
+  "inclinacao": 0.6102925745260459
+ },
+ "spearman_area_bagas_todas": 0.7943140706989501,
+ "teste_por_cacho_r": 0.7795449891224651,
+ "teste_por_cacho_erro_pct": 32.117973525395406,
+ "deteccao_por_foto_r": 0.7464590403952299,
+ "deteccao_por_foto_erro_pct": 28.02200931658642,
+ "deteccao_por_foto_vies_pct": 20.38070348080402,
+ "contagem_de_cachos_x_bagas_r": 0.8019832570122772,
+ "fotos_teste": 58
+}

@@ -23,6 +23,7 @@ notebooks/
   06_deteccao_cachos_yolo26.ipynb              Parte 2, etapas 1 a 6
   07_agrupamento_e_classificacao.ipynb         Parte 1, complemento: k-means e classificação da safra
   08_fontes_complementares.ipynb               Parte 1, conferência com Cadastro Vitícola, SISDEVIN e INMET
+  09_ligacao_bagas_por_cacho.ipynb             ligação entre as partes: bagas por cacho a partir das caixas do YOLO26n
 src/
   coleta_dados.py     baixa IBGE, coordenadas e clima (Open-Meteo)
   atributos.py        calcula os 18 índices agroclimáticos por fase do ciclo
@@ -30,6 +31,7 @@ src/
   yolo_wgisd.py       prepara o WGISD, treina e avalia o YOLO26
   comparar_tamanhos_yolo.py  compara os cinco tamanhos do YOLO26 (tabelas e figuras)
   fontes_complementares.py   confere alvo, clima e modelo com Cadastro Vitícola, SISDEVIN e INMET
+  bagas_por_cacho.py         estima as bagas por cacho a partir das caixas (ligação entre as partes)
 dados/                dados brutos e tabela analítica (Parte 1); experimentos_yolo26/ com os cinco tamanhos
 modelos/              pesos do YOLO26n treinado no WGISD
 resultados/           tabelas CSV, métricas e modelos treinados
@@ -61,6 +63,14 @@ jupyter notebook notebooks/
 Rode os notebooks na ordem. Os dados da Parte 1 já estão em `dados/`, então nada é baixado de novo. O notebook 06 clona o WGISD
 (cerca de 2,7 GB) em `dados/wgisd` na primeira execução e usa os pesos de `modelos/`; para treinar o YOLO26 de novo, mude `TREINAR = True`
 (precisa de GPU; no Google Colab gratuito leva cerca de 20 minutos). A semente aleatória é fixa (42).
+
+## Como as duas partes se ligam
+
+A Parte 1 mostra que a chuva na floração é o fator climático que mais derruba o rendimento; o mecanismo é o desavinho, cachos
+com menos bagas. O notebook 09 testa se a câmera da Parte 2 mede essa variável, com as bagas marcadas uma a uma no WGISD: o
+tamanho da caixa prevê as bagas visíveis no cacho (r = 0,78 no teste) e, partindo só das caixas do YOLO26n, as bagas
+estimadas por foto têm correlação de 0,75 com as marcadas. Transformar bagas em quilos exige pesagem da colheita e fica
+como trabalho futuro.
 
 ## Fontes complementares
 
