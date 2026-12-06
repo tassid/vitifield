@@ -120,6 +120,11 @@ def figura(tab: pd.DataFrame, res: dict) -> Path:
     cores = ["#2C6E49" if v > 0 else "#A23B3B" for v in tab["Ganho (%)"]]
     ax.barh(tab.index[::-1], tab["Ganho (%)"][::-1], color=cores[::-1])
     ax.axvline(0, color="#333", lw=0.8)
+    piso = -40   # Sant'Ana do Livramento passa muito disso: corta a barra e escreve o valor
+    ax.set_xlim(piso - 2, max(45, tab["Ganho (%)"].max() + 5))
+    for i, (nome, v) in enumerate(tab["Ganho (%)"][::-1].items()):
+        if v < piso:
+            ax.text(piso + 1, i, f"{v:.0f}%", va="center", ha="left", fontsize=8, color="white", fontweight="bold")
     ax.set_xlabel("Redução do RMSE em relação à média do município (%)")
     ax.set_title(f"Lasso com cada município fora do ajuste: ganha da média em "
                  f"{res['Lasso_municipios_que_ganham_da_media']} de {res['n_municipios']}", fontsize=11)
