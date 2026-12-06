@@ -8,7 +8,7 @@ from streamlit.testing.v1 import AppTest
 
 from conftest import RAIZ
 
-PAGINAS = sorted((RAIZ / "plataforma" / "pages").glob("*.py"))
+PAGINAS = sorted((RAIZ / "plataforma" / "paginas").glob("*.py"))
 TEM_YOLO = importlib.util.find_spec("ultralytics") is not None
 
 
@@ -27,7 +27,7 @@ def test_app_com_menu():
 
 
 def test_floracao_chuvosa_reduz_rendimento():
-    at = AppTest.from_file(str(RAIZ / "plataforma" / "pages" / "2_Simulador_de_safra.py"), default_timeout=300).run()
+    at = AppTest.from_file(str(RAIZ / "plataforma" / "paginas" / "2_Simulador_de_safra.py"), default_timeout=300).run()
     real = float(at.metric[0].value.split()[0].replace(",", "."))
     at.selectbox[2].set_value("Floração chuvosa").run()
     chuvosa = float(at.metric[0].value.split()[0].replace(",", "."))

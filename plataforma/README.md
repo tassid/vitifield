@@ -12,6 +12,10 @@ Plataforma do projeto final, feita em Python com Streamlit. Ela junta os modelos
 | Grupos e classes | Grupos de municípios (k-means) e classificação da safra em abaixo, normal ou acima |
 | Sobre | Dados, métodos, limitações e link do código |
 
+![Simulador de safra](capturas/simulador.png)
+
+![Contagem de cachos](capturas/contagem.png)
+
 ## Como rodar
 
 No Windows, dê dois cliques em `plataforma/rodar_plataforma.bat` (no Linux ou Mac, `plataforma/rodar_plataforma.sh`). Na primeira
