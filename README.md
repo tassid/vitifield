@@ -27,7 +27,8 @@ src/
   atributos.py        calcula os 18 índices agroclimáticos por fase do ciclo
   modelagem.py        pipelines, modelos, métricas e testes estatísticos
   yolo_wgisd.py       prepara o WGISD, treina e avalia o YOLO26
-dados/                dados brutos e tabela analítica (Parte 1)
+  comparar_tamanhos_yolo.py  compara os cinco tamanhos do YOLO26 (tabelas e figuras)
+dados/                dados brutos e tabela analítica (Parte 1); experimentos_yolo26/ com os cinco tamanhos
 modelos/              pesos do YOLO26n treinado no WGISD
 resultados/           tabelas CSV, métricas e modelos treinados
 figuras/              figuras usadas no relatório e na apresentação
@@ -58,6 +59,15 @@ jupyter notebook notebooks/
 Rode os notebooks na ordem. Os dados da Parte 1 já estão em `dados/`, então nada é baixado de novo. O notebook 06 clona o WGISD
 (cerca de 2,7 GB) em `dados/wgisd` na primeira execução e usa os pesos de `modelos/`; para treinar o YOLO26 de novo, mude `TREINAR = True`
 (precisa de GPU; no Google Colab gratuito leva cerca de 20 minutos). A semente aleatória é fixa (42).
+
+## Tamanhos do YOLO26
+
+Os cinco tamanhos do YOLO26 (n, s, m, l e x) foram treinados por Sandro Luis de Araujo Junior numa RTX 4090, com 300 épocas,
+hiperparâmetros padrão e validação separada por cultivar e por grupo de fotos em sequência. O protocolo e os resultados estão em
+`dados/experimentos_yolo26/`; `python src/comparar_tamanhos_yolo.py` gera `resultados/yolo26_tamanhos*.csv` e as figuras
+`06_tamanhos_*.png`. No teste, o AP@0,5 foi de 0,85 a 0,88 entre os tamanhos (o YOLO26m foi o maior), e o YOLO26n ajustado deste
+trabalho chegou a 0,87 com 80 épocas. As redes maiores ajustam melhor a caixa (mAP@0,5:0,95 de 0,54 no n para 0,58 no x), mas para
+contar cachos o ganho é pequeno, por isso a plataforma usa o n.
 
 ## Fontes
 
