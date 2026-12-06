@@ -102,3 +102,54 @@ def contribuicoes(modelo, linha: pd.DataFrame, base: pd.DataFrame) -> pd.Series:
 def detector():
     from ultralytics import YOLO
     return YOLO(str(MODELOS / "yolo26n_wgisd_best.pt"))
+
+
+CLASSES = ["abaixo", "normal", "acima"]
+
+
+@st.cache_resource
+def classificador_producao():
+    """Regressão logística (C = 1, escolhida na validação do notebook 07) reajustada com todas as safras.
+
+    Classe da safra: anomalia em relação à média do município, com limiares nos tercis de todas as safras.
+    Devolve o modelo e os limiares (em % de anomalia)."""
+    from sklearn.impute import SimpleImputer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    d = tabela().copy()
+    d["anomalia"] = 100 * (d.rend_t_ha / d.groupby("cod_ibge").rend_t_ha.transform("mean") - 1)
+    q1, q2 = np.quantile(d.anomalia, [1 / 3, 2 / 3])
+    y = np.where(d.anomalia < q1, "abaixo", np.where(d.anomalia > q2, "acima", "normal"))
+    clf = Pipeline([("imputacao", SimpleImputer(strategy="median")), ("padronizacao", StandardScaler()),
+                    ("modelo", LogisticRegression(C=1.0, max_iter=5000))])
+    clf.fit(d[A.CLIMATICOS + ["ano"]], y)
+    return clf, (float(q1), float(q2))
+
+
+def probabilidades(clf, linha: pd.DataFrame) -> pd.Series:
+    p = clf.predict_proba(linha[A.CLIMATICOS + ["ano"]])[0]
+    return pd.Series(p, index=clf.classes_).reindex(CLASSES)
+
+
+# cenários prontos: (descrição, {atributo: (operação, valor)}); "x" multiplica, "+" soma
+CENARIOS = {
+    "Clima real da safra": ("o clima observado na safra de partida", {}),
+    "Floração chuvosa": ("50% mais chuva e 10% menos radiação de setembro a novembro",
+                         {"chuva_pri": ("x", 1.5), "rad_pri": ("x", 0.9)}),
+    "Floração seca e ensolarada": ("40% menos chuva e 8% mais radiação de setembro a novembro",
+                                   {"chuva_pri": ("x", 0.6), "rad_pri": ("x", 1.08)}),
+    "Geada tardia": ("3 dias a mais com mínima até 2 °C na floração", {"geada_pri": ("+", 3)}),
+    "Colheita chuvosa": ("o dobro de chuva em março", {"chuva_col": ("x", 2.0)}),
+    "Inverno ameno": ("4 dias a menos de geada no inverno", {"geada_inv": ("+", -4)}),
+}
+
+
+def aplicar_cenario(base: pd.DataFrame, nome: str, limites: dict) -> pd.DataFrame:
+    s = base.copy()
+    for c, (op, v) in CENARIOS[nome][1].items():
+        novo = s[c] * v if op == "x" else s[c] + v
+        lo, hi = limites[c]
+        s[c] = novo.clip(lo, hi)
+    return s

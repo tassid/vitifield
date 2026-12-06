@@ -2,7 +2,11 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-import nucleo as N
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import nucleo as N  # noqa: E402
 
 N.configurar("Grupos e classes")
 st.title("🧩 Grupos de municípios e classes de safra")

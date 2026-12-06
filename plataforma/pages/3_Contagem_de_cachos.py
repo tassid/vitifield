@@ -6,7 +6,11 @@ import pandas as pd
 import streamlit as st
 from PIL import Image, ImageDraw
 
-import nucleo as N
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import nucleo as N  # noqa: E402
 
 N.configurar("Cachos")
 st.title("📷 Contagem de cachos")

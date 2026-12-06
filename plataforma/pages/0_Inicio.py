@@ -2,7 +2,11 @@
 import plotly.express as px
 import streamlit as st
 
-import nucleo as N
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import nucleo as N  # noqa: E402
 
 N.configurar("Início")
 st.title("🍇 VitiField: IA na estimativa da safra de uva")
