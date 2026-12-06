@@ -18,7 +18,7 @@ Prof. Ricardo Sobjak.
 | Fonte | O que entra | Período |
 |---|---|---|
 | IBGE, Produção Agrícola Municipal (tabela 1613) | rendimento, área e produção de uva por município | safras 2000 a 2025 |
-| Reanálise ERA5 e ERA5-Land, via Open-Meteo | temperatura, chuva, evapotranspiração, radiação e umidade diárias | mai/1999 a abr/2025 |
+| Reanálise ERA5 e ERA5-Land, via Open-Meteo | temperatura, chuva, evapotranspiração, radiação e umidade diárias | mai/1999 a nov/2026 |
 | WGISD (Santos et al., 2020) | 300 fotos de vinhedo com os cachos anotados | conjunto público |
 
 ### Métodos
@@ -26,7 +26,9 @@ Prof. Ricardo Sobjak.
    atributos estruturais. Oito regressores comparados com duas referências, treino nas safras de 2001 a 2019, teste em 2020 a 2025 e
    validação cruzada agrupada por ano. O Lasso, escolhido pela validação, errou 14,2% menos que a média do município.
 2. **Grupos e classes:** k-means dos municípios (k = 3) e classificação da safra em abaixo, normal ou acima (tercis da anomalia).
-3. **Cachos:** YOLO26n ajustado ao WGISD; AP@0,5 de 0,87 no teste oficial e erro médio de 1,7 cacho por foto.
+3. **Próximas safras:** o mesmo Lasso prevê a safra 2026 com o clima completo; um Lasso só com o clima até novembro antecipa a
+   safra 2027 antes da maturação (erro de 3,88 t/ha no teste, contra 4,37 t/ha da média do município).
+4. **Cachos:** YOLO26n ajustado ao WGISD; AP@0,5 de 0,87 no teste oficial e erro médio de 1,7 cacho por foto.
 
 ### Limitações
 1. Parte do rendimento do IBGE é estimativa arredondada de informantes, o que impõe um piso ao erro de qualquer modelo.

@@ -7,6 +7,7 @@ Plataforma do projeto final, feita em Python com Streamlit. Ela junta os modelos
 | Início | Resumo dos resultados e mapa dos 18 municípios |
 | Rendimento por município | Série observada no IBGE, previsão de cada modelo no teste (2020 a 2025) e o clima de cada safra |
 | Simulador de safra | Cenários prontos (floração chuvosa, geada tardia etc.) ou ajuste fino do clima; rendimento previsto pelo Lasso, chance de safra abaixo, normal ou acima e o efeito de cada índice |
+| Próximas safras | Previsão da safra 2026 (clima completo, ainda sem dado do IBGE) e da safra 2027 antecipada com o clima até novembro de 2026, por município, com mapa, faixa de erro e CSV |
 | Contagem de cachos | Envie fotos da fileira; o YOLO26n devolve cachos, tamanho médio e carga estimada por foto e por talhão, mapa das fotos com GPS, planilha CSV e fotos anotadas em ZIP |
 | Grupos e classes | Grupos de municípios (k-means) e classificação da safra em abaixo, normal ou acima |
 | Sobre | Dados, métodos, limitações e link do código |
@@ -28,6 +29,11 @@ O navegador abre em `http://localhost:8501`. A plataforma usa o que os notebooks
 precisa de internet para carregar o fundo do OpenStreetMap.
 
 ## Observações
+
+As previsões das próximas safras usam `dados/processados/indices_safras_recentes.json`: clima ERA5 de maio de 2025 a novembro de
+2026, com os 18 índices calculados pelas mesmas fórmulas de `src/atributos.py` (conferidas sem diferença contra as safras 2024 e 2025).
+A safra 2027 usa um Lasso só com o clima de dormência e floração, que errou 3,88 t/ha no teste, contra 4,37 t/ha da média do município.
+
 
 O simulador usa o Lasso com o alpha escolhido na validação, reajustado com todas as safras de 2001 a 2025. A página de rendimento usa
 os modelos treinados até 2019, os mesmos avaliados no relatório. As fotos de exemplo em `fotos_exemplo/` são do WGISD

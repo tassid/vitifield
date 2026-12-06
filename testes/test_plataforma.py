@@ -44,3 +44,13 @@ def test_gps_do_exif():
     lat, lon = N.gps_da_foto(Image.open(io.BytesIO(b.getvalue())))
     assert abs(lat + 29.17) < 1e-6 and abs(lon + 51.518056) < 1e-5
     assert N.gps_da_foto(Image.new("RGB", (8, 8))) is None
+
+
+def test_previsoes_recentes_coerentes():
+    import nucleo as N
+    p = N.previsoes_recentes()
+    assert len(p) == 18 and p.notna().all().all()
+    # previsões dentro da faixa já observada no conjunto
+    d = N.tabela()
+    for c in ("safra 2026 prevista (t/ha)", "safra 2027 antecipada (t/ha)"):
+        assert p[c].between(d.rend_t_ha.min(), d.rend_t_ha.max()).all()

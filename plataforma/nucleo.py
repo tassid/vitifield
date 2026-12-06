@@ -184,3 +184,45 @@ def detectar(conteudo: bytes, conf: float) -> dict:
     img = Image.open(io.BytesIO(conteudo)).convert("RGB")
     r = detector().predict(np.array(img)[:, :, ::-1], conf=conf, imgsz=640, device="cpu", verbose=False)[0]
     return {"xyxy": r.boxes.xyxy.numpy(), "xywhn": r.boxes.xywhn.numpy(), "conf": r.boxes.conf.numpy()}
+
+
+ATRIBUTOS_ANTECIPADOS = ["cod_ibge"] + M.CONJUNTOS["antecipado"]
+RMSE_TESTE = {"completo": 3.751, "antecipado": 3.877, "referência": 4.370}   # Lasso no teste 2020 a 2025 (notebook 04)
+
+
+@st.cache_resource
+def modelo_antecipado():
+    """Lasso (mesmo alpha do modelo principal) com só o clima até novembro (dormência e floração), reajustado com todas as safras."""
+    from sklearn.base import clone
+    avaliado = modelos_avaliados()[MODELO_PRINCIPAL]
+    d = tabela()
+    return clone(avaliado).fit(d[ATRIBUTOS_ANTECIPADOS], d[M.ALVO])
+
+
+@st.cache_data
+def previsoes_recentes() -> pd.DataFrame:
+    """Previsão da safra 2026 (clima completo, IBGE ainda não publicou) e da safra 2027 (antecipada, clima até 30/11/2026)."""
+    bruto = json.loads((DADOS / "processados" / "indices_safras_recentes.json").read_text(encoding="utf-8"))["municipios"]
+    d = tabela()
+    mun = municipios().set_index("cod_ibge")
+    ultimo = d.sort_values("ano").groupby("cod_ibge").last()
+    linhas = []
+    for cod, safras in bruto.items():
+        cod = int(cod)
+        r26 = {"cod_ibge": cod, "ano": 2026, "rend_ano_anterior": float(ultimo.loc[cod, "rend_t_ha"]), **safras["2026"]}
+        x26 = pd.DataFrame([r26])
+        p26 = float(modelo_producao().predict(x26[ATRIBUTOS])[0])
+        r27 = {"cod_ibge": cod, "ano": 2027, "rend_ano_anterior": p26, **safras["2027"]}
+        x27 = pd.DataFrame([r27]).reindex(columns=ATRIBUTOS_ANTECIPADOS)
+        p27 = float(modelo_antecipado().predict(x27)[0])
+        media = float(mun.loc[cod, "rendimento_medio"])
+        prob = probabilidades(classificador_producao()[0], x26.reindex(columns=A.CLIMATICOS + ["ano"]))
+        linhas.append({"cod_ibge": cod, "municipio": mun.loc[cod, "municipio"], "latitude": mun.loc[cod, "latitude"],
+                       "longitude": mun.loc[cod, "longitude"], "área (ha)": mun.loc[cod, "area_media_ha"],
+                       "média 2001-2025 (t/ha)": media, "safra 2025 observada (t/ha)": float(ultimo.loc[cod, "rend_t_ha"]),
+                       "safra 2026 prevista (t/ha)": p26, "2026 vs média (%)": 100 * (p26 / media - 1),
+                       "chance 2026 abaixo (%)": 100 * prob["abaixo"], "chance 2026 acima (%)": 100 * prob["acima"],
+                       "safra 2027 antecipada (t/ha)": p27, "2027 vs média (%)": 100 * (p27 / media - 1),
+                       "chuva na floração 2027 (mm)": safras["2027"]["chuva_pri"],
+                       "radiação na floração 2027 (MJ/m²)": safras["2027"]["rad_pri"]})
+    return pd.DataFrame(linhas).sort_values("área (ha)", ascending=False)
