@@ -153,3 +153,34 @@ def aplicar_cenario(base: pd.DataFrame, nome: str, limites: dict) -> pd.DataFram
         lo, hi = limites[c]
         s[c] = novo.clip(lo, hi)
     return s
+
+
+def gps_da_foto(img) -> tuple[float, float] | None:
+    """Latitude e longitude gravadas no EXIF da foto (celulares e câmeras com GPS), ou None."""
+    try:
+        gps = img.getexif().get_ifd(0x8825)
+    except Exception:
+        return None
+    if not gps or 2 not in gps or 4 not in gps:
+        return None
+
+    def graus(v):
+        g, m, s = (float(x) for x in v)
+        return g + m / 60 + s / 3600
+
+    lat, lon = graus(gps[2]), graus(gps[4])
+    if str(gps.get(1, "N")).upper().startswith("S"):
+        lat = -lat
+    if str(gps.get(3, "E")).upper().startswith("W"):
+        lon = -lon
+    return lat, lon
+
+
+@st.cache_data(show_spinner=False, max_entries=500)
+def detectar(conteudo: bytes, conf: float) -> dict:
+    """Roda o YOLO26n numa foto (bytes) e guarda o resultado; mudar outros controles não roda o modelo de novo."""
+    import io
+    from PIL import Image
+    img = Image.open(io.BytesIO(conteudo)).convert("RGB")
+    r = detector().predict(np.array(img)[:, :, ::-1], conf=conf, imgsz=640, device="cpu", verbose=False)[0]
+    return {"xyxy": r.boxes.xyxy.numpy(), "xywhn": r.boxes.xywhn.numpy(), "conf": r.boxes.conf.numpy()}
