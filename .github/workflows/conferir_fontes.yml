@@ -1,9 +1,11 @@
-name: Conferir fontes complementares (INMET e Cadastro Vitícola)
+name: Conferir fontes complementares (INMET, Cadastro Vitícola e alerta de geada)
 
 on:
   workflow_dispatch:
   push:
-    paths: ["src/inmet.py", "src/fontes_complementares.py"]
+    paths: ["src/inmet.py", "src/fontes_complementares.py", "src/validar_alerta_geada.py"]
+  pull_request:
+    paths: ["src/inmet.py", "src/fontes_complementares.py", "src/validar_alerta_geada.py"]
 
 jobs:
   conferir:
@@ -18,3 +20,9 @@ jobs:
         run: python src/inmet.py --conferir
       - name: Baixar de novo o Cadastro Vitícola e comparar com o CSV salvo
         run: cd src && python fontes_complementares.py --conferir-cadastro
+      - name: Conferir o alerta de geada com a mínima medida (2022 a 2025)
+        run: cd src && python validar_alerta_geada.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alerta-geada-validacao
+          path: resultados/alerta_geada_validacao.*
