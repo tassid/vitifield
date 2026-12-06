@@ -14,6 +14,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[2]
 SAIDA = RAIZ / "_site"
 STLITE = "1.13.0"
+BASE = "/vitifield/"   # endereço do site no GitHub Pages (tassid.github.io/vitifield)
 
 ARQUIVOS = [
     "src/atributos.py", "src/modelagem.py",
@@ -48,7 +49,8 @@ PAGINA = """<!doctype html>
   <script type="module">
     import {{ mount }} from "https://cdn.jsdelivr.net/npm/@stlite/browser@{versao}/build/stlite.js";
     const arquivos = {arquivos};
-    const files = Object.fromEntries(arquivos.map((p) => [p, {{ url: p }}]));
+    const base = new URL("{base}", location.origin).href;
+    const files = Object.fromEntries(arquivos.map((p) => [p, {{ url: base + p }}]));
     mount({{
       requirements: {requisitos},
       entrypoint: "plataforma/app.py",
@@ -77,8 +79,10 @@ def main() -> None:
             destino.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(p, destino)
             lista.append(rel)
-    (SAIDA / "index.html").write_text(PAGINA.format(versao=STLITE, arquivos=json.dumps(lista, ensure_ascii=False),
+    (SAIDA / "index.html").write_text(PAGINA.format(versao=STLITE, base=BASE, arquivos=json.dumps(lista, ensure_ascii=False),
                                                     requisitos=json.dumps(REQUISITOS), tema=json.dumps(TEMA)), encoding="utf-8")
+    # recarregar uma página interna (ex.: /vitifield/cachos) cai no 404 do GitHub Pages; o 404 abre o mesmo aplicativo
+    shutil.copy2(SAIDA / "index.html", SAIDA / "404.html")
     (SAIDA / ".nojekyll").write_text("")
     tamanho = sum(f.stat().st_size for f in SAIDA.rglob("*") if f.is_file()) / 1e6
     print(f"{len(lista)} arquivos, {tamanho:.1f} MB em {SAIDA}")
