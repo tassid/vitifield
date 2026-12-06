@@ -14,9 +14,7 @@ inmet_indices_safra.csv); `coletar_cadastro()` e `coletar_inmet()` mostram como 
 """
 from __future__ import annotations
 
-import io
 import json
-import zipfile
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -62,15 +60,17 @@ def coletar_cadastro() -> pd.DataFrame:
     return out.reset_index()
 
 
-def coletar_inmet(ano: int, codigo: str) -> pd.DataFrame:
-    """Baixa o arquivo anual do INMET e devolve a série horária de uma estação automática."""
-    import requests
+# Os índices das estações do INMET são calculados em src/inmet.py (python src/inmet.py).
 
-    z = zipfile.ZipFile(io.BytesIO(requests.get(URL_INMET.format(ano=ano), timeout=600).content))
-    nome = next(n for n in z.namelist() if f"_{codigo}_" in n)
-    linhas = z.read(nome).decode("latin1").splitlines()
-    ini = next(i for i, l in enumerate(linhas) if l.upper().startswith("DATA") and ";HORA" in l.upper())
-    return pd.read_csv(io.StringIO("\n".join(linhas[ini:])), sep=";", decimal=",", na_values=["-9999"])
+
+def conferir_cadastro() -> float:
+    """Baixa de novo o Cadastro Vitícola e compara com o CSV salvo; devolve a maior diferença."""
+    novo = coletar_cadastro().set_index(["municipio", "ano"]).sort_index()
+    salvo = pd.read_csv(BRUTOS / "cadastro_viticola_2008_2015.csv").set_index(["municipio", "ano"]).sort_index()
+    cols = [c for c in salvo.columns if c in novo.columns]
+    dif = (novo.loc[salvo.index, cols] - salvo[cols]).abs().max()
+    print(dif.round(3).to_string())
+    return float(dif.max())
 
 
 def _chave(s: str) -> str:
@@ -255,4 +255,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--conferir-cadastro" in sys.argv:
+        print("pior diferença:", conferir_cadastro())
+    else:
+        main()

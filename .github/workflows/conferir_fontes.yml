@@ -1,0 +1,20 @@
+name: Conferir fontes complementares (INMET e Cadastro Vitícola)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["src/inmet.py", "src/fontes_complementares.py"]
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy requests scipy scikit-learn matplotlib joblib
+      - name: Recalcular a partir do INMET e comparar com o CSV salvo
+        run: python src/inmet.py --conferir
+      - name: Baixar de novo o Cadastro Vitícola e comparar com o CSV salvo
+        run: cd src && python fontes_complementares.py --conferir-cadastro
