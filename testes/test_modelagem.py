@@ -62,3 +62,36 @@ def test_bagas_por_cacho():
     coef = B.ajustar(d)
     te = d[d.divisao == "test"]
     assert np.corrcoef(B.prever(coef, te.area_pct), te.bagas)[0, 1] > 0.7
+
+
+def test_validacao_espacial_tira_o_municipio_do_ajuste(monkeypatch):
+    import validacao_espacial as V
+    vistos = []
+    original = V._modelo
+
+    def espiao(nome):
+        m = original(nome)
+        fit = m.fit
+
+        def fit_espiao(X, y):
+            vistos.append(len(X))
+            return fit(X, y)
+        m.fit = fit_espiao
+        return m
+    monkeypatch.setattr(V, "_modelo", espiao)
+    p = V.rodar()
+    tab = pd.read_csv(RAIZ / "dados" / "processados" / "tabela_analitica.csv")
+    d = M.preparar(tab)
+    n_treino = int((d.ano < M.ANO_INICIO_TESTE).sum())
+    assert all(v < n_treino for v in vistos)           # nunca usa todos os municípios
+    assert p.cod_ibge.nunique() == 18
+    assert set(p.cenario) == {"com histórico", "sem histórico"}
+
+
+def test_ap_perfeito_e_nulo():
+    import incerteza_ap_yolo as Y
+    gt = np.array([[0, 0, 10, 10], [20, 20, 30, 30]], float)
+    perfeito = Y.casar(gt.copy(), np.array([0.9, 0.8]), gt)
+    assert np.isclose(Y.ap([perfeito]), 1.0, atol=0.01)
+    errado = Y.casar(np.array([[50, 50, 60, 60]], float), np.array([0.9]), gt)
+    assert Y.ap([errado]) < 0.01

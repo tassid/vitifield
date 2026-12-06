@@ -172,7 +172,23 @@
   "r_ibge_rs_mil_t_x_rend_prev": 0.5643469411604318,
   "p_ibge_rs_mil_t_x_rend_prev": 0.028411545435484423,
   "r_rend_obs_x_rend_prev": 0.511907131474763,
-  "p_rend_obs_x_rend_prev": 0.0510897585245055
+  "p_rend_obs_x_rend_prev": 0.0510897585245055,
+  "por_fase": {
+   "2009-2014": {
+    "n": 6,
+    "r_uva_industrializada_mil_t_x_ibge_rs_mil_t": 0.9032171495197158,
+    "p_uva_industrializada_mil_t_x_ibge_rs_mil_t": 0.013597101604605309,
+    "r_uva_industrializada_mil_t_x_rend_prev": 0.7941159888657626,
+    "p_uva_industrializada_mil_t_x_rend_prev": 0.059218810060019736
+   },
+   "2015 em diante": {
+    "n": 9,
+    "r_uva_industrializada_mil_t_x_ibge_rs_mil_t": 0.9282486100109305,
+    "p_uva_industrializada_mil_t_x_ibge_rs_mil_t": 0.0003035650032587838,
+    "r_uva_industrializada_mil_t_x_rend_prev": 0.6747971666427732,
+    "p_uva_industrializada_mil_t_x_rend_prev": 0.046149275240838505
+   }
+  }
  },
  "inmet": {
   "r_mediana": 0.8794569343392667,

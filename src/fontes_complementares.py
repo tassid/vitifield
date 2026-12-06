@@ -155,6 +155,15 @@ def comparar_sisdevin(d: pd.DataFrame, ibge_rs: dict[int, float]) -> tuple[pd.Da
                  ("ibge_rs_mil_t", "rend_prev"), ("rend_obs", "rend_prev")):
         r, pv = stats.pearsonr(x[a], x[b])
         res[f"r_{a}_x_{b}"], res[f"p_{a}_x_{b}"] = float(r), float(pv)
+    # a série muda de fonte em 2015 (Ibravin/Conab antes, SEAPI depois): correlações por fase
+    x["fase"] = np.where(x.ano <= 2014, "2009-2014", "2015 em diante")
+    res["por_fase"] = {}
+    for fase, g in x.groupby("fase"):
+        f = {"n": int(len(g))}
+        for a, b in (("uva_industrializada_mil_t", "ibge_rs_mil_t"), ("uva_industrializada_mil_t", "rend_prev")):
+            r, pv = stats.pearsonr(g[a], g[b])
+            f[f"r_{a}_x_{b}"], f[f"p_{a}_x_{b}"] = float(r), float(pv)
+        res["por_fase"][fase] = f
     return x, res
 
 

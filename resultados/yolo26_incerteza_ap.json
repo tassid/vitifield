@@ -1,0 +1,9 @@
+{
+  "modelo": "yolo26n_wgisd_best.pt",
+  "fotos_teste": 58,
+  "ap50": 0.8647,
+  "ic95_inf": 0.8396,
+  "ic95_sup": 0.8896,
+  "meia_largura_pontos": 2.5,
+  "reamostragens": 2000
+}

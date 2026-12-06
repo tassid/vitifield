@@ -1,0 +1,14 @@
+{
+  "n_municipios": 18,
+  "n_previsoes": 108,
+  "rmse_ref_media_mun": 4.369867065859566,
+  "rmse_ref_media_geral": 5.290801046185919,
+  "rmse_Lasso_validacao_principal": 3.751186083298338,
+  "rmse_Lasso_com_historico": 3.772498975836726,
+  "rmse_Lasso_sem_historico": 4.74944310018652,
+  "Lasso_municipios_que_ganham_da_media": 14,
+  "rmse_Ridge_validacao_principal": 3.726260484080079,
+  "rmse_Ridge_com_historico": 3.7873511300221057,
+  "rmse_Ridge_sem_historico": 4.575043759613668,
+  "Ridge_municipios_que_ganham_da_media": 15
+}
