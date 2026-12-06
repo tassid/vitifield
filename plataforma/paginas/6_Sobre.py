@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import nucleo as N  # noqa: E402
 
 N.configurar("Sobre")
-st.title("ℹ️ Sobre a plataforma")
+st.title("Sobre")
 
 st.markdown("""
 **VitiField** reúne os modelos do projeto final da disciplina TCA30 *Inteligência Artificial aplicada ao agronegócio*

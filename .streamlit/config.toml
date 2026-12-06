@@ -10,3 +10,6 @@ maxUploadSize = 400
 
 [browser]
 gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

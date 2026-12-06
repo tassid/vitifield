@@ -22,9 +22,9 @@ MODELO_PRINCIPAL = "Lasso"
 
 
 def configurar(titulo: str) -> None:
-    st.set_page_config(page_title=f"VitiField | {titulo}", page_icon="🍇", layout="wide")
-    st.sidebar.markdown("### 🍇 VitiField\nIA na estimativa da safra de uva")
-    st.sidebar.caption("Projeto final TCA30, PPGTCA/UTFPR. Dados públicos: IBGE, ERA5 e WGISD.")
+    st.set_page_config(page_title=f"{titulo} | VitiField", page_icon=":material/eco:", layout="wide")
+    st.sidebar.markdown("**VitiField**  \nPrevisão da safra de uva")
+    st.sidebar.caption("Projeto final TCA30, PPGTCA/UTFPR")
 
 
 def br(v: float, casas: int = 1) -> str:
@@ -226,3 +226,16 @@ def previsoes_recentes() -> pd.DataFrame:
                        "chuva na floração 2027 (mm)": safras["2027"]["chuva_pri"],
                        "radiação na floração 2027 (MJ/m²)": safras["2027"]["rad_pri"]})
     return pd.DataFrame(linhas).sort_values("área (ha)", ascending=False)
+
+
+def tabela_br(df: pd.DataFrame, casas: int | dict = 1):
+    """Tabela com números no formato brasileiro (vírgula decimal, ponto de milhar)."""
+    num = df.select_dtypes("number").columns
+    fmt = {c: (casas.get(c, 1) if isinstance(casas, dict) else casas) for c in num}
+    return df.style.format({c: (lambda v, k=k: "" if pd.isna(v) else br(v, k)) for c, k in fmt.items()})
+
+
+def grafico_br(fig):
+    """Gráfico Plotly com vírgula decimal e fonte da plataforma."""
+    fig.update_layout(separators=",.", font=dict(family="sans-serif", size=13))
+    return fig

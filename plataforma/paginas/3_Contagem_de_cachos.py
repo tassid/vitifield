@@ -13,22 +13,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import nucleo as N  # noqa: E402
 
 N.configurar("Cachos")
-st.title("📷 Contagem de cachos")
-st.markdown("Envie as fotos de uma passagem pela fileira (por exemplo, com a câmera no trator ou com o celular). O **YOLO26n** "
-            "treinado no WGISD encontra os cachos e devolve uma planilha por foto. Se as fotos tiverem GPS, elas aparecem no mapa.")
+st.title("Contagem de cachos")
+st.markdown("Envie as fotos de uma passagem pela fileira, feitas com uma câmera no trator ou com o celular. O sistema conta os "
+            "cachos de cada foto e monta uma planilha. Fotos com localização aparecem no mapa.")
 
 c1, c2, c3, c4 = st.columns(4)
-conf = c1.slider("Limiar de confiança", 0.05, 0.9, 0.25, 0.05, help="0,25 foi o limiar escolhido na validação do projeto")
-fator = c2.number_input("Fator de calibração", 0.5, 2.0, 1.08, 0.01,
-                        help="O modelo contou 7% a menos que a anotação no teste; 1,08 corrige essa subcontagem")
-peso = c3.number_input("Peso médio do cacho (g)", 0, 2000, 0, 10, help="Opcional: com o peso médio da cultivar, estima a carga por foto")
+conf = c1.select_slider("Rigor da detecção", options=[round(x * 0.05, 2) for x in range(1, 19)], value=0.25, format_func=lambda v: N.br(v, 2),
+                        help="Quanto maior, menos cachos duvidosos entram na conta. O valor 0,25 foi o que mais acertou nos testes.")
+fator = c2.select_slider("Correção da contagem", options=[round(1 + x / 100, 2) for x in range(-10, 31)], value=1.08, format_func=lambda v: N.br(v, 2),
+                         help="O sistema conta cerca de 7% a menos que uma pessoa. O valor 1,08 compensa isso.")
+peso = c3.number_input("Peso médio do cacho (g)", 0, 2000, 0, 10, help="Opcional. Com o peso médio da cultivar, a planilha estima a carga em kg.")
 agrupar = c4.selectbox("Talhão", ["não agrupar", "parte do nome antes do primeiro _"],
-                       help="Ex.: fotos talhao3_001.jpg e talhao3_002.jpg somam no talhão 'talhao3'")
+                       help="Exemplo: talhao3_001.jpg e talhao3_002.jpg somam no talhão talhao3.")
 
 enviadas = st.file_uploader("Fotos (JPG ou PNG)", type=["jpg", "jpeg", "png"], accept_multiple_files=True)
 fotos = [(f.name, f.getvalue()) for f in enviadas or []]
 exemplo = N.RAIZ / "plataforma" / "fotos_exemplo"
-if not fotos and exemplo.exists() and st.checkbox("Usar as fotos de exemplo (4 fotos do teste do WGISD)", value=True):
+if not fotos and exemplo.exists() and st.checkbox("Usar 4 fotos de exemplo", value=True):
     fotos = [(p.name, p.read_bytes()) for p in sorted(exemplo.glob("*.jpg"))]
 if not fotos:
     st.info("Envie uma ou mais fotos para começar.")
@@ -44,9 +45,9 @@ for i, (nome, conteudo) in enumerate(fotos):
     n = len(r["conf"])
     areas = r["xywhn"][:, 2] * r["xywhn"][:, 3] * 100 if n else np.array([])
     linha = {"foto": nome, "talhão": nome.split("_")[0] if agrupar != "não agrupar" and "_" in nome else "",
-             "cachos detectados": n, "cachos estimados (calibrado)": round(n * fator),
-             "área média do cacho (% da foto)": round(float(areas.mean()), 2) if n else 0.0,
-             "confiança média": round(float(r["conf"].mean()), 2) if n else 0.0,
+             "cachos contados": n, "cachos com correção": round(n * fator),
+             "tamanho médio do cacho (% da foto)": round(float(areas.mean()), 2) if n else 0.0,
+             "certeza média (0 a 1)": round(float(r["conf"].mean()), 2) if n else 0.0,
              "latitude": gps[0] if gps else None, "longitude": gps[1] if gps else None}
     if peso:
         linha["carga estimada (kg)"] = round(n * fator * peso / 1000, 2)
@@ -62,32 +63,36 @@ tab = pd.DataFrame(linhas)
 if agrupar == "não agrupar":
     tab = tab.drop(columns="talhão")
 a, b, c = st.columns(3)
-a.metric("Fotos analisadas", len(tab), f"{int(tab.latitude.notna().sum())} com GPS", delta_color="off", delta_arrow="off")
-b.metric("Cachos detectados", int(tab["cachos detectados"].sum()), f"{N.br(tab['cachos detectados'].mean())} por foto",
+n_gps = int(tab.latitude.notna().sum())
+a.metric("Fotos", len(tab), f"{n_gps} com localização" if n_gps else None, delta_color="off", delta_arrow="off")
+b.metric("Cachos contados", int(tab["cachos contados"].sum()), f"{N.br(tab['cachos contados'].mean())} por foto",
          delta_color="off", delta_arrow="off")
 if peso:
-    c.metric("Carga estimada", f"{N.br(tab['carga estimada (kg)'].sum(), 1)} kg", "com calibração", delta_color="off", delta_arrow="off")
+    c.metric("Carga estimada", f"{N.br(tab['carga estimada (kg)'].sum(), 1)} kg", "com correção", delta_color="off", delta_arrow="off")
 else:
-    c.metric("Cachos estimados (calibrado)", int(tab["cachos estimados (calibrado)"].sum()))
+    c.metric("Cachos com correção", int(tab["cachos com correção"].sum()))
 
 if "talhão" in tab:
     st.subheader("Por talhão")
-    agg = {"fotos": ("foto", "count"), "cachos detectados": ("cachos detectados", "sum"),
-           "cachos por foto": ("cachos detectados", "mean"), "área média do cacho (% da foto)": ("área média do cacho (% da foto)", "mean")}
+    agg = {"fotos": ("foto", "count"), "cachos contados": ("cachos contados", "sum"),
+           "cachos por foto": ("cachos contados", "mean"), "tamanho médio do cacho (% da foto)": ("tamanho médio do cacho (% da foto)", "mean")}
     if peso:
         agg["carga estimada (kg)"] = ("carga estimada (kg)", "sum")
-    st.dataframe(tab.groupby("talhão").agg(**agg).round(2), width="stretch")
+    st.dataframe(N.tabela_br(tab.groupby("talhão").agg(**agg).reset_index(), 2), width="stretch", hide_index=True)
 
 if tab.latitude.notna().any():
-    st.subheader("Mapa das fotos")
+    st.subheader("Mapa")
     geo = tab.dropna(subset=["latitude"])
-    fig = px.scatter_map(geo, lat="latitude", lon="longitude", size="cachos detectados", color="cachos detectados",
+    fig = px.scatter_map(geo, lat="latitude", lon="longitude", size="cachos contados", color="cachos contados",
                          color_continuous_scale="Purples", hover_name="foto", zoom=17, size_max=22, map_style="open-street-map")
     fig.update_layout(height=380, margin=dict(l=0, r=0, t=0, b=0))
+    N.grafico_br(fig)
     st.plotly_chart(fig, width="stretch")
 
-st.subheader("Planilha por foto")
-st.dataframe(tab.drop(columns=[c for c in ("latitude", "longitude") if tab[c].isna().all()]), width="stretch", hide_index=True)
+st.subheader("Planilha")
+st.dataframe(N.tabela_br(tab.drop(columns=[c for c in ("latitude", "longitude") if tab[c].isna().all()]),
+                         {"tamanho médio do cacho (% da foto)": 2, "certeza média (0 a 1)": 2, "carga estimada (kg)": 2,
+                          "latitude": 6, "longitude": 6, "cachos contados": 0, "cachos com correção": 0}), width="stretch", hide_index=True)
 zbuf = io.BytesIO()
 with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as z:
     for nome, img, _ in anotadas:
@@ -97,10 +102,10 @@ d1.download_button("Baixar planilha (CSV)", tab.to_csv(index=False, sep=";", dec
                    "contagem_cachos.csv", "text/csv")
 d2.download_button("Baixar fotos anotadas (ZIP)", zbuf.getvalue(), "fotos_anotadas.zip", "application/zip")
 
-st.subheader("Detecções")
+st.subheader("Fotos com os cachos marcados")
 cols = st.columns(2)
 for i, (nome, img, n) in enumerate(anotadas):
     cols[i % 2].image(img, caption=f"{nome}: {n} cachos", width="stretch")
 
-st.caption("Limitações: modelo treinado com fotos de um vinhedo de cinco cultivares viníferas; cachos atrás das folhas não aparecem; "
-           "a área da caixa mede o tamanho aparente do cacho, não o peso.")
+st.caption("O modelo aprendeu com fotos de um vinhedo e de cinco cultivares viníferas. Cachos escondidos pelas folhas não aparecem, "
+           "e o tamanho na foto não é o peso do cacho.")
