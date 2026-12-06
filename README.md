@@ -85,6 +85,12 @@ O rendimento do IBGE, o clima da ERA5 e o modelo foram conferidos com três font
 3. **INMET**, estações A840 (Bento Gonçalves) e A804 (Santana do Livramento), em `dados/brutos/inmet_indices_safra.csv`. A
    ERA5 acompanha as estações (r mediano de 0,88), exceto nos dias de geada.
 
+## Conferência automática
+
+O workflow `conferir_fontes.yml` baixa de novo os dados do INMET (`src/inmet.py`) e do Cadastro Vitícola e confere que
+batem com os CSVs salvos em `dados/brutos`. O workflow `atualizar_previsao.yml` atualiza todo dia 6 o clima das safras
+recentes, e a plataforma refaz a previsão da próxima safra.
+
 ## Tamanhos do YOLO26
 
 Os cinco tamanhos do YOLO26 (n, s, m, l e x) foram treinados por Sandro Luis de Araujo Junior numa RTX 4090, com 300 épocas,
