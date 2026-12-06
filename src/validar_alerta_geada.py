@@ -37,12 +37,27 @@ MESES_FLOR = (9, 10, 11)
 URL = "https://historical-forecast-api.open-meteo.com/v1/forecast"
 
 
+def _get_json(params: dict, tentativas: int = 5) -> dict:
+    """O serviço às vezes demora a responder: tenta de novo, esperando cada vez mais."""
+    import time
+    for i in range(tentativas):
+        try:
+            r = requests.get(URL, params=params, timeout=180)
+            r.raise_for_status()
+            return r.json()
+        except requests.RequestException:
+            if i == tentativas - 1:
+                raise
+            time.sleep(15 * (i + 1))
+
+
 def previsao_passada(lat: float, lon: float, ini: str, fim: str) -> pd.Series:
-    r = requests.get(URL, params={"latitude": lat, "longitude": lon, "start_date": ini, "end_date": fim,
-                                  "daily": "temperature_2m_min", "timezone": "America/Sao_Paulo"}, timeout=120)
-    r.raise_for_status()
-    j = r.json()["daily"]
-    return pd.Series(j["temperature_2m_min"], index=pd.to_datetime(j["time"]), name="prevista", dtype=float)
+    partes = []
+    for ano in range(int(ini[:4]), int(fim[:4]) + 1):   # um ano por pedido, para não estourar o tempo
+        j = _get_json({"latitude": lat, "longitude": lon, "start_date": f"{ano}-01-01", "end_date": f"{ano}-12-31",
+                       "daily": "temperature_2m_min", "timezone": "America/Sao_Paulo"})["daily"]
+        partes.append(pd.Series(j["temperature_2m_min"], index=pd.to_datetime(j["time"]), dtype=float))
+    return pd.concat(partes).rename("prevista")
 
 
 def medida(codigo: str) -> pd.Series:
