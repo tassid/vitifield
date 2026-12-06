@@ -13,3 +13,4 @@ jupyter
 ultralytics>=8.4
 pyyaml
 pillow
+adjustText

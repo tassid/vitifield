@@ -3,7 +3,8 @@
 Projeto final da disciplina **TCA30 Inteligência Artificial aplicada ao agronegócio** (PPGTCA, UTFPR Medianeira, 2026/3), sob orientação do
 Prof. Ricardo Sobjak. Autores: Sandro Luis de Araujo Junior e Tassiane Barbara Perico Anzolin.
 
-O projeto usa aprendizado de máquina para estimar a safra de uva em duas escalas, só com dados públicos e Python.
+O projeto usa aprendizado de máquina para estimar a safra de uva em duas escalas, só com dados públicos e Python. A Parte 1 usa
+regressão e é complementada por agrupamento (k-means) e classificação (safra abaixo, normal ou acima) no notebook 07.
 
 | Parte | Pergunta | Dados | Técnica | Resultado no teste |
 |---|---|---|---|---|
@@ -20,6 +21,7 @@ notebooks/
   04_avaliacao_e_comparacao.ipynb              Parte 1, etapa 5
   05_interpretacao_e_discussao.ipynb           Parte 1, etapa 6
   06_deteccao_cachos_yolo26.ipynb              Parte 2, etapas 1 a 6
+  07_agrupamento_e_classificacao.ipynb         Parte 1, complemento: k-means e classificação da safra
 src/
   coleta_dados.py     baixa IBGE, coordenadas e clima (Open-Meteo)
   atributos.py        calcula os 18 índices agroclimáticos por fase do ciclo
