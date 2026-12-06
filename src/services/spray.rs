@@ -399,7 +399,7 @@ pub fn classify_spray_hour(
 
     // Umidade relativa (meta verde: > 55%)
     if rh < 45.0 {
-        red_reasons.push(format!("Umidade critica ({rh}% < 45% — evaporacao rapida de gotas)"));
+        red_reasons.push(format!("Umidade crítica ({rh}% < 45% — evaporacao rápida de gotas)"));
     } else if rh <= 55.0 {
         yellow_reasons.push(format!("Umidade marginal ({rh}% <= 55%)"));
     }
@@ -417,7 +417,7 @@ pub fn classify_spray_hour(
 
     // Chuva / lavagem de calda
     if precip >= 0.5 {
-        red_reasons.push(format!("Precipitacao prevista ({precip} mm >= 0.5 mm — lavagem de calda)"));
+        red_reasons.push(format!("Precipitação prevista ({precip} mm >= 0.5 mm — lavagem de calda)"));
     } else if precip >= 0.1 {
         yellow_reasons.push(format!("Garoa leve prevista ({precip} mm)"));
     }
@@ -429,7 +429,7 @@ pub fn classify_spray_hour(
 
     // Delta-T psicrometrico
     if delta_t > 10.0 {
-        red_reasons.push(format!("Delta-T critico ({delta_t} C > 10 C — evaporacao severa)"));
+        red_reasons.push(format!("Delta-T crítico ({delta_t} C > 10 C — evaporacao severa)"));
     } else if delta_t > 8.0 {
         yellow_reasons.push(format!("Delta-T elevado ({delta_t} C entre 8 e 10 C)"));
     }
@@ -437,7 +437,7 @@ pub fn classify_spray_hour(
     // Inversao termica (vento quase nulo + ar saturado/frio)
     let inversion_risk = wind < 2.0 && delta_t < 2.0;
     if inversion_risk {
-        advisories.push("Vento < 2 km/h e Delta-T < 2 C: monitorar possivel inversao termica local.".into());
+        advisories.push("Vento < 2 km/h e Delta-T < 2 C: monitorar possível inversao termica local.".into());
     }
     if rh >= 95.0 && precip < 0.1 {
         advisories.push("UR >= 95%: risco de escorrimento por orvalho intenso na folhagem.".into());
@@ -465,7 +465,7 @@ pub fn classify_spray_hour(
         (
             "vermelha".to_string(),
             "Proibida (Alto risco de deriva/lavagem)".to_string(),
-            "Suspender pulverizacao — aguardar janela segura".to_string(),
+            "Suspender pulverização — aguardar janela segura".to_string(),
             all,
         )
     } else if !yellow_reasons.is_empty() {
@@ -479,7 +479,7 @@ pub fn classify_spray_hour(
         (
             "verde".to_string(),
             "Otima (Sem deriva)".to_string(),
-            "Bico conico vazio ou leque gota media (pressao nominal calibrada)".to_string(),
+            "Bico conico vazio ou leque gota média (pressao nominal calibrada)".to_string(),
             Vec::new(),
         )
     };
@@ -532,7 +532,7 @@ fn build_contiguous_blocks(hourly: &[SprayHourPoint], target_status: &str) -> Ve
         let suitability = (100.0 - avg_risk + duration_bonus).round().clamp(1.0, 100.0) as u32;
 
         let nozzle = if target_status == "verde" {
-            "Bico conico vazio ou leque gota media (pressao nominal calibrada)".to_string()
+            "Bico conico vazio ou leque gota média (pressao nominal calibrada)".to_string()
         } else {
             "Bico de inducao de ar / gota grossa (AIXR ou TVI) + adjuvante antideriva".to_string()
         };
@@ -639,10 +639,10 @@ pub fn resolve_parcel_coords(parcel: Option<&Parcel>, lat: Option<f64>, lon: Opt
 
 pub fn validate_window_coords(lat: f64, lon: f64, hours: usize) -> Result<(), String> {
     if !lat.is_finite() || !(-90.0..=90.0).contains(&lat) {
-        return Err("Latitude invalida (esperado entre -90 e 90).".into());
+        return Err("Latitude inválida (esperado entre -90 e 90).".into());
     }
     if !lon.is_finite() || !(-180.0..=180.0).contains(&lon) {
-        return Err("Longitude invalida (esperado entre -180 e 180).".into());
+        return Err("Longitude inválida (esperado entre -180 e 180).".into());
     }
     if !(12..=168).contains(&hours) {
         return Err("Parametro 'hours' deve estar entre 12 e 168 horas.".into());
@@ -704,7 +704,7 @@ pub async fn fetch_spray_windows(
                     let n = times.len().min(temps.len()).min(query.hours);
                     if n == 0 {
                         (
-                            "Fallback sintetico (Open-Meteo retornou serie vazia)".to_string(),
+                            "Estimativa local (Open-Meteo sem dados)".to_string(),
                             "synthetic_fallback".to_string(),
                             false,
                             true,
@@ -740,7 +740,7 @@ pub async fn fetch_spray_windows(
                     }
                 }
                 Err(e) => (
-                    format!("Fallback sintetico (erro parse Open-Meteo: {e})"),
+                    format!("Estimativa local (resposta inválida do Open-Meteo: {e})"),
                     "synthetic_fallback".to_string(),
                     false,
                     true,
@@ -748,14 +748,14 @@ pub async fn fetch_spray_windows(
                 ),
             },
             Ok(resp) => (
-                format!("Fallback sintetico (Open-Meteo HTTP {})", resp.status()),
+                format!("Estimativa local (Open-Meteo HTTP {})", resp.status()),
                 "synthetic_fallback".to_string(),
                 false,
                 true,
                 build_synthetic_hourly_forecast(query.hours, altitude_adj_c),
             ),
             Err(e) => (
-                format!("Fallback sintetico (rede indisponivel: {e})"),
+                format!("Estimativa local (sem conexão: {e})"),
                 "synthetic_fallback".to_string(),
                 false,
                 true,
@@ -910,7 +910,7 @@ fn default_products_for_crop(crop_type: &str) -> Vec<SprayProductInput> {
     } else {
         vec![
             SprayProductInput {
-                name: "Oxicloreto de Cobre 500 WG (mildio)".into(),
+                name: "Oxicloreto de Cobre 500 WG (míldio)".into(),
                 formulation: "WG".into(),
                 dose_value: 2.0,
                 dose_basis: "per_ha".into(),
@@ -942,7 +942,7 @@ fn default_products_for_crop(crop_type: &str) -> Vec<SprayProductInput> {
 
 pub fn validate_spray_plan_request(req: &SprayPlanRequest) -> Result<(), String> {
     if !matches!(req.volume_mode.as_str(), "vra_subzones" | "uniform" | "trv") {
-        return Err("volume_mode invalido. Use 'vra_subzones', 'uniform' ou 'trv'.".into());
+        return Err("volume_mode inválido. Use 'vra_subzones', 'uniform' ou 'trv'.".into());
     }
     if !req.tank_capacity_l.is_finite() || !(20.0..=10000.0).contains(&req.tank_capacity_l) {
         return Err("tank_capacity_l deve estar entre 20 e 10000 litros.".into());
@@ -987,7 +987,7 @@ pub fn validate_spray_plan_request(req: &SprayPlanRequest) -> Result<(), String>
         }
     }
     if req.products.len() > 12 {
-        return Err("Maximo de 12 produtos por calda por seguranca de compatibilidade fisico-quimica.".into());
+        return Err("Máximo de 12 produtos por calda por seguranca de compatibilidade fisico-quimica.".into());
     }
     for (i, p) in req.products.iter().enumerate() {
         if p.name.trim().is_empty() {
@@ -998,7 +998,7 @@ pub fn validate_spray_plan_request(req: &SprayPlanRequest) -> Result<(), String>
         }
         if !matches!(p.dose_basis.as_str(), "per_ha" | "per_100l" | "pct_vv") {
             return Err(format!(
-                "dose_basis invalido para '{}'. Use 'per_ha', 'per_100l' ou 'pct_vv'.",
+                "dose_basis inválido para '{}'. Use 'per_ha', 'per_100l' ou 'pct_vv'.",
                 p.name
             ));
         }
@@ -1010,15 +1010,15 @@ pub fn validate_spray_plan_request(req: &SprayPlanRequest) -> Result<(), String>
         }
         if !matches!(p.unit.as_str(), "g" | "kg" | "mL" | "ml" | "L" | "l") {
             return Err(format!(
-                "Unidade '{}' invalida para '{}'. Use g, kg, mL ou L.",
+                "Unidade '{}' inválida para '{}'. Use g, kg, mL ou L.",
                 p.unit, p.name
             ));
         }
         if !p.unit_price_brl.is_finite() || p.unit_price_brl < 0.0 {
-            return Err(format!("Preco unitario invalido para '{}'.", p.name));
+            return Err(format!("Preco unitario inválido para '{}'.", p.name));
         }
         if p.phi_days < 0 || p.phi_days > 365 {
-            return Err(format!("Periodo de carencia (PHI) de '{}' deve estar entre 0 e 365 dias.", p.name));
+            return Err(format!("Período de carência (PHI) de '{}' deve estar entre 0 e 365 dias.", p.name));
         }
     }
     Ok(())
@@ -1040,7 +1040,7 @@ pub async fn compute_spray_plan(
     let total_area_ha = req
         .custom_area_ha
         .or_else(|| parcel.map(|p| p.area_ha))
-        .ok_or_else(|| "Informe parcel_id valido ou custom_area_ha > 0.".to_string())?;
+        .ok_or_else(|| "Informe parcel_id válido ou custom_area_ha > 0.".to_string())?;
 
     let default_uniform_l_ha = if crop_type.eq_ignore_ascii_case("maca") {
         450.0
@@ -1255,9 +1255,9 @@ pub async fn compute_spray_plan(
     // Sequencia passo-a-passo de preparo da calda (padrao seguranca agricola)
     let mut mixing_sequence = vec![MixingStep {
         step: 1,
-        stage: "Agua inicial (50% do tanque)".into(),
+        stage: "Água inicial (50% do tanque)".into(),
         instruction: format!(
-            "Abastecer {:.0} L de agua limpa ({:.0}% da capacidade util de {:.0} L) e ligar agitacao hidraulica/mecanica.",
+            "Abastecer {:.0} L de água limpa ({:.0}% da capacidade útil de {:.0} L) e ligar agitacao hidraulica/mecanica.",
             effective_tank_l * 0.5,
             50.0,
             effective_tank_l
@@ -1274,7 +1274,7 @@ pub async fn compute_spray_plan(
             step: step_num,
             stage: p.mixing_stage.clone(),
             instruction: format!(
-                "Adicionar {} [{}] — {} (total operacao: {} {}). Aguardar homogeneizacao completa.",
+                "Adicionar {} [{}] — {} (total operação: {} {}). Aguardar homogeneizacao completa.",
                 p.name, p.formulation, tank_qty, p.total_amount, p.unit
             ),
         });
@@ -1283,7 +1283,7 @@ pub async fn compute_spray_plan(
         step: mixing_sequence.len() + 1,
         stage: "Completar volume & triplice lavagem".into(),
         instruction: format!(
-            "Realizar triplice lavagem das embalagens vazias no tanque, completar ate {:.1} L (mantendo {:.1} L de volume morto de seguranca) e manter agitacao ate o fim da aplicacao.",
+            "Realizar triplice lavagem das embalagens vazias no tanque, completar ate {:.1} L (mantendo {:.1} L de volume morto de seguranca) e manter agitacao ate o fim da aplicação.",
             effective_tank_l, req.dead_volume_l
         ),
     });
@@ -1385,7 +1385,7 @@ pub async fn compute_spray_plan(
                 (
                     "FRACIONAR_JANELAS_VERDES".to_string(),
                     format!(
-                        "A operacao demanda {:.2}h ({} tanques), acima da maior janela verde continua ({}h em {} a {}). Fracione os tanques entre as {} janelas verdes disponiveis nas proximas {}h.",
+                        "A operação demanda {:.2}h ({} tanques), acima da maior janela verde continua ({}h em {} a {}). Fracione os tanques entre as {} janelas verdes disponiveis nas próximas {}h.",
                         total_operation_hours,
                         total_tanks_count,
                         best_g.duration_hours,
@@ -1401,7 +1401,7 @@ pub async fn compute_spray_plan(
                 (
                     "CAUTELA_JANELA_AMARELA".to_string(),
                     format!(
-                        "Nenhuma janela verde plena nas proximas {}h. Melhor alternativa em cautela: {} a {} ({}h, vento medio {} km/h) — obrigatorio bico de inducao de ar (gota grossa) e adjuvante antideriva.",
+                        "Nenhuma janela verde plena nas próximas {}h. Melhor alternativa em cautela: {} a {} ({}h, vento medio {} km/h) — obrigatório bico de inducao de ar (gota grossa) e adjuvante antideriva.",
                         w.summary.total_hours,
                         best_y.start_time,
                         best_y.end_time,
@@ -1415,7 +1415,7 @@ pub async fn compute_spray_plan(
                 (
                     "ADIAR_RISCO_DERIVA".to_string(),
                     format!(
-                        "Condicoes meteorologicas proibitivas nas proximas {}h (vento forte, baixa umidade ou chuva). Adiar a pulverizacao para evitar deriva e lavagem de calda.",
+                        "Condições meteorologicas proibitivas nas próximas {}h (vento forte, baixa umidade ou chuva). Adiar a pulverização para evitar deriva e lavagem de calda.",
                         w.summary.total_hours
                     ),
                     Some(false),

@@ -164,23 +164,23 @@ pub fn validate_params(
     let year_val = year.unwrap_or(2025);
     if !(1980..=2030).contains(&year_val) {
         return Err(format!(
-            "Ano de safra invalido ({year_val}). Informe um valor entre 1980 e 2030."
+            "Ano de safra inválido ({year_val}). Informe um valor entre 1980 e 2030."
         ));
     }
 
     let lat_val = lat.unwrap_or(cfg.default_lat);
     let lon_val = lon.unwrap_or(cfg.default_lon);
     if !lat_val.is_finite() || !(-90.0..=90.0).contains(&lat_val) {
-        return Err(format!("Latitude invalida ({lat_val}). Deve estar entre -90 e 90."));
+        return Err(format!("Latitude inválida ({lat_val}). Deve estar entre -90 e 90."));
     }
     if !lon_val.is_finite() || !(-180.0..=180.0).contains(&lon_val) {
-        return Err(format!("Longitude invalida ({lon_val}). Deve estar entre -180 e 180."));
+        return Err(format!("Longitude inválida ({lon_val}). Deve estar entre -180 e 180."));
     }
 
     let alt_val = altitude_m.unwrap_or(cfg.default_altitude_m);
     if !(-100..=5000).contains(&alt_val) {
         return Err(format!(
-            "Altitude invalida ({alt_val} m). Deve estar entre -100 m e 5000 m."
+            "Altitude inválida ({alt_val} m). Deve estar entre -100 m e 5000 m."
         ));
     }
 
@@ -192,19 +192,19 @@ pub fn validate_params(
         .unwrap_or_else(|| format!("{year_val}-09-30"));
 
     let d_start = NaiveDate::parse_from_str(start_str.trim(), "%Y-%m-%d")
-        .map_err(|_| format!("start_date invalido ('{start_str}'). Use o formato YYYY-MM-DD."))?;
+        .map_err(|_| format!("start_date inválido ('{start_str}'). Use o formato YYYY-MM-DD."))?;
     let d_end = NaiveDate::parse_from_str(end_str.trim(), "%Y-%m-%d")
-        .map_err(|_| format!("end_date invalido ('{end_str}'). Use o formato YYYY-MM-DD."))?;
+        .map_err(|_| format!("end_date inválido ('{end_str}'). Use o formato YYYY-MM-DD."))?;
 
     if d_start > d_end {
         return Err(format!(
-            "Intervalo de datas invalido: start_date ({start_str}) e posterior a end_date ({end_str})."
+            "Intervalo de datas inválido: start_date ({start_str}) e posterior a end_date ({end_str})."
         ));
     }
     let span_days = (d_end - d_start).num_days();
     if span_days > 366 {
         return Err(format!(
-            "Janela sazonal excede 366 dias ({span_days} dias). Limite maximo: 1 ano por consulta."
+            "Janela sazonal excede 366 dias ({span_days} dias). Limite máximo: 1 ano por consulta."
         ));
     }
 
@@ -419,22 +419,22 @@ fn evaluate_target_dormancy(
         let bdate = break_date.as_deref().unwrap_or(last_date_str);
         let note = if req <= 300 {
             format!(
-                "Meta de {req} HF satisfeita em {bdate} ({acc_hf} HF acumuladas). Atencao a geada tardia na brotacao precoce."
+                "Meta de {req} HF satisfeita em {bdate} ({acc_hf} HF acumuladas). Atenção a geada tardia na brotação precoce."
             )
         } else {
             format!(
-                "Dormencia plenamente satisfeita em {bdate} ({acc_hf}/{req} HF). Brotacao natural uniforme esperada sem indutor."
+                "Dormência plenamente satisfeita em {bdate} ({acc_hf}/{req} HF). Brotação natural uniforme esperada sem indutor."
             )
         };
         ("satisfeito".to_string(), "Satisfeito".to_string(), note)
     } else if progress_pct >= 80.0 {
         let note = if let Some(ref pdate) = projected_break_date {
             format!(
-                "Faltam {deficit} HF ({progress_pct:.1}%). Projecao de quebra de dormencia em ~{pdate} mantendo o ritmo atual."
+                "Faltam {deficit} HF ({progress_pct:.1}%). Projecao de quebra de dormência em ~{pdate} mantendo o ritmo atual."
             )
         } else {
             format!(
-                "Deficit leve de {deficit} HF ao fim da janela ({acc_hf}/{req} HF). Monitorar uniformidade de brotacao; avaliar oleo mineral se necessario."
+                "Déficit leve de {deficit} HF ao fim da janela ({acc_hf}/{req} HF). Monitorar uniformidade de brotação; avaliar oleo mineral se necessário."
             )
         };
         (
@@ -447,7 +447,7 @@ fn evaluate_target_dormancy(
             "deficit_moderado".to_string(),
             "Déficit Moderado".to_string(),
             format!(
-                "Deficit moderado de {deficit} HF ({acc_hf}/{req} HF). Risco de brotacao desuniforme; avaliar protocolo tecnico de quebra de dormencia sob receituario agronomico."
+                "Déficit moderado de {deficit} HF ({acc_hf}/{req} HF). Risco de brotação desuniforme; avaliar protocolo tecnico de quebra de dormência sob receituario agronomico."
             ),
         )
     } else {
@@ -455,7 +455,7 @@ fn evaluate_target_dormancy(
             "deficit_severo".to_string(),
             "Déficit Severo".to_string(),
             format!(
-                "Deficit severo de {deficit} HF ({acc_hf}/{req} HF). Inverno insuficiente para {cultivar}; planejar inducao de brotacao e manejo de copa."
+                "Déficit severo de {deficit} HF ({acc_hf}/{req} HF). Inverno insuficiente para {cultivar}; planejar inducao de brotação e manejo de copa."
             ),
         )
     };
@@ -506,7 +506,7 @@ pub fn compute_season_report(
     for (idx, &t) in series.temperatures_c.iter().enumerate() {
         if !t.is_finite() || !(-60.0..=65.0).contains(&t) {
             return Err(format!(
-                "Temperatura fisicamente invalida no indice {idx}: {t} C (faixa aceita: -60 C a 65 C)."
+                "Temperatura fisicamente inválida no índice {idx}: {t} C (faixa aceita: -60 C a 65 C)."
             ));
         }
     }
@@ -684,8 +684,8 @@ pub fn compute_season_report(
         ("ref-chardonnay", "Chardonnay (Referencia 250 HF)", "Chardonnay", "uva", 250),
         ("ref-syrah", "Syrah (Referencia 300 HF)", "Syrah", "uva", 300),
         ("ref-cabernet", "Cabernet Sauvignon (Referencia 350 HF)", "Cabernet Sauvignon", "uva", 350),
-        ("ref-gala", "Maca Gala (Referencia 600 HF)", "Gala", "maca", 600),
-        ("ref-fuji", "Maca Fuji (Referencia 750 HF)", "Fuji", "maca", 750),
+        ("ref-gala", "Maçã Gala (Referencia 600 HF)", "Gala", "maca", 600),
+        ("ref-fuji", "Maçã Fuji (Referencia 750 HF)", "Fuji", "maca", 750),
     ];
 
     let cultivar_benchmarks: Vec<CultivarDormancyStatus> = reference_cultivars
@@ -882,7 +882,7 @@ pub async fn get_season_chill_report(
             &params.end_date,
         )?;
         let now = Utc::now().to_rfc3339();
-        let source_label = "Fallback sintetico calibrado (Vacaria/RS · modo offline)";
+        let source_label = "Estimativa calibrada para Vacaria/RS (sem conexão)";
         if let Ok(series_json) = serde_json::to_string(&series) {
             let _ = db.upsert_season_chill_cache(&SeasonChillCacheRow {
                 cache_key,
@@ -973,7 +973,7 @@ pub async fn get_season_chill_report(
                 &params.start_date,
                 &params.end_date,
                 "synthetic_fallback",
-                "Fallback sintetico calibrado (Vacaria/RS · Archive API indisponivel)",
+                "Estimativa calibrada para Vacaria/RS (histórico indisponível)",
                 true,
                 false,
                 None,
@@ -991,15 +991,15 @@ pub fn evaluate_custom_series(
     parcels: &[Parcel],
 ) -> Result<SeasonChillReport, String> {
     if !(1980..=2030).contains(&req.year) {
-        return Err(format!("Ano invalido ({}). Use entre 1980 e 2030.", req.year));
+        return Err(format!("Ano inválido ({}). Use entre 1980 e 2030.", req.year));
     }
     if !(-100..=5000).contains(&req.altitude_m) {
-        return Err(format!("Altitude invalida ({} m).", req.altitude_m));
+        return Err(format!("Altitude inválida ({} m).", req.altitude_m));
     }
 
     let series = if let Some(ref temps) = req.temperatures_c {
         if temps.is_empty() {
-            return Err("Lista 'temperatures_c' nao pode estar vazia.".to_string());
+            return Err("Lista 'temperatures_c' não pode estar vazia.".to_string());
         }
         let timestamps = req.timestamps.clone().unwrap_or_else(|| {
             let base = NaiveDate::from_ymd_opt(req.year, 5, 1)
@@ -1035,7 +1035,7 @@ pub fn evaluate_custom_series(
         .label
         .as_deref()
         .filter(|s| !s.trim().is_empty())
-        .unwrap_or("Serie customizada da estacao meteorologica propria");
+        .unwrap_or("Serie customizada da estação meteorologica propria");
 
     compute_season_report(
         &series,
@@ -1074,7 +1074,7 @@ fn parse_csv_temp_series(content: &str, year: i32) -> Result<HourlyTempSeries, S
     };
 
     let temp_idx = find_col(&["temp", "t_ar", "temperatura", "tmed", "t_c"])
-        .ok_or_else(|| "Coluna de temperatura nao encontrada no CSV.".to_string())?;
+        .ok_or_else(|| "Coluna de temperatura não encontrada no CSV.".to_string())?;
     let date_idx = find_col(&["data", "date", "time"]);
     let hour_idx = find_col(&["hora", "hour"]);
 
@@ -1103,7 +1103,7 @@ fn parse_csv_temp_series(content: &str, year: i32) -> Result<HourlyTempSeries, S
     }
 
     if temperatures_c.is_empty() {
-        return Err("Nenhuma temperatura numerica valida encontrada no CSV.".to_string());
+        return Err("Nenhuma temperatura numerica válida encontrada no CSV.".to_string());
     }
 
     Ok(HourlyTempSeries {

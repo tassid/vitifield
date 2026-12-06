@@ -27,7 +27,7 @@
       <circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--border)" stroke-width="9"/>
       <circle cx="50" cy="50" r="${r}" fill="none" stroke="${color(score)}" stroke-width="9" stroke-linecap="round"
         stroke-dasharray="${(circ * frac).toFixed(2)} ${circ.toFixed(2)}" transform="rotate(-90 50 50)"/>
-      <text x="50" y="52" text-anchor="middle" font-size="22" font-family="JetBrains Mono, monospace" fill="var(--text)">${Math.round(score)}</text>
+      <text x="50" y="52" text-anchor="middle" font-size="22" font-family="IBM Plex Mono, monospace" fill="var(--text)">${Math.round(score)}</text>
       <text x="50" y="68" text-anchor="middle" font-size="9" fill="var(--text-muted)">${level}</text>
     </svg>`;
   }
@@ -38,7 +38,7 @@
     const pf = data.platform || {};
     if (c.$("labAiStatusGauge")) c.$("labAiStatusGauge").innerHTML = gauge(rd.score || 0, rd.level || "");
     if (c.$("labAiStatusTag")) {
-      c.$("labAiStatusTag").textContent = `${pf.os}/${pf.arch}${pf.apple_silicon ? " · Apple Silicon" : ""} · ${pf.cpu_threads} threads · ${(data.compute_us / 1000).toFixed(1)} ms`;
+      c.$("labAiStatusTag").textContent = `${pf.os}/${pf.arch}${pf.apple_silicon ? " · Apple Silicon" : ""}`;
     }
     const checks = rd.checks || [];
     if (c.$("labAiStatusChecks")) {
@@ -57,7 +57,7 @@
     const installed = (llm.ollama && llm.ollama.installed_models) || [];
     const rec = (llm.recommended_models || []).map((m) => `${m.model} (≥${m.min_unified_memory_gb} GB)`).join(" · ");
     if (c.$("labAiStatusModels")) {
-      c.$("labAiStatusModels").innerHTML = `Copiloto em modo <b>${c.escapeHtml(llm.copilot_mode || "?")}</b> · modelo configurado <span class="mono">${c.escapeHtml((llm.ollama && llm.ollama.configured_model) || "")}</span> · baixados: ${installed.length ? installed.map((m) => `<span class="mono">${c.escapeHtml(m)}</span>`).join(", ") : "nenhum"}<br>Recomendados por memória unificada: ${c.escapeHtml(rec)}`;
+      c.$("labAiStatusModels").innerHTML = `Modo: <b>${c.escapeHtml(llm.copilot_mode || "?")}</b> · Modelo: <span class="mono">${c.escapeHtml((llm.ollama && llm.ollama.configured_model) || "")}</span> · Instalados: ${installed.length ? installed.map((m) => `<span class="mono">${c.escapeHtml(m)}</span>`).join(", ") : "nenhum"}<br>Recomendados por memória: ${c.escapeHtml(rec)}`;
     }
   }
 

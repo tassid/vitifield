@@ -1,43 +1,51 @@
 /* ==========================================================================
-   VitiField Pro — Cartographic Editorial UI ("Unslop")
-   Dark Slate (#0B100E) + Light Stone (#F5F3EE) · Vineyard Green (#1E4D3B)
-   Burgundy (#7A1F3D) · Amber (#C97A16) · Crisp 1px borders · Tabular Nums
+   VitiField Pro — IBM Carbon Design System (v11)
+   Gray 10 (#F4F4F4) / White (#FFFFFF) + Gray 100 (#161616) Dark Theme
+   IBM Blue 60 (#0F62FE) · Green 60 (#198038) · Red 60 (#DA1E28) · Yellow 30
+   IBM Plex Sans + IBM Plex Mono · 0px sharp geometry · 8px spacing scale
    ========================================================================== */
 
-:root {
-  --bg: #0b100e;
-  --surface: #121916;
-  --surface-2: #17211d;
-  --border: #24332c;
-  --border-strong: #32473d;
-  --text: #ebf1ee;
-  --text-muted: #93a69d;
-  --forest: #1e4d3b;
-  --forest-bright: #35a177;
-  --burgundy: #7a1f3d;
-  --burgundy-bright: #d4527d;
-  --amber: #c97a16;
-  --amber-bright: #eab04e;
-  --code-bg: #080c0a;
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03);
+:root,
+[data-theme="light"] {
+  --bg: #f4f4f4;
+  --surface: #ffffff;
+  --surface-2: #e8e8e8;
+  --border: #e0e0e0;
+  --border-strong: #8d8d8d;
+  --text: #161616;
+  --text-muted: #525252;
+  --carbon-blue: #0f62fe;
+  --carbon-blue-hover: #0353e9;
+  --carbon-blue-active: #002d9c;
+  --forest: #0f62fe;
+  --forest-bright: #198038;
+  --burgundy: #da1e28;
+  --burgundy-bright: #da1e28;
+  --amber: #b28600;
+  --amber-bright: #8e6a00;
+  --code-bg: #f4f4f4;
+  --shadow: none;
 }
 
-[data-theme="light"] {
-  --bg: #f5f3ee;
-  --surface: #ffffff;
-  --surface-2: #efece4;
-  --border: #ddd8cc;
-  --border-strong: #c5beb0;
-  --text: #151c19;
-  --text-muted: #56635c;
-  --forest: #1e4d3b;
-  --forest-bright: #1e4d3b;
-  --burgundy: #7a1f3d;
-  --burgundy-bright: #7a1f3d;
-  --amber: #c97a16;
-  --amber-bright: #a6620c;
-  --code-bg: #f2efe7;
-  --shadow: 0 1px 2px rgba(21, 28, 25, 0.05);
+[data-theme="dark"] {
+  --bg: #161616;
+  --surface: #262626;
+  --surface-2: #393939;
+  --border: #393939;
+  --border-strong: #6f6f6f;
+  --text: #f4f4f4;
+  --text-muted: #c6c6c6;
+  --carbon-blue: #0f62fe;
+  --carbon-blue-hover: #0353e9;
+  --carbon-blue-active: #002d9c;
+  --forest: #0f62fe;
+  --forest-bright: #42be65;
+  --burgundy: #da1e28;
+  --burgundy-bright: #fa4d56;
+  --amber: #f1c21b;
+  --amber-bright: #f1c21b;
+  --code-bg: #161616;
+  --shadow: none;
 }
 
 *,
@@ -52,10 +60,23 @@ body {
   padding: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.43;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+.brand-title-row h1,
+.panel-header h3,
+.selected-parcel-card h2 {
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .mono {
@@ -230,7 +251,7 @@ body {
 }
 
 .sse-pill.is-live {
-  border-color: rgba(53, 161, 119, 0.55);
+  border-color: rgba(15, 98, 254, 0.55);
   color: var(--forest-bright);
 }
 
@@ -249,7 +270,7 @@ body {
 
 .sse-pill.is-live .sse-dot {
   background: var(--forest-bright);
-  box-shadow: 0 0 0 3px rgba(53, 161, 119, 0.22);
+  box-shadow: 0 0 0 3px rgba(15, 98, 254, 0.22);
 }
 
 .sse-pill.is-reconnecting .sse-dot {
@@ -265,7 +286,7 @@ body {
   height: 8px;
   border-radius: 999px;
   background: var(--forest-bright);
-  box-shadow: 0 0 0 0 rgba(53, 161, 119, 0.6);
+  box-shadow: 0 0 0 0 rgba(15, 98, 254, 0.6);
   transition: transform 0.2s ease;
 }
 
@@ -526,7 +547,7 @@ button {
   padding: 12px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border-strong);
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
 }
 
 .spatial-presets-row {
@@ -563,7 +584,7 @@ button {
   padding: 10px 12px;
   border-radius: 6px;
   border: 1px solid var(--border-strong);
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
   background: var(--bg);
 }
 
@@ -610,7 +631,7 @@ button {
 
 .spatial-feature-row {
   border: 1px solid var(--border);
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
   border-radius: 5px;
   background: var(--surface);
   padding: 7px 9px;
@@ -653,8 +674,8 @@ button {
 }
 
 .overlap-badge.is-clean {
-  background: rgba(53, 161, 119, 0.16);
-  border-color: rgba(53, 161, 119, 0.55);
+  background: rgba(15, 98, 254, 0.16);
+  border-color: rgba(15, 98, 254, 0.55);
   color: var(--forest-bright);
 }
 
@@ -673,7 +694,7 @@ button {
   padding: 9px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border-strong);
-  border-left: 3px solid var(--amber);
+  border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -717,7 +738,7 @@ button {
   border-radius: 999px;
   background: var(--amber-bright);
   border: 2.5px solid #ffffff;
-  box-shadow: 0 0 0 4px rgba(234, 176, 78, 0.35), 0 2px 6px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 4px rgba(178, 134, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
 .vf-subzone-label {
@@ -910,7 +931,7 @@ button {
   padding: 8px 11px;
   border-radius: 5px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--burgundy-bright);
+  border-left: 1px solid var(--border);
   background: var(--surface-2);
   font-size: 12.5px;
 }
@@ -934,17 +955,18 @@ button {
 
 .tabs-bar {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  overflow-x: auto;
 }
 
 .tab-btn {
-  flex: 1;
-  min-width: 82px;
-  padding: 10px 8px;
-  border: none;
-  border-right: 1px solid var(--border);
+  flex: 0 1 auto;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-muted);
   font-size: 12px;
@@ -952,14 +974,15 @@ button {
   white-space: nowrap;
 }
 
-.tab-btn:last-child {
-  border-right: none;
+.tab-btn:hover {
+  color: var(--text);
+  background: var(--surface-2);
 }
 
 .tab-btn.active {
   color: var(--text);
   background: var(--surface-2);
-  box-shadow: inset 0 -2px 0 var(--forest-bright);
+  border-color: var(--border-strong);
 }
 
 .tab-badge {
@@ -985,17 +1008,17 @@ button {
   0%,
   100% {
     transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(212, 82, 125, 0.55);
+    box-shadow: 0 0 0 0 rgba(218, 30, 40, 0.55);
   }
   50% {
     transform: scale(1.22);
-    box-shadow: 0 0 0 6px rgba(212, 82, 125, 0);
+    box-shadow: 0 0 0 6px rgba(218, 30, 40, 0);
   }
 }
 
 /* --- Central de Alertas Automáticos --- */
 .alerts-card {
-  border-left: 3px solid var(--burgundy-bright);
+  border-left: 1px solid var(--border);
 }
 
 .alerts-title-wrap {
@@ -1289,7 +1312,7 @@ button {
   padding: 10px;
   border-radius: 5px;
   border: 1px solid var(--border-strong);
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
   background: var(--surface-2);
   font-size: 12px;
 }
@@ -1434,15 +1457,15 @@ button {
 }
 
 .onnx-badge.is-ok {
-  border-color: rgba(53, 161, 119, 0.55);
-  background: rgba(53, 161, 119, 0.14);
+  border-color: rgba(15, 98, 254, 0.55);
+  background: rgba(15, 98, 254, 0.14);
   color: var(--accent-bright, #52c697);
 }
 
 .onnx-badge.is-warn {
   border-color: rgba(212, 146, 42, 0.55);
   background: rgba(212, 146, 42, 0.14);
-  color: var(--amber-bright, #eab04e);
+  color: var(--amber-bright, #f1c21b);
 }
 
 .vision-thresholds-row {
@@ -1503,7 +1526,7 @@ button {
   flex-wrap: wrap;
   padding: 8px 12px;
   border: 1px solid var(--border-strong);
-  border-left: 3px solid var(--amber);
+  border-left: 1px solid var(--border);
   border-radius: 5px;
   background: var(--surface);
   font-size: 12px;
@@ -1625,11 +1648,11 @@ button {
 
 /* --- Caderno de Campo (PHI) & Simulador Econômico / ROI --- */
 .field-logs-card {
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
 }
 
 .economics-card {
-  border-left: 3px solid var(--amber);
+  border-left: 1px solid var(--border);
 }
 
 .phi-badge {
@@ -1645,8 +1668,8 @@ button {
 }
 
 .phi-badge.phi-safe {
-  background: rgba(53, 161, 119, 0.16);
-  border-color: rgba(53, 161, 119, 0.55);
+  background: rgba(15, 98, 254, 0.16);
+  border-color: rgba(15, 98, 254, 0.55);
   color: var(--forest-bright);
 }
 
@@ -1671,7 +1694,6 @@ button {
 
 .field-log-item {
   border: 1px solid var(--border);
-  border-left: 3px solid var(--forest-bright);
   border-radius: 5px;
   background: var(--bg);
   padding: 8px 10px;
@@ -1753,7 +1775,7 @@ button {
 }
 
 .kpi-card.kpi-highlight {
-  border-color: rgba(53, 161, 119, 0.55);
+  border-color: rgba(15, 98, 254, 0.55);
   background: var(--surface-2);
 }
 
@@ -1795,7 +1817,7 @@ button {
 
 /* --- Rastreador Sazonal de Horas de Frio & Dormencia (v5.2) --- */
 .season-chill-card {
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
 }
 
 .season-controls {
@@ -1873,7 +1895,7 @@ button {
 }
 
 .dormancy-badge.st-ok {
-  background: rgba(53, 161, 119, 0.2);
+  background: rgba(15, 98, 254, 0.2);
   border-color: var(--forest-bright);
   color: var(--forest-bright);
 }
@@ -1958,7 +1980,7 @@ button {
 }
 
 .admin-card {
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
 }
 
 .admin-card-amber {
@@ -2065,7 +2087,7 @@ button {
 
 .status-badge.st-active,
 .status-badge.chain-ok {
-  background: rgba(53, 161, 119, 0.18);
+  background: rgba(15, 98, 254, 0.18);
   border-color: var(--forest-bright);
   color: var(--forest-bright);
 }
@@ -2144,11 +2166,11 @@ button {
 
 /* --- Sprint 6 (v5.5): Calculadora de Calda & Janela Antideriva 72h --- */
 .spray-windows-card {
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
 }
 
 .spray-planner-card {
-  border-left: 3px solid var(--amber);
+  border-left: 1px solid var(--border);
 }
 
 .spray-kpi-grid {
@@ -2302,8 +2324,8 @@ button {
 }
 
 .spray-verdict.verdict-green {
-  background: rgba(53, 161, 119, 0.14);
-  border-color: rgba(53, 161, 119, 0.6);
+  background: rgba(15, 98, 254, 0.14);
+  border-color: rgba(15, 98, 254, 0.6);
 }
 
 .spray-verdict.verdict-yellow {
@@ -2330,7 +2352,7 @@ button {
 
 /* --- Sprint 7 (v5.6): Hardware Edge v2 (LoRaWAN AU915 & Ponte MQTT) --- */
 .edge-card {
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
 }
 
 .edge-card-amber {
@@ -2357,14 +2379,14 @@ button {
 }
 
 .rf-pill.rf-excelente {
-  background: rgba(53, 161, 119, 0.2);
+  background: rgba(15, 98, 254, 0.2);
   border-color: var(--forest-bright);
   color: var(--forest-bright);
 }
 
 .rf-pill.rf-bom {
-  background: rgba(53, 161, 119, 0.12);
-  border-color: rgba(53, 161, 119, 0.55);
+  background: rgba(15, 98, 254, 0.12);
+  border-color: rgba(15, 98, 254, 0.55);
   color: var(--text);
 }
 
@@ -2473,7 +2495,7 @@ button {
   z-index: 60;
   background: var(--forest);
   color: #f4f7f5;
-  border: 1px solid #35a177;
+  border: 1px solid #0f62fe;
   padding: 9px 14px;
   border-radius: 6px;
   font-size: 12.5px;
@@ -2572,7 +2594,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border-color: rgba(53, 161, 119, 0.55);
+  border-color: rgba(15, 98, 254, 0.55);
 }
 
 .topbar-copilot-btn:hover {
@@ -2583,12 +2605,12 @@ button {
 
 .copilot-spark-dot,
 .copilot-tab-dot {
-  display: inline-block;
+  display: none;
   width: 7px;
   height: 7px;
   border-radius: 999px;
   background: var(--forest-bright);
-  box-shadow: 0 0 0 2px rgba(53, 161, 119, 0.25);
+  box-shadow: 0 0 0 2px rgba(15, 98, 254, 0.25);
   flex-shrink: 0;
 }
 
@@ -2632,7 +2654,7 @@ button {
 
 .copilot-provider-pill.is-ollama {
   border-color: var(--forest-bright);
-  background: rgba(53, 161, 119, 0.16);
+  background: rgba(15, 98, 254, 0.16);
   color: var(--forest-bright);
 }
 
@@ -2653,7 +2675,7 @@ button {
 }
 
 .copilot-controls-card {
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
   margin-bottom: 0;
 }
 
@@ -2796,7 +2818,7 @@ button {
 .copilot-msg-assistant .copilot-msg-bubble {
   background: var(--surface);
   border-color: var(--border-strong);
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
   color: var(--text);
   width: 100%;
 }
@@ -2889,12 +2911,12 @@ button {
 }
 
 .copilot-tool-chip.is-ok {
-  border-color: rgba(53, 161, 119, 0.5);
-  background: rgba(53, 161, 119, 0.1);
+  border-color: rgba(15, 98, 254, 0.5);
+  background: rgba(15, 98, 254, 0.1);
 }
 
 .copilot-tool-chip.is-err {
-  border-color: rgba(212, 82, 125, 0.55);
+  border-color: rgba(218, 30, 40, 0.55);
   background: rgba(122, 31, 61, 0.14);
 }
 
@@ -2990,8 +3012,8 @@ button {
 
 /* --- Sprint AI-2 (v6.2): Streaming SSE, Plano ReAct Encadeado & Cartões de Evidências --- */
 .copilot-prompt-chip.is-featured {
-  border-color: rgba(53, 161, 119, 0.7);
-  background: rgba(53, 161, 119, 0.12);
+  border-color: rgba(15, 98, 254, 0.7);
+  background: rgba(15, 98, 254, 0.12);
   font-weight: 600;
 }
 
@@ -3002,8 +3024,8 @@ button {
 }
 
 .copilot-meta-tag.is-live {
-  border-color: rgba(53, 161, 119, 0.7);
-  background: rgba(53, 161, 119, 0.18);
+  border-color: rgba(15, 98, 254, 0.7);
+  background: rgba(15, 98, 254, 0.18);
   color: var(--forest-bright);
   font-weight: 600;
 }
@@ -3024,7 +3046,7 @@ button {
   padding: 9px 11px;
   border-radius: 6px;
   border: 1px solid var(--border-strong);
-  border-left: 4px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
   background: var(--bg);
   font-size: 12px;
   line-height: 1.42;
@@ -3032,7 +3054,7 @@ button {
 
 .copilot-verdict-card.verdict-approved {
   border-left-color: var(--forest-bright);
-  background: rgba(53, 161, 119, 0.1);
+  background: rgba(15, 98, 254, 0.1);
 }
 
 .copilot-verdict-card.verdict-caution {
@@ -3065,7 +3087,7 @@ button {
 
 .copilot-verdict-card.verdict-approved .copilot-verdict-badge {
   color: var(--forest-bright);
-  border-color: rgba(53, 161, 119, 0.65);
+  border-color: rgba(15, 98, 254, 0.65);
 }
 
 .copilot-verdict-card.verdict-caution .copilot-verdict-badge {
@@ -3075,7 +3097,7 @@ button {
 
 .copilot-verdict-card.verdict-blocked .copilot-verdict-badge {
   color: var(--burgundy-bright);
-  border-color: rgba(212, 82, 125, 0.7);
+  border-color: rgba(218, 30, 40, 0.7);
 }
 
 .copilot-verdict-parcel,
@@ -3152,7 +3174,7 @@ button {
   padding: 6px 8px;
   border-radius: 4px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
   background: var(--surface);
   font-size: 11.5px;
 }
@@ -3316,7 +3338,7 @@ button {
 
 /* --- Sprint AI-4 (v6.4): Visao Computacional Avancada (Produtividade, Horsfall-Barratt & Comparativo) --- */
 .vision-agronomic-card {
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
   margin-top: 10px;
 }
 
@@ -3386,7 +3408,7 @@ button {
 .hb-cell.is-active.sev-critico { background: #8c1d40; }
 
 .vision-history-card {
-  border-left: 3px solid var(--amber);
+  border-left: 1px solid var(--border);
   margin-top: 12px;
 }
 
@@ -3440,7 +3462,7 @@ button {
 
 .vision-trend-card {
   border: 1px solid var(--border);
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg);
   padding: 8px 10px;
@@ -3537,7 +3559,7 @@ button {
 }
 
 .ml-compare-block {
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
 }
 
 .ml-compare-grid {
@@ -3559,7 +3581,7 @@ button {
 
 .ml-compare-card.is-selected {
   border-color: var(--forest-bright);
-  background: rgba(53, 161, 119, 0.09);
+  background: rgba(15, 98, 254, 0.09);
 }
 
 .ml-compare-head {
@@ -3609,7 +3631,7 @@ button {
 
 .ml-pred-card {
   border: 1px solid var(--border);
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg);
   padding: 10px 11px;
@@ -3657,17 +3679,17 @@ button {
 }
 
 .ml-driver-chip.is-pos {
-  border-color: rgba(53, 161, 119, 0.55);
+  border-color: rgba(15, 98, 254, 0.55);
   color: var(--forest-bright);
 }
 
 .ml-driver-chip.is-neg {
-  border-color: rgba(212, 82, 125, 0.55);
+  border-color: rgba(218, 30, 40, 0.55);
   color: var(--burgundy-bright);
 }
 
 .ml-csv-card {
-  border-left: 3px solid var(--amber);
+  border-left: 1px solid var(--border);
 }
 
 .ml-csv-actions {
@@ -3718,7 +3740,7 @@ button {
 }
 
 .ml-disease-targets-card {
-  border-left: 3px solid var(--burgundy-bright);
+  border-left: 1px solid var(--border);
 }
 
 .ml-disease-card {
@@ -3821,7 +3843,7 @@ button {
 }
 
 .ml-disease-obs-card {
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
 }
 
 .ml-disease-obs-grid {
@@ -3962,7 +3984,7 @@ button {
 .lab-parcel-card {
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--forest-bright);
+  border-left: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 11.5px;
@@ -4171,3 +4193,682 @@ button {
 .lab-ais-check.is-pending .lab-ais-dot { background: var(--amber-bright); }
 .lab-ais-fix { color: var(--amber-bright); font-size: 0.76rem; }
 @media (max-width: 720px) { .lab-ais-grid { grid-template-columns: 1fr; } }
+
+/* Rotas da API: ocultas na interface; aparecem com ?dev=1 */
+.api-ref { display: none; }
+body.show-api .api-ref { display: inline; }
+
+/* Cabeçalho Carbon UI Shell (#161616) — assinatura IBM Carbon v11 */
+.provenance-seal { color: #c6c6c6; font-weight: 400; font-size: 11px; }
+.latency-badge .badge-sub { display: none; }
+
+/* Remove animações decorativas (U20) */
+.pulse-dot,
+.copilot-spark-dot,
+.copilot-tab-dot { display: none; }
+
+/* IBM Carbon UI Shell Header */
+.topbar {
+  background: #161616;
+  color: #f4f4f4;
+  border-bottom: 1px solid #393939;
+  padding: 8px 16px;
+  min-height: 48px;
+}
+.topbar .brand-mark {
+  background: #262626;
+  border-color: #393939;
+  color: #f4f4f4;
+  border-radius: 0;
+}
+.topbar .brand-title-row h1 {
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.topbar .region-tag {
+  color: #c6c6c6;
+  border-left-color: #525252;
+}
+.topbar .sse-pill,
+.topbar .latency-badge,
+.topbar .auth-user-pill {
+  background: #262626;
+  border-color: #393939;
+  color: #f4f4f4;
+  border-radius: 0;
+}
+.topbar .badge-label { color: #c6c6c6; }
+.topbar .btn-ghost,
+.topbar .btn-ghost-sm {
+  color: #f4f4f4;
+  border-color: transparent;
+  background: transparent;
+  border-radius: 0;
+}
+.topbar .btn-ghost:hover,
+.topbar .btn-ghost-sm:hover {
+  background: #353535;
+  color: #ffffff;
+}
+.topbar .btn-secondary {
+  background: #393939;
+  border-color: #393939;
+  color: #ffffff;
+  border-radius: 0;
+}
+.topbar .btn-secondary:hover {
+  background: #4c4c4c;
+}
+.topbar .btn-primary {
+  background: #0f62fe;
+  border-color: #0f62fe;
+  color: #ffffff;
+  border-radius: 0;
+}
+.topbar .btn-primary:hover {
+  background: #0353e9;
+}
+
+/* IBM Carbon v11 Geometry: 0px sharp corners, Blue 60 buttons, line tabs, bottom-border inputs */
+.card-block,
+.kpi-card,
+.selected-parcel-card,
+.modal-card,
+.parcel-card,
+.alert-item,
+.risk-card,
+.field-log-item,
+.lab-model-card,
+.lab-parcel-card,
+.lab-rag-hit,
+.lab-ano-station,
+.vision-chart-box,
+.ml-compare-card,
+.ml-disease-card,
+.spray-window-item,
+.security-check-item,
+.map-shell,
+.btn-primary,
+.btn-secondary,
+.btn-ghost,
+.btn-ghost-sm,
+.chip-btn,
+.tab-btn,
+.seg-btn,
+input,
+select,
+textarea {
+  border-radius: 0 !important;
+  box-shadow: none;
+}
+
+.btn-primary {
+  background: var(--carbon-blue);
+  border: 1px solid var(--carbon-blue);
+  color: #ffffff;
+  font-weight: 500;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--carbon-blue-hover);
+  border-color: var(--carbon-blue-hover);
+}
+.btn-primary:active:not(:disabled) {
+  background: var(--carbon-blue-active);
+}
+
+.btn-secondary {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-weight: 500;
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--border);
+}
+
+.seg-btn.active,
+.btn-toggle[aria-pressed="true"] {
+  background: var(--carbon-blue);
+  border-color: var(--carbon-blue);
+  color: #ffffff;
+}
+
+/* Carbon Line Tabs */
+.tab-bar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  gap: 0;
+  padding: 0 12px;
+}
+.tab-btn {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-weight: 400;
+  padding: 10px 12px;
+}
+.tab-btn:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+.tab-btn.active,
+.tab-btn[aria-selected="true"] {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom: 2px solid var(--carbon-blue);
+  background: transparent;
+}
+.tab-btn-lab {
+  border-color: transparent;
+}
+
+/* Carbon Bottom-Border Inputs + 2px Blue Focus Ring */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+input[type="date"],
+select,
+textarea {
+  background: var(--bg);
+  border: none;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--text);
+  padding: 8px 10px;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--carbon-blue);
+  outline-offset: -2px;
+}
+
+.kpi-card.kpi-highlight {
+  border-top: 2px solid var(--carbon-blue);
+}
+
+.parcel-card.active,
+.parcel-card.selected {
+  border-color: var(--carbon-blue);
+  outline: 1px solid var(--carbon-blue);
+}
+
+/* ==========================================================================
+   IBM Carbon UI Shell — Full-Width Clean Layout (SideNav + 1fr Active View)
+   ========================================================================== */
+.topbar .brand-sub {
+  font-weight: 400;
+  color: #c6c6c6;
+  margin-left: 2px;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  min-height: calc(100vh - 48px);
+  align-items: stretch;
+}
+
+/* Alternância limpa: Mapa em tela cheia vs Módulos em tela cheia */
+body.view-map .map-column { display: flex; flex-direction: column; }
+body.view-map .workbench-column { display: none; }
+body:not(.view-map) .map-column { display: none; }
+body:not(.view-map) .workbench-column { display: block; }
+
+.carbon-sidenav {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  position: sticky;
+  top: 48px;
+  height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: 12px 0 24px;
+}
+
+.carbon-sidenav .tabs-bar {
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  border-bottom: none;
+  padding: 0;
+  gap: 0;
+}
+
+.sidenav-group {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+}
+
+.sidenav-group + .sidenav-group {
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+  padding-top: 10px;
+}
+
+.carbon-sidenav .tab-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 10px 18px;
+  border: none;
+  border-left: 3px solid transparent;
+  border-bottom: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.carbon-sidenav .tab-btn:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.carbon-sidenav .tab-btn.active,
+.carbon-sidenav .tab-btn[aria-selected="true"] {
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+  border-left: 3px solid var(--carbon-blue);
+  border-bottom: none;
+}
+
+/* ==========================================================================
+   Tela 1: Mapa e Parcelas (FieldView / Operations Center — 65% Mapa + 35% Painel)
+   ========================================================================== */
+.map-column {
+  background: var(--bg);
+  border-right: none;
+  padding: 0;
+  min-width: 0;
+}
+
+.map-toolbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 20px;
+  margin: 0;
+  gap: 12px;
+}
+
+.map-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) 390px;
+  flex: 1;
+  min-height: calc(100vh - 102px);
+}
+
+.map-stage {
+  height: 100%;
+  min-height: 580px;
+  border: none;
+  margin: 0;
+}
+
+.leaflet-host {
+  height: 100% !important;
+  min-height: 580px;
+}
+
+.map-sidebar {
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+}
+
+.map-sidebar .parcel-strip {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 0;
+}
+
+.map-sidebar .selected-parcel-bar {
+  border: none;
+  border-top: 1px solid var(--border);
+  padding: 16px 0 0;
+  margin: 0;
+  background: transparent;
+}
+
+.map-sidebar .selected-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.map-sidebar .selected-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* ==========================================================================
+   Telas Operacionais em Largura Total + Barra de Contexto Limpa
+   ========================================================================== */
+.workbench-column {
+  background: var(--bg);
+  min-width: 0;
+}
+
+.workbench-context-bar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.wb-ctx-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.wb-ctx-left select {
+  width: auto;
+  min-width: 220px;
+  max-width: 300px;
+  padding: 6px 10px;
+}
+
+.wb-ctx-meta {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.tab-panel {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 28px 32px 48px;
+}
+
+.panel-header {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 14px;
+  margin-bottom: 24px;
+  align-items: center;
+}
+
+.panel-header h3 {
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--text);
+  margin: 0;
+}
+
+/* Corte global de ruído visual: eyebrows, subtítulos óbvios e textos de ajuda longos */
+.panel-sub,
+.helper-text,
+.selected-kicker,
+.toolbar-label,
+.block-sub {
+  display: none !important;
+}
+
+/* Mantém apenas avisos de autenticação e estado vazio visíveis */
+.modal-card .helper-text {
+  display: block !important;
+  color: var(--text-muted);
+  font-size: 13px;
+  margin: 8px 0 14px;
+}
+
+/* Respiro Carbon nos cartões, KPIs e tipografia sem caixa alta agressiva */
+.card-block {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 20px 24px;
+  margin-bottom: 20px;
+}
+
+.block-head {
+  margin-bottom: 16px;
+}
+
+.block-head h4 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0;
+}
+
+.kpi-grid {
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 16px 18px;
+}
+
+.kpi-card .k-label,
+.metric-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.kpi-card .k-val {
+  font-size: 22px;
+  font-weight: 400;
+  margin-top: 6px;
+}
+
+.recommended-banner {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--carbon-blue);
+  background: var(--bg);
+  padding: 12px 14px;
+}
+
+.rec-tag {
+  color: var(--carbon-blue);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Sanfona Carbon limpa para formulários e ferramentas secundárias */
+details.carbon-accordion {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+details.carbon-accordion > summary {
+  padding: 14px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+details.carbon-accordion > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.carbon-accordion > summary::after {
+  content: "+";
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 16px;
+  color: var(--text-muted);
+}
+
+details.carbon-accordion[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+
+details.carbon-accordion[open] > summary::after {
+  content: "−";
+}
+
+details.carbon-accordion > .accordion-body {
+  padding: 18px 20px;
+}
+
+/* Colapso responsivo em telas <= 1120px */
+@media (max-width: 1120px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+  .carbon-sidenav {
+    position: static;
+    height: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 12px;
+  }
+  .carbon-sidenav .tabs-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .sidenav-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 0;
+    gap: 2px;
+  }
+  .sidenav-group + .sidenav-group {
+    border-top: none;
+    border-left: 1px solid var(--border);
+    margin-top: 0;
+    margin-left: 6px;
+    padding-top: 0;
+    padding-left: 8px;
+  }
+  .carbon-sidenav .tab-btn {
+    width: auto;
+    padding: 6px 10px;
+    border-left: none;
+    border-bottom: 2px solid transparent;
+    font-size: 12.5px;
+  }
+  .carbon-sidenav .tab-btn.active,
+  .carbon-sidenav .tab-btn[aria-selected="true"] {
+    border-left: none;
+    border-bottom: 2px solid var(--carbon-blue);
+  }
+  .map-split {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+  .map-stage,
+  .leaflet-host {
+    min-height: 380px !important;
+    height: 380px !important;
+  }
+  .map-sidebar {
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+  .workbench-context-bar {
+    padding: 10px 14px;
+  }
+  .tab-panel {
+    padding: 18px 14px 36px;
+  }
+}
+
+/* Responsividade móvel sem estouro horizontal */
+@media (max-width: 768px) {
+  .topbar {
+    position: static;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .brand-group {
+    gap: 10px;
+  }
+  .brand-title-row {
+    gap: 6px;
+  }
+  .region-tag {
+    border-left: none;
+    padding-left: 0;
+    font-size: 11px;
+  }
+  .provenance-seal {
+    display: none;
+  }
+  .topbar-telemetry {
+    flex-shrink: 1;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .auth-bar,
+  .auth-group {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .auth-user-pill {
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .map-column,
+  .intel-column {
+    padding: 10px 12px;
+    min-width: 0;
+  }
+  .map-toolbar,
+  .map-controls,
+  .panel-header,
+  .block-head,
+  .inline-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tab-bar {
+    gap: 0;
+    padding: 0 8px;
+  }
+  .tab-btn {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .modal-card {
+    width: calc(100vw - 24px);
+    max-width: 420px;
+    margin: 12px;
+  }
+  .parcel-strip,
+  .kpi-grid,
+  .selected-metrics,
+  .ml-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-form-grid,
+  .parcel-form-grid,
+  .spatial-defaults-grid,
+  .ml-disease-obs-grid {
+    grid-template-columns: 1fr;
+  }
+}

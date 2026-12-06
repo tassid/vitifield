@@ -10,7 +10,7 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
             json!({
                 "get": {
                     "tags": [tag],
-                    "summary": "Catalogo de modelos de IA (produtividade Ridge/GBDS/Hibrido, classificadores de Mildio/Sarna/Deficit Hidrico e visao YOLOv8 ONNX) com metricas de validacao cruzada, nota de qualidade A-D, variaveis principais, endpoints e ferramentas MCP",
+                    "summary": "Catalogo de modelos de IA (produtividade Ridge/GBDS/Hibrido, classificadores de Míldio/Sarna/Déficit Hídrico e visao YOLOv8 ONNX) com metricas de validacao cruzada, nota de qualidade A-D, variaveis principais, endpoints e ferramentas MCP",
                     "responses": {"200": {"description": "Catalogo com resumo, modelos e presets de cenario"}}
                 }
             }),
@@ -50,7 +50,7 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
                                 "chilling_hours_delta": {"type": "number", "minimum": -1500, "maximum": 1500},
                                 "ndvi_delta": {"type": "number", "minimum": -0.5, "maximum": 0.5},
                                 "disease_severity_delta_pct": {"type": "number", "minimum": -100, "maximum": 100},
-                                "season_days": {"type": "number", "minimum": 1, "maximum": 365, "default": 150, "description": "Duracao do evento climatico em dias (acopla delta de temperatura ao GDD)"},
+                                "season_days": {"type": "number", "minimum": 1, "maximum": 365, "default": 150, "description": "Duracao do evento climático em dias (acopla delta de temperatura ao GDD)"},
                                 "include_sensitivity": {"type": "boolean", "default": true},
                                 "persist": {"type": "boolean", "default": true},
                                 "price_brl_per_ton": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000}
@@ -59,8 +59,8 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
                     },
                     "responses": {
                         "200": {"description": "Resultado por talhao e agregado da fazenda"},
-                        "400": {"description": "Delta fora da faixa, preset desconhecido ou preco invalido"},
-                        "401": {"description": "Header Authorization enviado com JWT invalido"},
+                        "400": {"description": "Delta fora da faixa, preset desconhecido ou preco inválido"},
+                        "401": {"description": "Header Authorization enviado com JWT inválido"},
                         "404": {"description": "Parcela nao encontrada"}
                     }
                 }
@@ -81,7 +81,7 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
             json!({
                 "get": {
                     "tags": [tag],
-                    "summary": "Historico de simulacoes What-If persistidas (ml_whatif_runs)",
+                    "summary": "Histórico de simulacoes What-If persistidas (ml_whatif_runs)",
                     "parameters": [{"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 500, "default": 20}}],
                     "responses": {
                         "200": {"description": "Lista de simulacoes"},
@@ -95,7 +95,7 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
             json!({
                 "get": {
                     "tags": [tag],
-                    "summary": "Anomalias nao-supervisionadas dos sensores IoT (Z-score robusto MAD/Hampel, pico irreal, salto em degrau, sensor congelado, deriva Theil-Sen contra o consenso, valor implausivel, lacuna) e escore de confiabilidade 0-100 por estacao (somente leitura)",
+                    "summary": "Anomalias não-supervisionadas dos sensores IoT (Z-score robusto MAD/Hampel, pico irreal, salto em degrau, sensor congelado, deriva Theil-Sen contra o consenso, valor implausivel, lacuna) e escore de confiabilidade 0-100 por estação (somente leitura)",
                     "parameters": [
                         {"name": "parcel_id", "in": "query", "schema": {"type": "string"}},
                         {"name": "kind", "in": "query", "schema": {"type": "string", "enum": ["fora_faixa_plausivel", "outlier_mad", "pico_irreal", "salto_degrau", "sensor_congelado", "deriva", "lacuna_transmissao"]}},
@@ -104,7 +104,7 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
                         {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 2000, "default": 200}}
                     ],
                     "responses": {
-                        "200": {"description": "Resumo, estacoes com confiabilidade, anomalias e ultima varredura persistida"},
+                        "200": {"description": "Resumo, estações com confiabilidade, anomalias e ultima varredura persistida"},
                         "400": {"description": "Filtro invalido"},
                         "404": {"description": "Parcela nao encontrada"}
                     }
@@ -117,7 +117,7 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
                 "post": {
                     "tags": [tag],
                     "security": [{"BearerJWT": []}],
-                    "summary": "Executa varredura de anomalias sobre o historico iot_readings (persiste em ml_anomaly_scans e cria alertas de sensor nao confiavel) ou sobre leituras inline (verificacao de qualidade pre-ingestao, sem persistencia). Requer admin ou agronomo",
+                    "summary": "Executa varredura de anomalias sobre o histórico iot_readings (persiste em ml_anomaly_scans e cria alertas de sensor não confiavel) ou sobre leituras inline (verificacao de qualidade pre-ingestao, sem persistencia). Requer admin ou agronomo",
                     "requestBody": {"content": {"application/json": {"schema": {
                         "type": "object",
                         "properties": {
@@ -159,7 +159,7 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
             json!({
                 "get": {
                     "tags": [tag],
-                    "summary": "Historico de varreduras de anomalias persistidas (ml_anomaly_scans)",
+                    "summary": "Histórico de varreduras de anomalias persistidas (ml_anomaly_scans)",
                     "parameters": [{"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 500, "default": 20}}],
                     "responses": {"200": {"description": "Lista de varreduras"}, "400": {"description": "limit fora da faixa"}}
                 }
@@ -170,7 +170,7 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
             json!({
                 "post": {
                     "tags": ["RAG Agronomico"],
-                    "summary": "Busca BM25 local sobre a base de conhecimento de viticultura e fruticultura, registros vivos da fazenda (alertas, caderno de campo, fichas, safras, varreduras de sensores) e documentos do usuario, com trechos e citacoes numeradas",
+                    "summary": "Busca BM25 local sobre a base de conhecimento de viticultura e fruticultura, registros vivos da fazenda (alertas, caderno de campo, fichas, safras, varreduras de sensores) e documentos do usuário, com trechos e citacoes numeradas",
                     "requestBody": {"required": true, "content": {"application/json": {"schema": {
                         "type": "object",
                         "required": ["query"],
@@ -183,7 +183,7 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
                         }
                     }}}},
                     "responses": {
-                        "200": {"description": "Resultados ranqueados com snippet, termos casados, citacao e estatisticas do indice"},
+                        "200": {"description": "Resultados ranqueados com snippet, termos casados, citacao e estatisticas do índice"},
                         "400": {"description": "Consulta vazia, top_k, sources ou crop invalidos"},
                         "404": {"description": "Parcela nao encontrada"}
                     }
@@ -195,7 +195,7 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
             json!({
                 "get": {
                     "tags": ["RAG Agronomico"],
-                    "summary": "Estatisticas do indice BM25 (documentos por origem, fragmentos, vocabulario, tempo de construcao e parametros)",
+                    "summary": "Estatisticas do índice BM25 (documentos por origem, fragmentos, vocabulario, tempo de construcao e parametros)",
                     "responses": {"200": {"description": "Estatisticas do indice"}}
                 }
             }),
@@ -205,14 +205,14 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
             json!({
                 "get": {
                     "tags": ["RAG Agronomico"],
-                    "summary": "Lista documentos adicionados pelo usuario a base de conhecimento",
+                    "summary": "Lista documentos adicionados pelo usuário a base de conhecimento",
                     "parameters": [{"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 500, "default": 50}}],
                     "responses": {"200": {"description": "Documentos"}, "400": {"description": "limit fora da faixa"}}
                 },
                 "post": {
                     "tags": ["RAG Agronomico"],
                     "security": [{"BearerJWT": []}],
-                    "summary": "Adiciona documento (protocolo, laudo, recomendacao tecnica) ao indice RAG; reindexacao imediata (admin ou agronomo)",
+                    "summary": "Adiciona documento (protocolo, laudo, recomendação tecnica) ao índice RAG; reindexacao imediata (admin ou agronomo)",
                     "requestBody": {"required": true, "content": {"application/json": {"schema": {
                         "type": "object",
                         "required": ["title", "body"],
@@ -240,7 +240,7 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
                 "delete": {
                     "tags": ["RAG Agronomico"],
                     "security": [{"BearerJWT": []}],
-                    "summary": "Remove documento do indice RAG (admin)",
+                    "summary": "Remove documento do índice RAG (admin)",
                     "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}],
                     "responses": {
                         "200": {"description": "Removido"},
@@ -256,7 +256,7 @@ pub fn ai_lab_paths() -> Vec<(String, Value)> {
             json!({
                 "get": {
                     "tags": ["IA Local"],
-                    "summary": "Painel de diagnostico da IA local: plataforma (Apple Silicon), Ollama e modelos baixados, ONNX Runtime/CoreML, acuracia dos modelos ML, indice RAG, ultima varredura de sensores, MCP e checklist de prontidao 0-100 com proximos passos",
+                    "summary": "Painel de diagnostico da IA local: plataforma (Apple Silicon), Ollama e modelos baixados, ONNX Runtime/CoreML, acuracia dos modelos ML, índice RAG, ultima varredura de sensores, MCP e checklist de prontidao 0-100 com próximos passos",
                     "parameters": [{"name": "probe", "in": "query", "description": "false evita a sondagem de rede do Ollama", "schema": {"type": "boolean", "default": true}}],
                     "responses": {
                         "200": {"description": "Diagnostico completo"},

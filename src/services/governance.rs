@@ -160,20 +160,20 @@ pub fn sanitize_slug(raw: &str) -> String {
 pub fn validate_property_create(input: &PropertyCreateIn) -> Result<NormalizedPropertyCreate, String> {
     let code = input.code.trim().to_uppercase();
     if code.len() < 2 || code.len() > 32 {
-        return Err("Informe um codigo de propriedade valido (2 a 32 caracteres).".into());
+        return Err("Informe um codigo de propriedade válido (2 a 32 caracteres).".into());
     }
     let name = input.name.trim().to_string();
     if name.len() < 3 || name.len() > 140 {
-        return Err("Informe um nome de propriedade valido (3 a 140 caracteres).".into());
+        return Err("Informe um nome de propriedade válido (3 a 140 caracteres).".into());
     }
     let municipality = input.municipality.trim().to_string();
     if municipality.len() < 2 || municipality.len() > 80 {
-        return Err("Informe o municipio da propriedade (minimo 2 caracteres).".into());
+        return Err("Informe o municipio da propriedade (mínimo 2 caracteres).".into());
     }
     let state_code = input.state_code.trim().to_uppercase();
     if state_code.len() != 2 || !VALID_UF_CODES.contains(&state_code.as_str()) {
         return Err(format!(
-            "UF '{state_code}' invalida. Informe uma sigla brasileira valida (ex.: RS, SC, PR, SP, MG)."
+            "UF '{state_code}' inválida. Informe uma sigla brasileira válida (ex.: RS, SC, PR, SP, MG)."
         ));
     }
     if !input.center_lat.is_finite() || !(-90.0..=90.0).contains(&input.center_lat) {
@@ -183,17 +183,17 @@ pub fn validate_property_create(input: &PropertyCreateIn) -> Result<NormalizedPr
         return Err("Longitude central deve estar entre -180 e 180 graus.".into());
     }
     if !(-100..=5500).contains(&input.altitude_avg_m) {
-        return Err("Altitude media deve estar entre -100 m e 5500 m.".into());
+        return Err("Altitude média deve estar entre -100 m e 5500 m.".into());
     }
     if !input.total_area_ha.is_finite() || input.total_area_ha <= 0.0 || input.total_area_ha > 500_000.0 {
-        return Err("Area total (total_area_ha) deve ser maior que zero e menor que 500.000 ha.".into());
+        return Err("Área total (total_area_ha) deve ser maior que zero e menor que 500.000 ha.".into());
     }
 
     let id = match &input.id {
         Some(custom) if !custom.trim().is_empty() => {
             let s = sanitize_slug(custom);
             if s.len() < 2 {
-                return Err("ID de propriedade invalido apos normalizacao.".into());
+                return Err("ID de propriedade inválido após normalizacao.".into());
             }
             s
         }
@@ -289,12 +289,12 @@ pub fn validate_property_update(input: &PropertyUpdateIn) -> Result<NormalizedPr
     }
     if let Some(alt) = input.altitude_avg_m {
         if !(-100..=5500).contains(&alt) {
-            return Err("Altitude media fora da faixa [-100, 5500].".into());
+            return Err("Altitude média fora da faixa [-100, 5500].".into());
         }
     }
     if let Some(area) = input.total_area_ha {
         if !area.is_finite() || area <= 0.0 || area > 500_000.0 {
-            return Err("Area total deve ser positiva e menor que 500.000 ha.".into());
+            return Err("Área total deve ser positiva e menor que 500.000 ha.".into());
         }
     }
 
@@ -319,7 +319,7 @@ pub fn validate_api_key_create(input: &IoTApiKeyCreateIn) -> Result<(), String> 
     }
     let st = input.station_id.trim();
     if st.len() < 2 || st.len() > 64 {
-        return Err("Informe um station_id valido (2 a 64 caracteres, ex.: esp32-vacaria-p3).".into());
+        return Err("Informe um station_id válido (2 a 64 caracteres, ex.: esp32-vacaria-p3).".into());
     }
     if !st
         .chars()
@@ -392,7 +392,7 @@ pub fn verify_iot_api_key(
         return Err((
             StatusCode::FORBIDDEN,
             format!(
-                "Chave IoT '{}' nao possui escopo '{}'.",
+                "Chave IoT '{}' não possui escopo '{}'.",
                 key_rec.station_id, required_scope
             ),
         ));
@@ -403,7 +403,7 @@ pub fn verify_iot_api_key(
             return Err((
                 StatusCode::FORBIDDEN,
                 format!(
-                    "Chave IoT '{}' e restrita a parcela '{}' e nao pode gravar em '{}'.",
+                    "Chave IoT '{}' e restrita a parcela '{}' e não pode gravar em '{}'.",
                     key_rec.station_id, bound_parcel, target_parcel_id
                 ),
             ));

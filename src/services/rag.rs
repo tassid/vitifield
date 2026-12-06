@@ -410,7 +410,7 @@ impl SearchQuery {
         }
         if let Some(c) = self.crop.as_deref() {
             if c != "uva" && c != "maca" {
-                return Err("crop deve ser uva ou maca.".into());
+                return Err("crop deve ser uva ou maçã.".into());
             }
         }
         Ok(())
@@ -521,7 +521,7 @@ pub fn farm_docs(db: &Database) -> Vec<RagDoc> {
             source_label: format!("Caderno de campo #{} ({})", f.id, f.performed_at.get(..10).unwrap_or("")),
             crop: crop(&f.parcel_id),
             parcel_id: Some(f.parcel_id.clone()),
-            tags: format!("caderno manejo {} {} carencia", f.operation_type, f.parcel_id),
+            tags: format!("caderno manejo {} {} carência", f.operation_type, f.parcel_id),
             reference: "/api/v1/field-logs".into(),
             date: Some(f.performed_at.clone()),
         });
@@ -558,7 +558,7 @@ pub fn farm_docs(db: &Database) -> Vec<RagDoc> {
             source_label: format!("Varredura de sensores #{}", s.id),
             crop: "geral".into(),
             parcel_id: None,
-            tags: "sensor estacao iot anomalia confiabilidade".into(),
+            tags: "sensor estação iot anomalia confiabilidade".into(),
             reference: "/api/v1/ml/anomalies/scans".into(),
             date: Some(s.created_at.clone()),
         });
@@ -721,7 +721,7 @@ impl RagDocumentIn {
             return Err("body deve ter entre 40 e 50000 caracteres.".into());
         }
         if !["uva", "maca", "geral"].contains(&self.crop.as_str()) {
-            return Err("crop deve ser uva, maca ou geral.".into());
+            return Err("crop deve ser uva, maçã ou geral.".into());
         }
         if self.tags.chars().count() > 300 || self.source.trim().chars().count() > 120 {
             return Err("tags (max 300) ou source (max 120) muito longos.".into());

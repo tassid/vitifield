@@ -71,13 +71,13 @@ pub fn verify_jwt(token: &str, secret: &str) -> Result<JwtClaims, String> {
         .decode(parts[0])
         .map_err(|_| "Cabecalho JWT invalido.".to_string())?;
     let header_val: serde_json::Value =
-        serde_json::from_slice(&header_bytes).map_err(|_| "JSON de cabecalho JWT invalido.".to_string())?;
+        serde_json::from_slice(&header_bytes).map_err(|_| "JSON de cabecalho JWT inválido.".to_string())?;
     if header_val.get("alg").and_then(|v| v.as_str()) != Some("HS256") {
-        return Err("Algoritmo JWT nao suportado (esperado HS256).".to_string());
+        return Err("Algoritmo JWT não suportado (esperado HS256).".to_string());
     }
     if let Some(typ) = header_val.get("typ").and_then(|v| v.as_str()) {
         if !typ.eq_ignore_ascii_case("JWT") {
-            return Err("Tipo de cabecalho JWT invalido.".to_string());
+            return Err("Tipo de cabecalho JWT inválido.".to_string());
         }
     }
 
@@ -93,7 +93,7 @@ pub fn verify_jwt(token: &str, secret: &str) -> Result<JwtClaims, String> {
         .decode(parts[1])
         .map_err(|_| "Payload JWT invalido.".to_string())?;
     let claims: JwtClaims =
-        serde_json::from_slice(&claims_bytes).map_err(|_| "JSON de claims JWT invalido.".to_string())?;
+        serde_json::from_slice(&claims_bytes).map_err(|_| "JSON de claims JWT inválido.".to_string())?;
     if claims.sub.trim().is_empty() || claims.exp < claims.iat {
         return Err("Claims JWT inconsistentes.".to_string());
     }

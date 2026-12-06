@@ -32,7 +32,7 @@ pub fn extra_gauges(st: &AppState) -> Vec<(&'static str, &'static str, Vec<Strin
         .collect();
     by_source.sort();
     vec![
-        ("vitifield_rag_index_documents", "Documentos no indice BM25 do RAG por origem.", by_source),
+        ("vitifield_rag_index_documents", "Documentos no índice BM25 do RAG por origem.", by_source),
         (
             "vitifield_rag_index_chunks",
             "Fragmentos indexados no RAG BM25.",
@@ -40,7 +40,7 @@ pub fn extra_gauges(st: &AppState) -> Vec<(&'static str, &'static str, Vec<Strin
         ),
         (
             "vitifield_rag_index_vocabulary",
-            "Termos distintos (apos stemmer) no indice BM25.",
+            "Termos distintos (após stemmer) no índice BM25.",
             vec![format!("vitifield_rag_index_vocabulary {}", s.vocabulary)],
         ),
     ]
@@ -198,7 +198,7 @@ async fn rag_delete_document(
         .delete_rag_document(id)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if !removed {
-        return Err(err_resp(StatusCode::NOT_FOUND, format!("Documento RAG {id} nao encontrado.")));
+        return Err(err_resp(StatusCode::NOT_FOUND, format!("Documento RAG {id} não encontrado.")));
     }
     rag::invalidate(&st.db);
     record_audit(

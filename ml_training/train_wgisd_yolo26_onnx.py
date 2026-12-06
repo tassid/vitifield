@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VitiField Pro — Pipeline de Treino GPU Gratuito (WGISD -> YOLOv8 -> ONNX FP32/INT8)
+VitiField Pro — Pipeline de Treino GPU Gratuito (WGISD -> YOLO26 -> ONNX FP32/INT8)
 ===================================================================================
 
 Pronto para executar em:
@@ -21,6 +21,13 @@ Saídas prontas para produção na CPU ARM (Oracle Cloud Always Free Ampere A1):
 
 Copie o arquivo ONNX escolhido para:
   vitifield-rs/models/vitifield_wgisd.onnx
+
+Sobre o YOLO26 (Ultralytics >= 8.4):
+  - Pesos base oficiais: yolo26n.pt, yolo26s.pt e yolo26m.pt (baixados automaticamente).
+  - O YOLO26 tem dois cabecalhos: um "sem NMS" (saida [1, 300, 6]) e o classico
+    (saida [1, 4 + classes, 8400]). Este pipeline exporta SEMPRE o classico (nms=None),
+    que e o formato lido pelo decodificador do vitifield-rs (src/services/onnx_engine.rs).
+    Com 1 classe (grape_cluster) a saida e [1, 5, 8400]. A exportacao e verificada no fim.
 """
 
 from __future__ import annotations
@@ -50,7 +57,7 @@ def log(msg: str) -> None:
 def ensure_dependencies(auto_install: bool = False) -> None:
     """Verifica pacotes necessários (ultralytics, onnx, onnxruntime, pyyaml, numpy)."""
     required = {
-        "ultralytics": "ultralytics>=8.3.0",
+        "ultralytics": "ultralytics>=8.4.0",  # YOLO26 exige 8.4+
         "onnx": "onnx>=1.16.0",
         "onnxruntime": "onnxruntime>=1.19.0",
         "yaml": "pyyaml>=6.0",
@@ -300,7 +307,7 @@ def train_and_evaluate(
     project_dir: Path,
     workers: int,
 ) -> Tuple[Path, Dict[str, float]]:
-    """Treina YOLOv8 com data augmentation específica para campo/parreiral e avalia val/test."""
+    """Treina YOLO26 com data augmentation específica para campo/parreiral e avalia val/test."""
     from ultralytics import YOLO
 
     log(f"Iniciando treino {model_weights} | epochs={epochs} | imgsz={imgsz} | batch={batch} | device={device}")
@@ -399,6 +406,7 @@ def export_fp32_and_int8_onnx(
             simplify=True,
             dynamic=False,
             half=False,
+            nms=None,  # cabecalho classico [1, 4+C, 8400]; nms=False geraria [1, 300, 6], incompativel com o vitifield-rs
         )
     )
     shutil.copy2(exported_path, fp32_onnx)
@@ -447,6 +455,13 @@ def export_fp32_and_int8_onnx(
             out = sess.run(None, {inp.name: dummy_input})
         avg_ms = ((time.perf_counter() - t0) / runs) * 1000.0
 
+        shape = list(out[0].shape)
+        if len(shape) != 3 or (shape[1] == 300 and shape[2] == 6):
+            raise RuntimeError(
+                f"Saida ONNX {shape} e do cabecalho sem NMS do YOLO26; o vitifield-rs espera [1, 4+C, N]. "
+                "Atualize o ultralytics (pip install -U 'ultralytics>=8.4') e exporte com nms=None."
+            )
+
         bench_info[tag] = {
             "path": str(onnx_path),
             "size_mb": round(onnx_path.stat().st_size / (1024 * 1024), 2),
@@ -466,13 +481,13 @@ def export_fp32_and_int8_onnx(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="VitiField Pro — Treino YOLOv8 no dataset público WGISD e exportação ONNX FP32/INT8"
+        description="VitiField Pro — Treino YOLO26 no dataset público WGISD e exportação ONNX FP32/INT8"
     )
     parser.add_argument(
         "--model",
-        default="yolov8n.pt",
-        choices=["yolov8n.pt", "yolov8s.pt"],
-        help="Arquitetura base YOLOv8 (padrão: yolov8n.pt para CPU ARM; opção: yolov8s.pt).",
+        default="yolo26n.pt",
+        choices=["yolo26n.pt", "yolo26s.pt", "yolo26m.pt"],
+        help="Arquitetura base YOLO26 (padrão: yolo26n.pt para CPU ARM; opções: yolo26s.pt, yolo26m.pt).",
     )
     parser.add_argument("--epochs", type=int, default=80, help="Número de épocas de treino (padrão: 80).")
     parser.add_argument("--imgsz", type=int, default=640, help="Resolução quadrada de treino/exportação (padrão: 640).")

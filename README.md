@@ -15,7 +15,7 @@ flowchart LR
   E["Entra<br/>sensores do campo<br/>clima e satélite<br/>fotos dos cachos<br/>histórico de safras"]
   V["VitiField Pro<br/>um único programa"]
   F["Faz<br/>mapa dos talhões<br/>alertas de geada e doenças<br/>previsão de safra<br/>planos de pulverização<br/>Copiloto que responde perguntas"]
-  U["Usa<br/>Rust · SQLite ou PostGIS<br/>IA local: ML, busca RAG, visão YOLOv8<br/>Ollama no Mac · protocolo MCP"]
+  U["Usa<br/>Rust · SQLite ou PostGIS<br/>IA local: ML, busca RAG, visão YOLO26<br/>Ollama no Mac · protocolo MCP"]
   E --> V --> F
   U -.-> V
 ```
@@ -378,7 +378,7 @@ flowchart LR
     SRC["Código Rust<br/>Cargo.toml · features onnx e onnx-coreml"]
     TST["tests/<br/>integração · ai_lab · anomalias · RAG<br/>diagnóstico · suíte científica"]
     BEN["scripts/benchmark_ai_v7.py<br/>gabaritos e 24 workers"]
-    MLT["ml_training/<br/>treino YOLOv8 e smoke ONNX"]
+    MLT["ml_training/<br/>treino YOLO26 e smoke ONNX"]
   end
 
   subgraph MAC["Mac Apple Silicon"]
@@ -423,7 +423,7 @@ flowchart LR
 - **Dossie Agronomico Imprimivel e Exportacao IoT CSV:** `GET /api/v1/parcels/{id}/report` e `GET /api/v1/iot/export.csv`.
 - **Motor Agrometeorologico Nativo + Alertas Automaticos (`src/services/meteo.rs`, `src/services/alerts.rs`):** Open-Meteo ao vivo + importacao CSV de estacao propria + alertas automaticos para geada, mildio (Regra 3-10), sarna (Tabela de Mills) e deficit hidrico com webhook opcional (`VITIFIELD_ALERT_WEBHOOK_URL`).
 - **Satelite Sentinel-2 STAC + Gerador Script GEE:** busca real no Copernicus Data Space e geracao de script Google Earth Engine.
-- **Motor Neural ONNX Runtime / CoreML + Visao Computacional Nativa (`src/services/onnx_engine.rs`, `src/services/vision.rs`):** feature opcional `onnx` usando crate `ort` (`--features onnx` ou `--features onnx-coreml` no Apple Silicon ANE/GPU), decodificador completo de tensores YOLOv8 `[1, 5, 8400]` / `[1, 4+C, N]` / `[1, N, 4+C]` com reversao de *letterbox* 640x640 e `nms_iou` por classe, validador protobuf `onnx.ModelProto` + SHA-256, fallback deterministico transparente quando o `.onnx` nao existe, rotas `GET /api/v1/vision/onnx/status`, `POST /api/v1/vision/onnx/decode-test`, `POST /api/v1/vision/analyze` e `POST /api/v1/vision/annotate`, gerador de smoke-test ONNX (`ml_training/export_smoke_onnx.py`) e treino GPU gratuito Kaggle/Colab (`ml_training/train_wgisd_yolov8_onnx.py`).
+- **Motor Neural ONNX Runtime / CoreML + Visao Computacional Nativa (`src/services/onnx_engine.rs`, `src/services/vision.rs`):** feature opcional `onnx` usando crate `ort` (`--features onnx` ou `--features onnx-coreml` no Apple Silicon ANE/GPU), decodificador completo de tensores YOLOv8 `[1, 5, 8400]` / `[1, 4+C, N]` / `[1, N, 4+C]` com reversao de *letterbox* 640x640 e `nms_iou` por classe, validador protobuf `onnx.ModelProto` + SHA-256, fallback deterministico transparente quando o `.onnx` nao existe, rotas `GET /api/v1/vision/onnx/status`, `POST /api/v1/vision/onnx/decode-test`, `POST /api/v1/vision/analyze` e `POST /api/v1/vision/annotate`, gerador de smoke-test ONNX (`ml_training/export_smoke_onnx.py`) e treino GPU gratuito Kaggle/Colab (`ml_training/train_wgisd_yolo26_onnx.py`).
 - **Otimizador VitiGEOSS em Rust:** *First Fit + Local Search* em microssegundos.
 - **Decodificador LoRaWAN / TTN v3 / ChirpStack (`POST /api/v1/iot/lorawan`):** recebe webhooks JSON ou payloads binarios compactos de 10 bytes (AU915 Brasil) em Base64, grava a telemetria, dispara alertas automaticos e transmite via SSE.
 - **Rate Limiter Deslizante por IP (`src/rate_limit.rs`) e Backup Online Atomico (`POST /api/v1/admin/backup`):** protecao contra forca bruta (`429 Too Many Requests` + `Retry-After`) e snapshots consistentes do SQLite via `VACUUM INTO` sem parar o servidor.
@@ -445,7 +445,7 @@ flowchart LR
   - *Diagnóstico de IA local (`GET /api/v1/ai/status`):* Apple Silicon, Ollama, ONNX/CoreML, ML, RAG, sensores e checklist de prontidão 0–100.
 - **Pacote Apple Silicon:** `./start_mac.sh` (compila, sobe e abre o WebGIS; `--coreml`, `--mcp-stdio`), `scripts/setup_mac_ollama_ai.sh` (Ollama + modelo pela memória unificada), `infra/mcp_configs/macos_claude_desktop_config.json` e guia `docs/GUIA_APPLE_SILICON_IA_LOCAL.md`.
 - **Suíte científica (`tests/ai_tests.rs`) e benchmark (`scripts/benchmark_ai_v7.py`):** gabaritos matemáticos para R², ROC-AUC, anomalias injetadas, BM25 e YOLOv8, mais carga de 24 workers concorrentes.
-- **WebGIS v6.0 Final PWA Offline (`frontend/`):** instalavel no celular (`manifest.json` + `sw.js v6.0`), SSE ao vivo, aba `Admin & Gov` com bloco de Auditoria de Seguranca & Prontidao v6.0, aba dedicada `Hardware Edge` (monitor de nos AU915/MQTT com RSSI/SNR, laboratorio codec 10B + RF Semtech e kit de provisionamento copiavel), aba dedicada `Calda & Deriva`, filtro de propriedades no mapa, Rastreador Sazonal de Horas de Frio, Spatial Studio GeoJSON/KML/WKT, aba Caderno & ROI, exportacao KML/GeoJSON/CSV/Relatorio e MCP Playground com 31 ferramentas.
+- **WebGIS IBM Carbon v11 PWA Offline (`frontend/`):** redesenhado com **IBM Carbon Design System (v11)** (`IBM Plex Sans` + `IBM Plex Mono`, cabeçalho Carbon UI Shell `#161616`, tema claro Gray 10 + escuro Gray 100, azul IBM `#0f62fe`), menu lateral agrupado por fluxo operacional (`Mapa e parcelas` em tela cheia + 12 módulos em largura total com barra de contexto da parcela e ferramentas secundárias em sanfonas), textos limpos em português (`unslop-ui`), relatório agronômico imprimível em Carbon e cache PWA `sw.js v7.4`.
 - **Firmware ESP32 Wi-Fi + LoRaWAN AU915 (`firmware/`) e Infra OCI Always Free (`infra/` + `tools/` + `.github/workflows/`):** Docker ARM64, Compose (`vitifield-rs` + PostGIS 16 + Caddy HTTPS + stack Edge Mosquitto/Bridge), Terraform OCI Ampere A1 (2 OCPU / 12 GB RAM) e GitHub Actions ARM64.
 
 ## Como compilar, testar e rodar

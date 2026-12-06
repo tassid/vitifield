@@ -47,7 +47,7 @@ cargo build --release --features onnx          # ONNX Runtime (Windows/Linux)
 cargo build --release --features onnx-coreml   # Mac: GPU e Neural Engine via CoreML
 ```
 
-O modelo `models/vitifield_wgisd.onnx` não vem no repositório; gere com `ml_training/train_wgisd_yolov8_onnx.py` (GPU gratuita no Kaggle ou Colab, ver `ml_training/README.md`). Sem o arquivo, a visão usa um motor de reserva em Rust e o diagnóstico indica o passo pendente.
+O modelo `models/vitifield_wgisd.onnx` não vem no repositório; gere com `ml_training/train_wgisd_yolo26_onnx.py` (GPU gratuita no Kaggle ou Colab, ver `ml_training/README.md`). Sem o arquivo, a visão usa um motor de reserva em Rust e o diagnóstico indica o passo pendente.
 
 ## 2. Mac com Apple Silicon (M1 a M4)
 

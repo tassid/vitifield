@@ -126,7 +126,7 @@ if [[ $WITH_ONNX -eq 1 ]]; then
   else
     warn "Sem Homebrew: compile com 'cargo build --release --features onnx-coreml' (o crate baixa o runtime)."
   fi
-  [[ -f "models/vitifield_wgisd.onnx" ]] || warn "Modelo de visão ausente: gere com ml_training/train_wgisd_yolov8_onnx.py."
+  [[ -f "models/vitifield_wgisd.onnx" ]] || warn "Modelo de visão ausente: gere com ml_training/train_wgisd_yolo26_onnx.py."
 fi
 
 cat <<EOF

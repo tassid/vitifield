@@ -16,7 +16,7 @@ fn base_openapi_spec() -> Value {
         "info": {
             "title": "VitiField Pro API — Motor Nativo Rust",
             "version": env!("CARGO_PKG_VERSION"),
-            "description": "API REST, SSE em tempo real e servidor MCP (JSON-RPC 2.0) da plataforma independente VitiField Pro para fruticultura de clima temperado (uva e maca). Projetada para Oracle Cloud Always Free (Ampere A1 ARM · 2 OCPUs / 12 GB RAM)."
+            "description": "API REST, SSE em tempo real e servidor MCP (JSON-RPC 2.0) da plataforma independente VitiField Pro para fruticultura de clima temperado (uva e maçã). Projetada para Oracle Cloud Always Free (Ampere A1 ARM · 2 OCPUs / 12 GB RAM)."
         },
         "servers": [
             {"url": "/", "description": "Servidor atual (local ou Oracle Cloud OCI)"}
@@ -33,7 +33,7 @@ fn base_openapi_spec() -> Value {
                     "type": "apiKey",
                     "in": "header",
                     "name": "X-API-Key",
-                    "description": "Chave de estacao IoT gerada via /api/v1/admin/api-keys (armazenada como hash SHA-256) ou chave mestre de demo (vf_iot_demo_key_2026)"
+                    "description": "Chave de estação IoT gerada via /api/v1/admin/api-keys (armazenada como hash SHA-256) ou chave mestre de demo (vf_iot_demo_key_2026)"
                 }
             }
         },
@@ -55,36 +55,36 @@ fn base_openapi_spec() -> Value {
             "/api/v1/events/stream": {
                 "get": {
                     "tags": ["Tempo Real (SSE)"],
-                    "summary": "Stream Server-Sent Events (SSE) para alertas criticos ESP32 e atualizacoes de parcelas em tempo real",
+                    "summary": "Stream Server-Sent Events (SSE) para alertas críticos ESP32 e atualizacoes de parcelas em tempo real",
                     "responses": {"200": {"description": "Fluxo text/event-stream"}}
                 }
             },
             "/api/v1/auth/register": {
                 "post": {
                     "tags": ["Autenticacao JWT"],
-                    "summary": "Registra novo usuario (admin, agronomo ou produtor) e retorna token JWT HS256",
-                    "responses": {"201": {"description": "Usuario criado com token JWT"}}
+                    "summary": "Registra novo usuário (admin, agronomo ou produtor) e retorna token JWT HS256",
+                    "responses": {"201": {"description": "Usuário criado com token JWT"}}
                 }
             },
             "/api/v1/auth/login": {
                 "post": {
                     "tags": ["Autenticacao JWT"],
-                    "summary": "Autentica usuario e emite JWT HS256 valido por 24h",
-                    "responses": {"200": {"description": "Token JWT e perfil do usuario"}}
+                    "summary": "Autentica usuário e emite JWT HS256 válido por 24h",
+                    "responses": {"200": {"description": "Token JWT e perfil do usuário"}}
                 }
             },
             "/api/v1/auth/me": {
                 "get": {
                     "tags": ["Autenticacao JWT"],
                     "security": [{"BearerJWT": []}],
-                    "summary": "Retorna claims da sessao autenticada",
-                    "responses": {"200": {"description": "Dados do usuario autenticado"}}
+                    "summary": "Retorna claims da sessão autenticada",
+                    "responses": {"200": {"description": "Dados do usuário autenticado"}}
                 }
             },
             "/api/v1/properties": {
                 "get": {
                     "tags": ["Multi-Propriedade"],
-                    "summary": "Lista todas as propriedades rurais cadastradas com contagem de parcelas, area cultivada e chaves IoT ativas",
+                    "summary": "Lista todas as propriedades rurais cadastradas com contagem de parcelas, área cultivada e chaves IoT ativas",
                     "responses": {"200": {"description": "Lista de propriedades"}}
                 },
                 "post": {
@@ -93,7 +93,7 @@ fn base_openapi_spec() -> Value {
                     "summary": "Cadastra nova propriedade rural (requer admin ou agronomo) e grava na trilha de auditoria",
                     "responses": {
                         "201": {"description": "Propriedade cadastrada"},
-                        "400": {"description": "Dados invalidos (UF, coordenadas, area)"},
+                        "400": {"description": "Dados invalidos (UF, coordenadas, área)"},
                         "403": {"description": "Perfil sem permissao"},
                         "409": {"description": "Codigo ou ID ja cadastrado"}
                     }
@@ -179,7 +179,7 @@ fn base_openapi_spec() -> Value {
             "/api/v1/geo/analyze": {
                 "post": {
                     "tags": ["Motor Geoespacial"],
-                    "summary": "Analisa GeoJSON (CAR/QGIS), KML 2.2 ou WKT POLYGON retornando area geodesica (ha), perimetro (m), centroide e sobreposicoes",
+                    "summary": "Analisa GeoJSON (CAR/QGIS), KML 2.2 ou WKT POLYGON retornando área geodesica (ha), perimetro (m), centroide e sobreposicoes",
                     "responses": {"200": {"description": "Analise geometrica completa"}}
                 }
             },
@@ -187,21 +187,21 @@ fn base_openapi_spec() -> Value {
                 "post": {
                     "tags": ["Motor Geoespacial"],
                     "security": [{"BearerJWT": []}],
-                    "summary": "Importa 1 ou mais parcelas a partir de GeoJSON, KML ou WKT com area real calculada e notificacao SSE",
+                    "summary": "Importa 1 ou mais parcelas a partir de GeoJSON, KML ou WKT com área real calculada e notificacao SSE",
                     "responses": {"201": {"description": "Parcelas importadas"}}
                 }
             },
             "/api/v1/geo/locate": {
                 "get": {
                     "tags": ["Motor Geoespacial"],
-                    "summary": "Localiza parcela contendo coordenada GPS (lat, lon) via ray-casting ou retorna a mais proxima e distancia Haversine",
+                    "summary": "Localiza parcela contendo coordenada GPS (lat, lon) via ray-casting ou retorna a mais próxima e distancia Haversine",
                     "responses": {"200": {"description": "Resultado da localizacao GPS"}}
                 }
             },
             "/api/v1/alerts": {
                 "get": {
                     "tags": ["Alertas Automaticos"],
-                    "summary": "Lista alertas agronomicos (geada, mildio, sarna e deficit hidrico)",
+                    "summary": "Lista alertas agronomicos (geada, míldio, sarna e déficit hídrico)",
                     "parameters": [{"name": "only_active", "in": "query", "schema": {"type": "boolean", "default": true}}],
                     "responses": {"200": {"description": "Lista de alertas"}}
                 }
@@ -217,21 +217,21 @@ fn base_openapi_spec() -> Value {
             "/api/v1/meteo/live": {
                 "get": {
                     "tags": ["Agrometeorologia"],
-                    "summary": "Consulta Open-Meteo ao vivo e calcula Horas de Frio, Utah, IF, GDD, Geada, Mildio e Sarna",
+                    "summary": "Consulta Open-Meteo ao vivo e calcula Horas de Frio, Utah, IF, GDD, Geada, Míldio e Sarna",
                     "responses": {"200": {"description": "Indices agrometeorologicos"}}
                 }
             },
             "/api/v1/meteo/import-csv": {
                 "post": {
                     "tags": ["Agrometeorologia"],
-                    "summary": "Importa CSV de estacao meteorologica propria e calcula todos os indices",
+                    "summary": "Importa CSV de estação meteorologica propria e calcula todos os indices",
                     "responses": {"200": {"description": "Series processadas"}}
                 }
             },
             "/api/v1/meteo/season-chill": {
                 "get": {
                     "tags": ["Agrometeorologia Sazonal"],
-                    "summary": "Rastreador sazonal de Horas de Frio (Maio-Setembro) via Open-Meteo Archive API + cache SQLite + fallback sintetico rotulado, com Weinberger <=7.2C, Utah Modificado, Modelo Dinamico (Chill Portions) e progresso de dormencia por cultivar e parcela",
+                    "summary": "Rastreador sazonal de Horas de Frio (Maio-Setembro) via Open-Meteo Archive API + cache SQLite + fallback sintetico rotulado, com Weinberger <=7.2C, Utah Modificado, Modelo Dinamico (Chill Portions) e progresso de dormência por cultivar e parcela",
                     "parameters": [
                         {"name": "year", "in": "query", "schema": {"type": "integer", "default": 2025}},
                         {"name": "lat", "in": "query", "schema": {"type": "number"}},
@@ -243,7 +243,7 @@ fn base_openapi_spec() -> Value {
                         {"name": "offline", "in": "query", "schema": {"type": "boolean", "default": false}}
                     ],
                     "responses": {
-                        "200": {"description": "Relatorio sazonal de horas de frio e dormencia"},
+                        "200": {"description": "Relatorio sazonal de horas de frio e dormência"},
                         "400": {"description": "Parametros de ano, coordenadas ou janela invalidos"}
                     }
                 }
@@ -262,9 +262,9 @@ fn base_openapi_spec() -> Value {
             "/api/v1/meteo/season-chill/evaluate": {
                 "post": {
                     "tags": ["Agrometeorologia Sazonal"],
-                    "summary": "Calcula o rastreador sazonal de dormencia diretamente a partir de serie horaria ou CSV da estacao propria da fazenda",
+                    "summary": "Calcula o rastreador sazonal de dormência diretamente a partir de serie horaria ou CSV da estação propria da fazenda",
                     "responses": {
-                        "200": {"description": "Avaliacao sazonal da estacao propria"},
+                        "200": {"description": "Avaliacao sazonal da estação propria"},
                         "400": {"description": "Serie vazia ou temperaturas fora da faixa fisica"}
                     }
                 }
@@ -293,7 +293,7 @@ fn base_openapi_spec() -> Value {
                     ],
                     "responses": {
                         "200": {"description": "Deteccoes, cobertura percentual, telemetria ONNX/fallback e bloco agronomic_analytics (produtividade + Horsfall-Barratt)"},
-                        "400": {"description": "Imagem ausente/invalida ou parametros de calibracao/limiares fora de faixa"},
+                        "400": {"description": "Imagem ausente/inválida ou parametros de calibracao/limiares fora de faixa"},
                         "404": {"description": "Parcela nao encontrada"}
                     }
                 }
@@ -311,23 +311,23 @@ fn base_openapi_spec() -> Value {
             "/api/v1/vision/history": {
                 "get": {
                     "tags": ["Visao Computacional"],
-                    "summary": "Retorna historico temporal de inspecoes de visao computacional por parcela/propriedade com tendencias de produtividade (t/ha), evolucao na escala Horsfall-Barratt (1-12), sparklines e ranking comparativo",
+                    "summary": "Retorna histórico temporal de inspecoes de visao computacional por parcela/propriedade com tendencias de produtividade (t/ha), evolucao na escala Horsfall-Barratt (1-12), sparklines e ranking comparativo",
                     "parameters": [
                         {"name": "parcel_id", "in": "query", "schema": {"type": "string"}},
                         {"name": "property_id", "in": "query", "schema": {"type": "string"}},
                         {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 500, "default": 60}}
                     ],
                     "responses": {
-                        "200": {"description": "Historico temporal e comparativo multi-parcela"},
+                        "200": {"description": "Histórico temporal e comparativo multi-parcela"},
                         "400": {"description": "Parametro limit fora da faixa 1..500"},
-                        "404": {"description": "Parcela ou propriedade nao encontrada"}
+                        "404": {"description": "Parcela ou propriedade não encontrada"}
                     }
                 }
             },
             "/api/v1/vision/calibration": {
                 "get": {
                     "tags": ["Visao Computacional"],
-                    "summary": "Retorna tabela de calibracao agronomica por cultivar (uva e maca), fatores por sistema de conducao e escala completa de 12 graus de Horsfall-Barratt (1945)",
+                    "summary": "Retorna tabela de calibracao agronomica por cultivar (uva e maçã), fatores por sistema de conducao e escala completa de 12 graus de Horsfall-Barratt (1945)",
                     "responses": {"200": {"description": "Catalogo de calibracao e escala Horsfall-Barratt"}}
                 }
             },
@@ -358,7 +358,7 @@ fn base_openapi_spec() -> Value {
             "/api/v1/spray/windows": {
                 "get": {
                     "tags": ["Pulverizacao & Calda"],
-                    "summary": "Classifica janelas climaticas horarias de pulverizacao sem deriva (72h Open-Meteo + Delta-T + Ponto de Orvalho + VPD + fallback offline) em verde/amarela/vermelha",
+                    "summary": "Classifica janelas climaticas horarias de pulverização sem deriva (72h Open-Meteo + Delta-T + Ponto de Orvalho + VPD + fallback offline) em verde/amarela/vermelha",
                     "parameters": [
                         {"name": "parcel_id", "in": "query", "schema": {"type": "string"}},
                         {"name": "lat", "in": "query", "schema": {"type": "number"}},
@@ -382,7 +382,7 @@ fn base_openapi_spec() -> Value {
                         "200": {"description": "Plano agronomico de calda calculado"},
                         "201": {"description": "Plano calculado e persistido (save_plan=true com JWT)"},
                         "400": {"description": "Parametros de tanque, dose ou formulacao invalidos"},
-                        "401": {"description": "JWT obrigatorio quando save_plan=true"},
+                        "401": {"description": "JWT obrigatório quando save_plan=true"},
                         "404": {"description": "Parcela nao encontrada"}
                     }
                 }
@@ -417,20 +417,20 @@ fn base_openapi_spec() -> Value {
             "/api/v1/field-logs": {
                 "get": {
                     "tags": ["Caderno de Campo"],
-                    "summary": "Lista operacoes de manejo e verifica periodo de carencia (PHI) antes da colheita",
+                    "summary": "Lista operações de manejo e verifica período de carência (PHI) antes da colheita",
                     "responses": {"200": {"description": "Registros do caderno de campo"}}
                 },
                 "post": {
                     "tags": ["Caderno de Campo"],
                     "security": [{"BearerJWT": []}],
-                    "summary": "Registra nova operacao de campo (pulverizacao, poda, irrigacao, colheita) com controle de carencia",
+                    "summary": "Registra nova operação de campo (pulverização, poda, irrigação, colheita) com controle de carência",
                     "responses": {"201": {"description": "Operacao registrada"}}
                 }
             },
             "/api/v1/economics/simulate": {
                 "post": {
                     "tags": ["Simulador Economico & ROI"],
-                    "summary": "Calcula receita estimada, economia de calda VRA, payback e ROI da estacao ESP32 + OCI Always Free",
+                    "summary": "Calcula receita estimada, economia de calda VRA, payback e ROI da estação ESP32 + OCI Always Free",
                     "responses": {"200": {"description": "Resumo economico e por parcela"}}
                 }
             },
@@ -500,7 +500,7 @@ fn base_openapi_spec() -> Value {
                     "responses": {
                         "201": {"description": "Lote processado com contagem de aceitos, replays offline e alertas"},
                         "400": {"description": "Lote vazio, excedendo 200 itens ou todos os itens invalidos"},
-                        "401": {"description": "Chave X-API-Key ou JWT obrigatoria"},
+                        "401": {"description": "Chave X-API-Key ou JWT obrigatória"},
                         "403": {"description": "Escopo de parcela ou perfil insuficiente"}
                     }
                 }
@@ -531,7 +531,7 @@ fn base_openapi_spec() -> Value {
             "/api/v1/copilot/chat": {
                 "post": {
                     "tags": ["Copiloto IA & Modelos"],
-                    "summary": "Envia pergunta agronomica ao Copiloto IA com orquestracao encadeada ReAct multi-ferramenta MCP, cartoes de evidencias, veredito operacional e persistencia no historico",
+                    "summary": "Envia pergunta agronomica ao Copiloto IA com orquestracao encadeada ReAct multi-ferramenta MCP, cartoes de evidencias, veredito operacional e persistencia no histórico",
                     "responses": {
                         "200": {"description": "Resposta fundamentada + trilha ReAct + cartoes de evidencias + veredito"},
                         "400": {"description": "Pergunta vazia"}
@@ -551,12 +551,12 @@ fn base_openapi_spec() -> Value {
             "/api/v1/copilot/history": {
                 "get": {
                     "tags": ["Copiloto IA & Modelos"],
-                    "summary": "Lista historico de mensagens de uma sessao do Copiloto IA",
+                    "summary": "Lista histórico de mensagens de uma sessão do Copiloto IA",
                     "responses": {"200": {"description": "Lista de mensagens"}}
                 },
                 "delete": {
                     "tags": ["Copiloto IA & Modelos"],
-                    "summary": "Limpa o historico de mensagens da sessao do Copiloto IA",
+                    "summary": "Limpa o histórico de mensagens da sessão do Copiloto IA",
                     "responses": {"200": {"description": "Historico limpo"}}
                 }
             },
@@ -570,7 +570,7 @@ fn base_openapi_spec() -> Value {
                         {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 2000, "default": 200}}
                     ],
                     "responses": {
-                        "200": {"description": "Historico de safras e estatisticas resumidas"},
+                        "200": {"description": "Histórico de safras e estatisticas resumidas"},
                         "400": {"description": "Parametros invalidos"},
                         "404": {"description": "Parcela nao encontrada"}
                     }
@@ -586,7 +586,7 @@ fn base_openapi_spec() -> Value {
                     ],
                     "responses": {
                         "201": {"description": "Registros importados e modelo ML re-treinado com metricas 5-fold CV"},
-                        "400": {"description": "CSV vazio, cabecalho ausente ou nenhuma linha valida"},
+                        "400": {"description": "CSV vazio, cabecalho ausente ou nenhuma linha válida"},
                         "401": {"description": "JWT obrigatorio"},
                         "403": {"description": "Requer perfil admin ou agronomo"}
                     }
@@ -595,10 +595,10 @@ fn base_openapi_spec() -> Value {
             "/api/v1/ml/yield/train": {
                 "post": {
                     "tags": ["Machine Learning Preditivo"],
-                    "summary": "Treina e valida em 5-fold CV o motor de previsao de produtividade em Rust puro (Regressao Ridge L2 + Gradient Boosted Decision Stumps), retornando R2, MAE, RMSE, comparativo de modelos e importancia de variaveis",
+                    "summary": "Treina e válida em 5-fold CV o motor de previsão de produtividade em Rust puro (Regressao Ridge L2 + Gradient Boosted Decision Stumps), retornando R2, MAE, RMSE, comparativo de modelos e importancia de variaveis",
                     "responses": {
                         "200": {"description": "Relatorio completo de treino, validacao cruzada 5-fold e importancia de variaveis"},
-                        "400": {"description": "Hiperparametros invalidos ou historico insuficiente (<5 registros)"}
+                        "400": {"description": "Hiperparametros invalidos ou histórico insuficiente (<5 registros)"}
                     }
                 }
             },
@@ -610,7 +610,7 @@ fn base_openapi_spec() -> Value {
                         {"name": "parcel_id", "in": "query", "schema": {"type": "string"}}
                     ],
                     "responses": {
-                        "200": {"description": "Previsoes de produtividade com IC 90% e contribuicoes por variavel"},
+                        "200": {"description": "Previsões de produtividade com IC 90% e contribuicoes por variavel"},
                         "404": {"description": "Parcela nao encontrada"}
                     }
                 },
@@ -618,16 +618,16 @@ fn base_openapi_spec() -> Value {
                     "tags": ["Machine Learning Preditivo"],
                     "summary": "Preve produtividade (t/ha + IC 90% + decomposicao aditiva) a partir de vetor de variaveis customizado ou overrides sobre uma parcela",
                     "responses": {
-                        "200": {"description": "Previsao de produtividade calculada pelo modelo Ridge + GBDS"},
+                        "200": {"description": "Previsão de produtividade calculada pelo modelo Ridge + GBDS"},
                         "400": {"description": "Variaveis agronomicas fora da faixa fisica"},
-                        "404": {"description": "Parcela informada nao encontrada"}
+                        "404": {"description": "Parcela informada não encontrada"}
                     }
                 }
             },
             "/api/v1/ml/train-disease": {
                 "post": {
                     "tags": ["Machine Learning Preditivo"],
-                    "summary": "Treina e valida em CV estratificada K-fold os 3 classificadores probabilisticos de doencas foliares e estresse 72h (Mildio, Sarna e Deficit Hidrico) usando Regressao Logistica L2 (IRLS) + Calibracao Platt OOF",
+                    "summary": "Treina e válida em CV estratificada K-fold os 3 classificadores probabilisticos de doencas foliares e estresse 72h (Míldio, Sarna e Déficit Hídrico) usando Regressao Logistica L2 (IRLS) + Calibracao Platt OOF",
                     "responses": {
                         "200": {"description": "Metricas Precision, Recall, F1, ROC-AUC, PR-AUC, Brier Score bruto/calibrado, ECE, curva ROC e importancia de variaveis"},
                         "400": {"description": "Hiperparametros invalidos ou observacoes insuficientes"}
@@ -637,12 +637,12 @@ fn base_openapi_spec() -> Value {
             "/api/v1/ml/predict-disease": {
                 "get": {
                     "tags": ["Machine Learning Preditivo"],
-                    "summary": "Preve probabilidades calibradas 72h de Mildio, Sarna e Deficit Hidrico com explicabilidade aditiva (log-odds e pontos percentuais) para uma parcela (?parcel_id=p3) ou todas as parcelas",
+                    "summary": "Preve probabilidades calibradas 72h de Míldio, Sarna e Déficit Hídrico com explicabilidade aditiva (log-odds e pontos percentuais) para uma parcela (?parcel_id=p3) ou todas as parcelas",
                     "parameters": [
                         {"name": "parcel_id", "in": "query", "schema": {"type": "string"}}
                     ],
                     "responses": {
-                        "200": {"description": "Probabilidades calibradas 72h, nivel de risco, contribuicoes aditivas e recomendacoes"},
+                        "200": {"description": "Probabilidades calibradas 72h, nível de risco, contribuicoes aditivas e recomendacoes"},
                         "404": {"description": "Parcela nao encontrada"}
                     }
                 },
@@ -650,9 +650,9 @@ fn base_openapi_spec() -> Value {
                     "tags": ["Machine Learning Preditivo"],
                     "summary": "Preve risco probabilistico 72h de doencas e estresse com sobrescritas climaticas sobre uma parcela ou vetor customizado livre",
                     "responses": {
-                        "200": {"description": "Previsao probabilistica 72h com explicabilidade aditiva por variavel"},
+                        "200": {"description": "Previsão probabilistica 72h com explicabilidade aditiva por variavel"},
                         "400": {"description": "Variaveis fora da faixa fisica"},
-                        "404": {"description": "Parcela informada nao encontrada"}
+                        "404": {"description": "Parcela informada não encontrada"}
                     }
                 }
             },
@@ -702,7 +702,7 @@ fn base_openapi_spec() -> Value {
                 "get": {
                     "tags": ["Governanca & Chaves IoT"],
                     "security": [{"BearerJWT": []}],
-                    "summary": "Lista metadados das chaves IoT por estacao (nunca expoe hash nem segredo) — requer admin ou agronomo",
+                    "summary": "Lista metadados das chaves IoT por estação (nunca expoe hash nem segredo) — requer admin ou agronomo",
                     "parameters": [
                         {"name": "property_id", "in": "query", "schema": {"type": "string"}},
                         {"name": "include_revoked", "in": "query", "schema": {"type": "boolean", "default": true}}
@@ -712,7 +712,7 @@ fn base_openapi_spec() -> Value {
                 "post": {
                     "tags": ["Governanca & Chaves IoT"],
                     "security": [{"BearerJWT": []}],
-                    "summary": "Gera chave IoT de alta entropia por estacao, persiste apenas hash SHA-256 em SQLite e retorna o segredo uma unica vez — requer admin",
+                    "summary": "Gera chave IoT de alta entropia por estação, persiste apenas hash SHA-256 em SQLite e retorna o segredo uma única vez — requer admin",
                     "responses": {"201": {"description": "Chave IoT criada"}}
                 }
             },
@@ -720,7 +720,7 @@ fn base_openapi_spec() -> Value {
                 "post": {
                     "tags": ["Governanca & Chaves IoT"],
                     "security": [{"BearerJWT": []}],
-                    "summary": "Revoga imediatamente uma chave IoT de estacao (tambem disponivel via DELETE /api/v1/admin/api-keys/{id}) — requer admin",
+                    "summary": "Revoga imediatamente uma chave IoT de estação (também disponível via DELETE /api/v1/admin/api-keys/{id}) — requer admin",
                     "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}],
                     "responses": {"200": {"description": "Chave IoT revogada"}}
                 }
@@ -729,7 +729,7 @@ fn base_openapi_spec() -> Value {
                 "get": {
                     "tags": ["Governanca & Auditoria"],
                     "security": [{"BearerJWT": []}],
-                    "summary": "Consulta a trilha de auditoria imutavel (cadeia SHA-256) das operacoes autenticadas com verificacao automatica chain_valid — requer admin ou agronomo",
+                    "summary": "Consulta a trilha de auditoria imutavel (cadeia SHA-256) das operações autenticadas com verificacao automatica chain_valid — requer admin ou agronomo",
                     "parameters": [
                         {"name": "actor", "in": "query", "schema": {"type": "string"}},
                         {"name": "action", "in": "query", "schema": {"type": "string"}},
@@ -764,8 +764,8 @@ fn base_openapi_spec() -> Value {
                     "security": [{"BearerJWT": []}],
                     "summary": "Simula (dry_run=true) ou executa de forma idempotente infra/migrations/postgis.sql com rastreamento SHA-256 em schema_migrations — requer admin",
                     "responses": {
-                        "200": {"description": "Resultado da simulacao ou aplicacao de migracoes"},
-                        "400": {"description": "DSN ausente ou invalida"},
+                        "200": {"description": "Resultado da simulacao ou aplicação de migracoes"},
+                        "400": {"description": "DSN ausente ou inválida"},
                         "502": {"description": "Servidor PostGIS indisponivel"}
                     }
                 }
@@ -782,7 +782,7 @@ fn base_openapi_spec() -> Value {
                     ],
                     "responses": {
                         "200": {"description": "Snapshot JSON completo com header X-Snapshot-Sha256"},
-                        "404": {"description": "Propriedade informada nao encontrada"}
+                        "404": {"description": "Propriedade informada não encontrada"}
                     }
                 }
             },
@@ -790,10 +790,10 @@ fn base_openapi_spec() -> Value {
                 "get": {
                     "tags": ["Seguranca & Prontidao v6"],
                     "security": [{"BearerJWT": []}],
-                    "summary": "Executa auditoria de seguranca e prontidao de producao (JWT, IoT keys, SQLite WAL/FK/quick_check, cadeia SHA-256, RBAC, headers HTTP, PostGIS e ONNX) — requer admin",
+                    "summary": "Executa auditoria de seguranca e prontidao de produção (JWT, IoT keys, SQLite WAL/FK/quick_check, cadeia SHA-256, RBAC, headers HTTP, PostGIS e ONNX) — requer admin",
                     "responses": {
                         "200": {"description": "Relatorio completo de auditoria com security_score_pct e checklist"},
-                        "401": {"description": "JWT ausente ou invalido"},
+                        "401": {"description": "JWT ausente ou inválido"},
                         "403": {"description": "Requer perfil admin"}
                     }
                 }

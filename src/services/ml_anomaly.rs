@@ -246,11 +246,11 @@ impl ScanRequest {
                     return Err(format!("readings[{i}].parcel_id vazio."));
                 }
                 if DateTime::parse_from_rfc3339(x.recorded_at.trim()).is_err() {
-                    return Err(format!("readings[{i}].recorded_at invalido (esperado RFC3339)."));
+                    return Err(format!("readings[{i}].recorded_at inválido (esperado RFC3339)."));
                 }
                 let vals = [x.temperature_c, x.relative_humidity_pct, x.soil_moisture_pct, x.leaf_wetness_hours, x.precipitation_mm];
                 if vals.iter().any(|v| !v.is_finite()) {
-                    return Err(format!("readings[{i}] contem valor nao numerico."));
+                    return Err(format!("readings[{i}] contem valor não numerico."));
                 }
             }
         }
@@ -826,7 +826,7 @@ pub fn scan_readings(readings: &[IoTReadingOut], cfg: &ScanConfig) -> AnomalyRep
                             push_anomaly(
                                 &mut anomalies, st, var, "salto_degrau", "media", st.rows[i], None, series[i], Some(series[i - 1]),
                                 r_in.abs() / var.max_rate_per_h,
-                                format!("{} mudou de patamar {:+.2} {} ({:.1} {}/h) e permaneceu no novo nivel.", var.label, jump, var.unit, r_in.abs(), var.unit),
+                                format!("{} mudou de patamar {:+.2} {} ({:.1} {}/h) e permaneceu no novo nível.", var.label, jump, var.unit, r_in.abs(), var.unit),
                             );
                         }
                     }
@@ -896,7 +896,7 @@ pub fn scan_readings(readings: &[IoTReadingOut], cfg: &ScanConfig) -> AnomalyRep
                             let sev = if z.abs() >= thr * 2.0 { "alta" } else { "media" };
                             push_anomaly(
                                 &mut anomalies, st, var, "outlier_mad", sev, st.rows[i], None, series[i], Some(expected), z,
-                                format!("{} = {:.2} {} com Z robusto {:+.2} contra o esperado {:.2} (mediana local + sinal comum das estacoes; MAD residual {:.3}; limiar {:.1}).", var.label, series[i], var.unit, z, expected, rmad, thr),
+                                format!("{} = {:.2} {} com Z robusto {:+.2} contra o esperado {:.2} (mediana local + sinal comum das estações; MAD residual {:.3}; limiar {:.1}).", var.label, series[i], var.unit, z, expected, rmad, thr),
                             );
                         }
                     }
@@ -956,7 +956,7 @@ pub fn scan_readings(readings: &[IoTReadingOut], cfg: &ScanConfig) -> AnomalyRep
                                 &mut anomalies, st, var, "deriva",
                                 if total.abs() >= var.drift_threshold * 2.0 { "alta" } else { "media" },
                                 st.rows[0], Some(last.0.recorded_at.clone()), total, Some(0.0), tau,
-                                format!("{} deriva {:+.2} {} em {:.0} h contra o consenso das estacoes ({:+.2} {}/dia, tau de Kendall {:+.2}).", var.label, total, var.unit, span, slope_h * 24.0, var.unit, tau),
+                                format!("{} deriva {:+.2} {} em {:.0} h contra o consenso das estações ({:+.2} {}/dia, tau de Kendall {:+.2}).", var.label, total, var.unit, span, slope_h * 24.0, var.unit, tau),
                             );
                         }
                     }
@@ -1002,7 +1002,7 @@ pub fn scan_readings(readings: &[IoTReadingOut], cfg: &ScanConfig) -> AnomalyRep
             notes.push(format!("Apenas {n} leitura(s): Z-score MAD exige pelo menos {MIN_READINGS_FOR_STATS}; avaliada so a faixa plausivel."));
             "baixa"
         } else if consensus.is_empty() {
-            notes.push("Menos de 3 estacoes no periodo: deriva contra consenso nao avaliada.".into());
+            notes.push("Menos de 3 estações no período: deriva contra consenso não avaliada.".into());
             "media"
         } else {
             "alta"

@@ -23,7 +23,7 @@ pub fn build_variable_rate_geojson(parcel: &Parcel) -> Value {
     let harvest_lot = if parcel.maturity_stage >= 4 {
         "Lote 1 (prioritario)"
     } else {
-        "Lote 2 (aguardar maturacao)"
+        "Lote 2 (aguardar maturação)"
     };
 
     json!({

@@ -241,25 +241,25 @@ pub fn classify_rf_link_quality(rssi_dbm: Option<i32>, snr_db: Option<f64>) -> (
             } else if rssi >= -112 && snr >= -2.5 {
                 ("bom", "Enlace estavel em vinhedo/pomar; operar em SF8–SF10 conforme copa.")
             } else if rssi >= -122 && snr >= -10.0 {
-                ("marginal", "Sinal proximo ao limite; elevar antena 915 MHz ou usar SF10/SF11.")
+                ("marginal", "Sinal próximo ao limite; elevar antena 915 MHz ou usar SF10/SF11.")
             } else {
                 ("critico", "Risco elevado de perda de pacotes; reposicionar gateway ou antena direcional.")
             }
         }
         (Some(rssi), None) => {
             if rssi >= -95 {
-                ("excelente", "RSSI forte (SNR nao informado).")
+                ("excelente", "RSSI forte (SNR não informado).")
             } else if rssi >= -112 {
-                ("bom", "RSSI operacional adequado (SNR nao informado).")
+                ("bom", "RSSI operacional adequado (SNR não informado).")
             } else if rssi >= -122 {
                 ("marginal", "RSSI fraco; recomenda-se verificar visada e antena.")
             } else {
-                ("critico", "RSSI critico (<-122 dBm); alto risco de queda de uplink.")
+                ("critico", "RSSI crítico (<-122 dBm); alto risco de queda de uplink.")
             }
         }
         (None, Some(snr)) => {
             if snr >= 5.0 {
-                ("excelente", "SNR positivo elevado (RSSI nao informado).")
+                ("excelente", "SNR positivo elevado (RSSI não informado).")
             } else if snr >= -2.5 {
                 ("bom", "SNR estavel para demodulacao LoRa.")
             } else if snr >= -10.0 {
@@ -430,7 +430,7 @@ pub fn run_edge_codec(req: &EdgeCodecRequest) -> Result<EdgeCodecResponse, Strin
             let raw = if let Some(b64) = req.frm_payload.as_deref().filter(|s| !s.trim().is_empty()) {
                 STANDARD
                     .decode(b64.trim())
-                    .map_err(|e| format!("frm_payload Base64 invalido: {e}"))?
+                    .map_err(|e| format!("frm_payload Base64 inválido: {e}"))?
             } else if let Some(hex) = req.hex_payload.as_deref().filter(|s| !s.trim().is_empty()) {
                 decode_hex_bytes(hex)?
             } else {
@@ -571,7 +571,7 @@ pub fn resolve_batch_item(
             Utc::now().to_rfc3339()
         } else {
             DateTime::parse_from_rfc3339(trimmed)
-                .map_err(|_| format!("recorded_at invalido (esperado RFC3339): '{trimmed}'"))?
+                .map_err(|_| format!("recorded_at inválido (esperado RFC3339): '{trimmed}'"))?
                 .with_timezone(&Utc)
                 .to_rfc3339()
         }

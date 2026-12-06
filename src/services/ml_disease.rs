@@ -136,7 +136,7 @@ pub fn normalize_crop_type(raw: &str) -> Result<String, String> {
         "uva" | "videira" | "grape" | "vinha" => Ok("uva".to_string()),
         "maca" | "maçã" | "macieira" | "apple" => Ok("maca".to_string()),
         other => Err(format!(
-            "Tipo de cultura invalido '{other}'. Use 'uva' ou 'maca'."
+            "Tipo de cultura inválido '{other}'. Use 'uva' ou 'maçã'."
         )),
     }
 }
@@ -176,7 +176,7 @@ fn default_obs_source() -> String {
 impl DiseaseObservationIn {
     pub fn validate(&self) -> Result<(), String> {
         if self.parcel_id.trim().is_empty() {
-            return Err("Campo parcel_id e obrigatorio.".to_string());
+            return Err("Campo parcel_id e obrigatório.".to_string());
         }
         normalize_crop_type(&self.crop_type)?;
         validate_feature_ranges(
@@ -1197,38 +1197,38 @@ fn recommendation_for(target: DiseaseTarget, risk_level: &str, crop_type: &str) 
     match (target, risk_level) {
         (DiseaseTarget::Mildio, "critico" | "alto") => {
             if crop_type == "uva" {
-                "Risco elevado de infeccao por Plasmopara viticola em 72h: priorizar pulverizacao preventiva/curativa na proxima janela antideriva verde e inspecionar folhas novas."
+                "Risco elevado de infecção por Plasmopara viticola em 72h: priorizar pulverização preventiva/curativa na próxima janela antideriva verde e inspecionar folhas novas."
             } else {
-                "Ambiente umido favoravel a fungos foliares (sinal cruzado de mildio): manter monitoramento fitossanitario reforçado no pomar."
+                "Ambiente umido favorável a fungos foliares (sinal cruzado de míldio): manter monitoramento fitossanitário reforçado no pomar."
             }
         }
         (DiseaseTarget::Mildio, "moderado") => {
-            "Risco moderado de mildio em 72h: acompanhar sensor de molhamento foliar e preparar calda preventiva caso ocorra chuva > 8 mm."
+            "Risco moderado de míldio em 72h: acompanhar sensor de molhamento foliar e preparar calda preventiva caso ocorra chuva > 8 mm."
         }
         (DiseaseTarget::Mildio, _) => {
-            "Risco baixo de mildio nas proximas 72h; manter monitoramento rotineiro."
+            "Risco baixo de míldio nas próximas 72h; manter monitoramento rotineiro."
         }
         (DiseaseTarget::Sarna, "critico" | "alto") => {
             if crop_type == "maca" {
-                "Alta probabilidade de infeccao por Venturia inaequalis (Mills 72h): aplicar fungicida protetor/curativo em janela antideriva e revisar cobertura foliar."
+                "Alta probabilidade de infecção por Venturia inaequalis (Mills 72h): aplicar fungicida protetor/curativo em janela antideriva e revisar cobertura foliar."
             } else {
-                "Condicao termico-hidrica compativel com infeccao de sarna em pomares vizinhos; em videira, focar manejo especifico de mildio."
+                "Condicao térmico-hidrica compativel com infecção de sarna em pomares vizinhos; em videira, focar manejo especifico de míldio."
             }
         }
         (DiseaseTarget::Sarna, "moderado") => {
-            "Risco moderado de sarna da macieira em 72h: validar horas continuas de molhamento e acumulo de chuva antes da pulverizacao."
+            "Risco moderado de sarna da macieira em 72h: validar horas contínuas de molhamento e acumulo de chuva antes da pulverização."
         }
         (DiseaseTarget::Sarna, _) => {
-            "Risco baixo de sarna nas proximas 72h; manter acompanhamento preventivo."
+            "Risco baixo de sarna nas próximas 72h; manter acompanhamento preventivo."
         }
         (DiseaseTarget::DeficitHidrico, "critico" | "alto") => {
-            "Alta probabilidade de deficit hidrico em 72h: programar lamina de irrigacao suplementar, conferir sensores de solo e evitar estresse na fase reprodutiva."
+            "Alta probabilidade de déficit hídrico em 72h: programar lamina de irrigação suplementar, conferir sensores de solo e evitar estresse na fase reprodutiva."
         }
         (DiseaseTarget::DeficitHidrico, "moderado") => {
-            "Estresse hidrico moderado previsto em 72h: monitorar tensao/umidade do solo e evapotranspiracao (VPD) antes do proximo turno de rega."
+            "Estresse hídrico moderado previsto em 72h: monitorar tensao/umidade do solo e evapotranspiração (VPD) antes do próximo turno de rega."
         }
         (DiseaseTarget::DeficitHidrico, _) => {
-            "Balanco hidrico confortavel para as proximas 72h; sem necessidade de irrigacao emergencial."
+            "Balanco hídrico confortavel para as próximas 72h; sem necessidade de irrigação emergencial."
         }
     }
     .to_string()
@@ -1842,7 +1842,7 @@ pub fn default_seed_disease_observations() -> Vec<DiseaseObservationIn> {
             sarna_occurred: sarna_occ,
             deficit_hidrico_occurred: deficit_occ,
             source: "seed_epidemiologico".to_string(),
-            notes: format!("Episodio historico ({tag}) — {} {}", pm.crop, pm.cultivar),
+            notes: format!("Episodio histórico ({tag}) — {} {}", pm.crop, pm.cultivar),
         });
     }
 
@@ -2018,19 +2018,19 @@ mod tests {
 
         assert!(
             p_mildio_wet.probability_pct > 70.0 && p_mildio_wet.probability_pct > p_mildio_dry.probability_pct + 50.0,
-            "Mildio deve responder fortemente a umidade/molhamento: wet={} vs dry={}",
+            "Míldio deve responder fortemente a umidade/molhamento: wet={} vs dry={}",
             p_mildio_wet.probability_pct,
             p_mildio_dry.probability_pct
         );
         assert!(
             p_deficit_dry.probability_pct > 75.0 && p_deficit_dry.probability_pct > p_deficit_wet.probability_pct + 55.0,
-            "Deficit hidrico deve responder a VPD/solo seco: dry={} vs wet={}",
+            "Déficit hídrico deve responder a VPD/solo seco: dry={} vs wet={}",
             p_deficit_dry.probability_pct,
             p_deficit_wet.probability_pct
         );
         assert!(
             p_sarna_apple.probability_pct > 70.0 && p_sarna_apple.probability_pct > p_sarna_dry.probability_pct + 55.0,
-            "Sarna deve responder a Mills + maca: apple={} vs dry={}",
+            "Sarna deve responder a Mills + maçã: apple={} vs dry={}",
             p_sarna_apple.probability_pct,
             p_sarna_dry.probability_pct
         );

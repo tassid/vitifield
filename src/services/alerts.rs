@@ -19,9 +19,9 @@ pub async fn evaluate_iot_and_create_alerts(
             &parcel.id,
             "geada",
             "critico",
-            &format!("GEADA CRITICA em {} ({:.1} C)", parcel.name, reading.temperature_c),
+            &format!("GEADA CRÍTICA em {} ({:.1} C)", parcel.name, reading.temperature_c),
             &format!(
-                "Sensor {} registrou {:.1} C na cota {} m. Acionar protecao antigeada imediatamente.",
+                "Sensor {} registrou {:.1} C na cota {} m. Acionar proteção antigeada imediatamente.",
                 reading.source, reading.temperature_c, parcel.altitude_m
             ),
         ) {
@@ -34,7 +34,7 @@ pub async fn evaluate_iot_and_create_alerts(
             "alto",
             &format!("Alerta de Geada em {} ({:.1} C)", parcel.name, reading.temperature_c),
             &format!(
-                "Temperatura proxima ao congelamento ({:.1} C, UR {:.0}%). Monitorar gemas e floracao.",
+                "Temperatura próxima ao congelamento ({:.1} C, UR {:.0}%). Monitorar gemas e floração.",
                 reading.temperature_c, reading.relative_humidity_pct
             ),
         ) {
@@ -51,9 +51,9 @@ pub async fn evaluate_iot_and_create_alerts(
             &parcel.id,
             "mildio",
             "alto",
-            &format!("Risco de Mildio (Regra 3-10) em {}", parcel.name),
+            &format!("Risco de Míldio (Regra 3-10) em {}", parcel.name),
             &format!(
-                "Chuva {:.1} mm, {:.1}h molhamento foliar a {:.1} C e UR {:.0}%. Avaliar pulverizacao localizada.",
+                "Chuva {:.1} mm, {:.1}h molhamento foliar a {:.1} C e UR {:.0}%. Avaliar pulverização localizada.",
                 reading.precipitation_mm, reading.leaf_wetness_hours, reading.temperature_c, reading.relative_humidity_pct
             ),
         ) {
@@ -69,7 +69,7 @@ pub async fn evaluate_iot_and_create_alerts(
             "alto",
             &format!("Limiar de Sarna (Mills) em {}", parcel.name),
             &format!(
-                "{:.1}h de molhamento foliar a {:.1} C em {}. Avaliar protecao fungicida preventiva.",
+                "{:.1}h de molhamento foliar a {:.1} C em {}. Avaliar proteção fungicida preventiva.",
                 reading.leaf_wetness_hours, reading.temperature_c, parcel.cultivar
             ),
         ) {
@@ -83,9 +83,9 @@ pub async fn evaluate_iot_and_create_alerts(
             &parcel.id,
             "hidrico",
             "moderado",
-            &format!("Deficit Hidrico no Solo em {}", parcel.name),
+            &format!("Déficit Hídrico no Solo em {}", parcel.name),
             &format!(
-                "Umidade do solo caiu para {:.1}% (limiar 22%). Recomenda-se pulso de irrigacao localizado.",
+                "Umidade do solo caiu para {:.1}% (limiar 22%). Recomenda-se pulso de irrigação localizado.",
                 reading.soil_moisture_pct
             ),
         ) {

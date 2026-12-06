@@ -162,7 +162,7 @@ pub fn decode_hex_bytes(hex_str: &str) -> Result<Vec<u8>, String> {
     for i in (0..bytes.len()).step_by(2) {
         let pair = std::str::from_utf8(&bytes[i..i + 2]).map_err(|_| "Caracteres hex invalidos.".to_string())?;
         let val = u8::from_str_radix(pair, 16)
-            .map_err(|_| format!("Par hexadecimal invalido '{pair}' em hex_payload."))?;
+            .map_err(|_| format!("Par hexadecimal inválido '{pair}' em hex_payload."))?;
         out.push(val);
     }
     Ok(out)
@@ -448,7 +448,7 @@ pub fn decode_lorawan_uplink(uplink: &LoRaWanUplink) -> Result<DecodedLoRaPacket
     {
         let decoded_bytes = STANDARD
             .decode(b64.trim())
-            .map_err(|e| format!("frm_payload Base64 invalido: {e}"))?;
+            .map_err(|e| format!("frm_payload Base64 inválido: {e}"))?;
         let fmt_name = if is_chirpstack && uplink.data.is_some() {
             "chirpstack_v4_10b_binary"
         } else {

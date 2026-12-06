@@ -41,7 +41,7 @@
       const bs = ix.by_source || {};
       const tag = c.$("labRagIndexTag");
       if (tag) {
-        tag.textContent = `${ix.documents} docs (${bs.base || 0} base · ${bs.fazenda || 0} fazenda · ${bs.documento || 0} seus) · ${ix.chunks} fragmentos · ${ix.vocabulary} termos · índice ${(ix.built_us / 1000).toFixed(2)} ms`;
+        tag.textContent = `${ix.documents} documentos (${bs.base || 0} base, ${bs.fazenda || 0} fazenda, ${bs.documento || 0} seus)`;
       }
     } catch (_) {
       /* silencioso: painel continua utilizável */
@@ -71,7 +71,7 @@
       const res = data.results || [];
       if (!host) return;
       host.innerHTML = res.length
-        ? `<div class="muted-sm mono">${res.length} resultado(s) · busca ${data.search_us} µs · termos: ${c.escapeHtml((data.query_terms || []).join(", "))}</div>` +
+        ? `<div class="muted-sm mono">${res.length} resultado(s)</div>` +
           res
             .map(
               (h) => `
@@ -80,16 +80,16 @@
               <span class="mono lab-rag-rank">[${h.rank}]</span>
               <b>${c.escapeHtml(h.title)}</b>
               <span class="lab-rag-src lab-rag-src-${c.escapeHtml(h.source_type)}">${SOURCE_TXT[h.source_type] || c.escapeHtml(h.source_type)}</span>
-              <span class="mono muted-sm">BM25 ${Number(h.score).toFixed(2)}</span>
+              <span class="mono muted-sm">relevância ${Number(h.score).toFixed(1)}</span>
             </header>
             <p>${highlight(c, h.snippet, h.matched_terms)}</p>
             <footer class="muted-sm">${c.escapeHtml(h.source_label)}${h.parcel_id ? ` · talhão ${c.escapeHtml(h.parcel_id)}` : ""}</footer>
           </article>`
             )
             .join("")
-        : `<div class="muted-sm">Nenhum trecho relevante. Tente outros termos ou adicione um documento.</div>`;
+        : `<div class="muted-sm">Nenhum trecho encontrado. Tente outros termos ou adicione um documento.</div>`;
     } catch (e) {
-      c.showToast(`Busca RAG falhou: ${e.message || e}`);
+      c.showToast(`A busca falhou: ${e.message || e}`);
     }
   }
 
@@ -127,7 +127,7 @@
     ev.preventDefault();
     const c = core();
     if (!c.state.auth || !c.state.auth.token) {
-      c.showToast("Entre como admin ou agrônomo para indexar documentos.");
+      c.showToast("Entre como administrador ou agrônomo para adicionar documentos.");
       c.openAuthModal();
       return;
     }
@@ -146,7 +146,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      c.showToast(`Documento #${data.id} indexado em ${data.chunks} fragmento(s).`);
+      c.showToast(`Documento #${data.id} salvo na base.`);
       c.$("labRagDocForm").reset();
       await Promise.allSettled([loadDocs(), loadIndex()]);
     } catch (e) {

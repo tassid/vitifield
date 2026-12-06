@@ -569,8 +569,8 @@ impl Database {
                 "INSERT INTO alerts (parcel_id, category, severity, title, message, created_at, resolved) VALUES (?1,?2,?3,?4,?5,?6,0)",
                 params![
                     "p3", "mildio", "alto",
-                    "Risco Alto de Mildio em P3 Syrah",
-                    "Leitura inicial registrou 12,8 mm de chuva e 8h de molhamento foliar a 17,6 C. Priorizar pulverizacao dirigida.",
+                    "Risco Alto de Míldio em P3 Syrah",
+                    "Leitura inicial registrou 12,8 mm de chuva e 8h de molhamento foliar a 17,6 C. Priorizar pulverização dirigida.",
                     now
                 ],
             )
@@ -586,7 +586,7 @@ impl Database {
                  VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
                 params![
                     "p3", "pulverizacao", "Calda Bordalesa + Fosfito K (Taxa Variavel)", 320.0, "L/ha", 210.0, 10,
-                    "agronomo@vitifield.local", "Aplicacao dirigida na subzona sul apos alerta de mildio.", two_days_ago
+                    "agronomo@vitifield.local", "Aplicação dirigida na subzona sul após alerta de míldio.", two_days_ago
                 ],
             )
             .map_err(|e| format!("Erro seed field_log: {e}"))?;
@@ -828,7 +828,7 @@ impl Database {
             "INSERT INTO users (email, name, role, password_salt, password_hash, created_at) VALUES (?1,?2,?3,?4,?5,?6)",
             params![email.to_lowercase(), name, role, salt, hash, now],
         )
-        .map_err(|e| format!("Erro criando usuario (e-mail ja existe?): {e}"))?;
+        .map_err(|e| format!("Erro criando usuário (e-mail ja existe?): {e}"))?;
         let id = conn.last_insert_rowid();
         Ok(UserRecord {
             id,
@@ -1430,7 +1430,7 @@ impl Database {
             .map_err(|e| format!("Erro criando propriedade (ID ou codigo ja existe?): {e}"))?;
         }
         self.get_property(&norm.id)?
-            .ok_or_else(|| "Propriedade criada nao encontrada.".to_string())
+            .ok_or_else(|| "Propriedade criada não encontrada.".to_string())
     }
 
     pub fn update_property(&self, id: &str, upd: &NormalizedPropertyUpdate) -> Result<Option<PropertyOut>, String> {
@@ -3302,7 +3302,7 @@ fn default_seed_parcels() -> Vec<Parcel> {
             training_system: "Espaldeira vertical (VSP)".into(), chilling_hours_req: 250,
             ndvi_current: 0.74, ndre_current: 0.56, disease_pct: 1.8, clusters_3d_est: 14820,
             estimated_yield_t_ha: 9.8, maturity_stage: 4, maturity_total_stages: 5,
-            recommended_action: "Manter irrigacao controlada e programar colheita seletiva no Lote 1.".into(),
+            recommended_action: "Manter irrigação controlada e programar colheita seletiva no Lote 1.".into(),
             geometry: json!({"type":"Polygon","coordinates":[[[-50.8865,-28.5112],[-50.8832,-28.5110],[-50.8830,-28.5134],[-50.8866,-28.5136],[-50.8865,-28.5112]]]}),
             bbox: vec![-50.8866, -28.5136, -50.8830, -28.5110],
         },
@@ -3312,7 +3312,7 @@ fn default_seed_parcels() -> Vec<Parcel> {
             training_system: "Espaldeira vertical (VSP)".into(), chilling_hours_req: 350,
             ndvi_current: 0.58, ndre_current: 0.44, disease_pct: 6.4, clusters_3d_est: 16410,
             estimated_yield_t_ha: 8.9, maturity_stage: 3, maturity_total_stages: 5,
-            recommended_action: "Aplicar pulverizacao em taxa variavel no setor leste e monitorar 6% de cachos com lesoes.".into(),
+            recommended_action: "Aplicar pulverização em taxa variavel no setor leste e monitorar 6% de cachos com lesoes.".into(),
             geometry: json!({"type":"Polygon","coordinates":[[[-50.8825,-28.5110],[-50.8788,-28.5113],[-50.8790,-28.5137],[-50.8824,-28.5135],[-50.8825,-28.5110]]]}),
             bbox: vec![-50.8825, -28.5137, -50.8788, -28.5110],
         },
@@ -3322,12 +3322,12 @@ fn default_seed_parcels() -> Vec<Parcel> {
             training_system: "Espaldeira vertical (VSP)".into(), chilling_hours_req: 300,
             ndvi_current: 0.43, ndre_current: 0.31, disease_pct: 14.2, clusters_3d_est: 11950,
             estimated_yield_t_ha: 6.7, maturity_stage: 3, maturity_total_stages: 5,
-            recommended_action: "Intervencao prioritaria no otimizador: pulverizacao dirigida e reforco hidrico na subzona sul.".into(),
+            recommended_action: "Intervenção prioritaria no otimizador: pulverização dirigida e reforco hídrico na subzona sul.".into(),
             geometry: json!({"type":"Polygon","coordinates":[[[-50.8866,-28.5142],[-50.8830,-28.5140],[-50.8828,-28.5166],[-50.8864,-28.5168],[-50.8866,-28.5142]]]}),
             bbox: vec![-50.8866, -28.5168, -50.8828, -28.5140],
         },
         Parcel {
-            id: "p4".into(), property_id: "prop-vacaria-01".into(), code: "VF-MAC-01".into(), name: "P4 · Maca Gala (Clima Temperado)".into(),
+            id: "p4".into(), property_id: "prop-vacaria-01".into(), code: "VF-MAC-01".into(), name: "P4 · Maçã Gala (Clima Temperado)".into(),
             crop_type: "maca".into(), cultivar: "Gala".into(), area_ha: 6.0, altitude_m: 976,
             training_system: "Lider central adensado".into(), chilling_hours_req: 600,
             ndvi_current: 0.72, ndre_current: 0.55, disease_pct: 3.5, clusters_3d_est: 28400,
@@ -3337,12 +3337,12 @@ fn default_seed_parcels() -> Vec<Parcel> {
             bbox: vec![-50.8823, -28.5167, -50.8786, -28.5141],
         },
         Parcel {
-            id: "p5".into(), property_id: "prop-vacaria-01".into(), code: "VF-MAC-02".into(), name: "P5 · Maca Fuji (Alta Exigencia de Frio)".into(),
+            id: "p5".into(), property_id: "prop-vacaria-01".into(), code: "VF-MAC-02".into(), name: "P5 · Maçã Fuji (Alta Exigencia de Frio)".into(),
             crop_type: "maca".into(), cultivar: "Fuji".into(), area_ha: 5.5, altitude_m: 984,
             training_system: "Lider central adensado".into(), chilling_hours_req: 750,
             ndvi_current: 0.67, ndre_current: 0.51, disease_pct: 2.4, clusters_3d_est: 24900,
             estimated_yield_t_ha: 39.0, maturity_stage: 3, maturity_total_stages: 5,
-            recommended_action: "Monitorar risco de geada tardia na floracao (984 m) e avaliar indutor de brotacao se HF < 750.".into(),
+            recommended_action: "Monitorar risco de geada tardia na floração (984 m) e avaliar indutor de brotação se HF < 750.".into(),
             geometry: json!({"type":"Polygon","coordinates":[[[-50.8782,-28.5118],[-50.8752,-28.5120],[-50.8754,-28.5164],[-50.8781,-28.5163],[-50.8782,-28.5118]]]}),
             bbox: vec![-50.8782, -28.5164, -50.8752, -28.5118],
         },
