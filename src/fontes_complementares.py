@@ -14,9 +14,7 @@ inmet_indices_safra.csv); `coletar_cadastro()` e `coletar_inmet()` mostram como 
 """
 from __future__ import annotations
 
-import io
 import json
-import zipfile
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -44,11 +42,11 @@ def coletar_cadastro() -> pd.DataFrame:
     import requests
 
     sel = pd.read_csv(BRUTOS / "municipios_selecionados.csv")
-    alvo = {_chave(m): m for m in sel.municipio}
+    alvo = {_chave(m.split(" - ")[0]): m.split(" - ")[0] for m in sel.municipio}   # nomes vêm como "Bento Gonçalves - RS"
     alvo[_chave("Santana do Livramento")] = "Sant'Ana do Livramento"
     linhas = []
     for edicao in ("rs-2008-2012", "rs-2013-2015"):
-        txt = requests.get(URL_CADASTRO.format(edicao=edicao, arquivo="cultivaresMunicipioT.js"), timeout=60).text
+        txt = requests.get(URL_CADASTRO.format(edicao=edicao, arquivo="cultivaresMunicipioT.js"), timeout=60).content.decode("utf-8")
         for d in json.loads(txt[txt.index("["): txt.rindex("]") + 1]):
             m = alvo.get(_chave(d["nomemunicipio"]))
             if m:
@@ -56,21 +54,25 @@ def coletar_cadastro() -> pd.DataFrame:
                                "area": float(d["totarea"]), "prod": float(d["totproducao"])})
     t = pd.DataFrame(linhas).pivot_table(index=["municipio", "ano"], columns="classe", values=["area", "prod"],
                                          aggfunc="sum", fill_value=0)
+    print("classes:", sorted(t.columns.levels[1]), "| municípios:", t.index.get_level_values(0).nunique(), flush=True)
     out = pd.DataFrame({"area_ha": t["area"].sum(axis=1), "prod_t": t["prod"].sum(axis=1)})
     for c in "VAHO":
-        out[f"area_{c}"], out[f"prod_{c}"] = t[("area", c)], t[("prod", c)]
+        out[f"area_{c}"] = t[("area", c)] if ("area", c) in t.columns else 0.0
+        out[f"prod_{c}"] = t[("prod", c)] if ("prod", c) in t.columns else 0.0
     return out.reset_index()
 
 
-def coletar_inmet(ano: int, codigo: str) -> pd.DataFrame:
-    """Baixa o arquivo anual do INMET e devolve a série horária de uma estação automática."""
-    import requests
+# Os índices das estações do INMET são calculados em src/inmet.py (python src/inmet.py).
 
-    z = zipfile.ZipFile(io.BytesIO(requests.get(URL_INMET.format(ano=ano), timeout=600).content))
-    nome = next(n for n in z.namelist() if f"_{codigo}_" in n)
-    linhas = z.read(nome).decode("latin1").splitlines()
-    ini = next(i for i, l in enumerate(linhas) if l.upper().startswith("DATA") and ";HORA" in l.upper())
-    return pd.read_csv(io.StringIO("\n".join(linhas[ini:])), sep=";", decimal=",", na_values=["-9999"])
+
+def conferir_cadastro() -> float:
+    """Baixa de novo o Cadastro Vitícola e compara com o CSV salvo; devolve a maior diferença."""
+    novo = coletar_cadastro().set_index(["municipio", "ano"]).sort_index()
+    salvo = pd.read_csv(BRUTOS / "cadastro_viticola_2008_2015.csv").set_index(["municipio", "ano"]).sort_index()
+    cols = [c for c in salvo.columns if c in novo.columns]
+    dif = (novo.loc[salvo.index, cols] - salvo[cols]).abs().max()
+    print(dif.round(3).to_string())
+    return float(dif.max())
 
 
 def _chave(s: str) -> str:
@@ -255,4 +257,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--conferir-cadastro" in sys.argv:
+        print("pior diferença:", conferir_cadastro())
+    else:
+        main()

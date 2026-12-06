@@ -154,7 +154,7 @@ def peso_utah(t: np.ndarray) -> np.ndarray:
 
 
 # --------------------------------------------------------------------------- atributos por safra
-def atributos_safra(clima: pd.DataFrame) -> pd.DataFrame:
+def atributos_safra(clima: pd.DataFrame, anos: tuple[int, int] = (2000, 2025)) -> pd.DataFrame:
     """Calcula os atributos agroclimáticos de cada safra (ano de colheita)."""
     c = clima.copy()
     c["mes"] = c.data.dt.month
@@ -196,7 +196,7 @@ def atributos_safra(clima: pd.DataFrame) -> pd.DataFrame:
     out["chuva_col"] = agg[("chuva", "col")]
     out["rad_col"] = agg[("rad", "col")]
     # só safras completas (a série começa em maio/1999 e termina em abril/2025)
-    out = out[(out.index >= 2000) & (out.index <= 2025)]
+    out = out[(out.index >= anos[0]) & (out.index <= anos[1])]
     return out.reset_index().rename(columns={"safra": "ano"})
 
 

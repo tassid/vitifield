@@ -86,3 +86,16 @@ def test_site_estatico_monta():
     subprocess.run([sys.executable, str(raiz / "plataforma" / "web" / "montar_site.py")], check=True, cwd=raiz)
     html = (raiz / "_site" / "index.html").read_text(encoding="utf-8")
     assert "plataforma/app.py" in html and (raiz / "_site" / "resultados" / "resultados_uva.csv").exists()
+
+
+def test_alerta_de_geada_sem_internet(monkeypatch):
+    """A página de geada funciona com uma previsão simulada (o teste não depende da internet)."""
+    import numpy as np
+    import pandas as pd
+    import nucleo as N
+    datas = pd.date_range("2026-10-01", periods=7).strftime("%Y-%m-%d")
+    monkeypatch.setattr(N, "previsao_minimas", lambda la, lo: pd.DataFrame(
+        np.linspace(-1, 9, len(la) * 7).reshape(len(la), 7), columns=datas))
+    at = AppTest.from_file(str(RAIZ / "plataforma" / "paginas" / "7_Alerta_de_geada.py"), default_timeout=120).run()
+    assert not at.exception
+    assert at.warning and "floração" in at.warning[0].value

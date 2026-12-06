@@ -7,7 +7,8 @@ Plataforma do projeto final, feita em Python com Streamlit. Ela junta os modelos
 | Início | Resumo dos resultados e mapa dos 18 municípios |
 | Rendimento por município | Série observada no IBGE, previsão de cada modelo no teste (2020 a 2025) e o clima de cada safra |
 | Simulador de safra | Cenários prontos (floração chuvosa, geada tardia etc.) ou ajuste fino do clima; rendimento previsto pelo Lasso, chance de safra abaixo, normal ou acima e o efeito de cada índice |
-| Próximas safras | Previsão da safra 2026 (clima completo, ainda sem dado do IBGE) e da safra 2027 antecipada com o clima até novembro de 2026, por município, com mapa, faixa de erro e CSV |
+| Próximas safras | Previsão da safra 2026 (clima completo, ainda sem dado do IBGE) e da safra 2027 com o clima mais recente, por município, com mapa, faixa de erro e CSV. O clima é atualizado todo dia 6 pelo GitHub Actions (`atualizar_previsao.yml`) |
+| Alerta de geada | Mínima prevista para os próximos 7 dias em cada município (Open-Meteo), com risco de geada destacado na brotação e na floração |
 | Contagem de cachos | Envie fotos da fileira; o YOLO26n devolve cachos, tamanho médio e carga estimada por foto e por talhão, mapa das fotos com GPS, planilha CSV e fotos anotadas em ZIP |
 | Grupos e classes | Grupos de municípios (k-means) e classificação da safra em abaixo, normal ou acima |
 | Sobre | Dados, métodos, limitações e link do código |
