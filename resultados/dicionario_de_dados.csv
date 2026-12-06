@@ -1,0 +1,23 @@
+﻿variável,descrição,origem,papel
+rendimento_kg_ha,Rendimento médio da produção (kg/ha): variável-alvo (IBGE/PAM),IBGE/PAM,alvo
+ano,Ano de colheita (captura a tendência tecnológica),:,atributo
+rend_ano_anterior,Rendimento do mesmo município no ano anterior (kg/ha),IBGE/PAM (ano anterior),atributo
+media_hist_mun,Rendimento médio do município nos anos de treino (calculado só com o treino),calculada (treino),atributo
+horas_frio_inv,"Horas de frio < 7,2 °C na dormência (mai-ago)",ERA5 (calculada),atributo
+utah_inv,Unidades de frio Utah na dormência (mai-ago),ERA5 (calculada),atributo
+tmin_inv,Temperatura mínima média na dormência (°C),ERA5 (calculada),atributo
+geada_inv,Dias com mínima ≤ 2 °C na dormência,ERA5 (calculada),atributo
+gd10_pri,Graus-dia base 10 °C na brotação/floração (set-nov),ERA5 (calculada),atributo
+geada_pri,Dias com mínima ≤ 2 °C na brotação/floração (geada tardia),ERA5 (calculada),atributo
+chuva_pri,Chuva acumulada na brotação/floração (mm),ERA5 (calculada),atributo
+rad_pri,Radiação solar acumulada na brotação/floração (MJ/m²),ERA5 (calculada),atributo
+gd10_ver,Graus-dia base 10 °C no crescimento/maturação (dez-fev),ERA5 (calculada),atributo
+tmax_ver,Temperatura máxima média no crescimento/maturação (°C),ERA5 (calculada),atributo
+calor_ver,Dias com máxima ≥ 30 °C no crescimento/maturação,ERA5 (calculada),atributo
+chuva_ver,Chuva acumulada no crescimento/maturação (mm),ERA5 (calculada),atributo
+chuva_forte_ver,Dias com chuva ≥ 10 mm no crescimento/maturação,ERA5 (calculada),atributo
+ur_ver,Umidade relativa média no crescimento/maturação (%),ERA5 (calculada),atributo
+rad_ver,Radiação solar acumulada no crescimento/maturação (MJ/m²),ERA5 (calculada),atributo
+balanco_ver,Balanço hídrico chuva − ET0 no crescimento/maturação (mm),ERA5 (calculada),atributo
+chuva_col,"Chuva acumulada no mês de colheita (março, mm)",ERA5 (calculada),atributo
+rad_col,Radiação solar acumulada no mês de colheita (MJ/m²),ERA5 (calculada),atributo

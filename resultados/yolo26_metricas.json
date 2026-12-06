@@ -1,0 +1,50 @@
+{
+  "modelo": "yolo26n.pt",
+  "pesos": "/home/claude/yolo26n_wgisd_best.pt",
+  "dataset": {
+    "train_imagens": 205,
+    "train_cachos": 3065,
+    "val_imagens": 37,
+    "val_cachos": 515,
+    "test_imagens": 58,
+    "test_cachos": 850
+  },
+  "hiperparametros": {
+    "epochs": 80,
+    "imgsz": 640,
+    "batch": 16,
+    "optimizer": "AdamW",
+    "lr0": 0.002,
+    "lrf": 0.01,
+    "cos_lr": true,
+    "patience": 25,
+    "hsv_h": 0.018,
+    "hsv_s": 0.65,
+    "hsv_v": 0.45,
+    "degrees": 10.0,
+    "translate": 0.12,
+    "scale": 0.55,
+    "shear": 2.0,
+    "fliplr": 0.5,
+    "flipud": 0.0,
+    "mosaic": 1.0,
+    "mixup": 0.15,
+    "erasing": 0.25,
+    "close_mosaic": 12,
+    "seed": 42
+  },
+  "metricas": {
+    "val": {
+      "mAP50": 0.8498243342462161,
+      "mAP50_95": 0.5420817185456978,
+      "precisao": 0.7851446374921229,
+      "revocacao": 0.7734339049420363
+    },
+    "test": {
+      "mAP50": 0.86570595341566,
+      "mAP50_95": 0.5461472330385383,
+      "precisao": 0.8254003445533412,
+      "revocacao": 0.7611764705882353
+    }
+  }
+}
