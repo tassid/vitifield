@@ -42,7 +42,7 @@ def coletar_cadastro() -> pd.DataFrame:
     import requests
 
     sel = pd.read_csv(BRUTOS / "municipios_selecionados.csv")
-    alvo = {_chave(m): m for m in sel.municipio}
+    alvo = {_chave(m.split(" - ")[0]): m.split(" - ")[0] for m in sel.municipio}   # nomes vêm como "Bento Gonçalves - RS"
     alvo[_chave("Santana do Livramento")] = "Sant'Ana do Livramento"
     linhas = []
     for edicao in ("rs-2008-2012", "rs-2013-2015"):
