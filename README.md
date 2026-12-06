@@ -22,12 +22,14 @@ notebooks/
   05_interpretacao_e_discussao.ipynb           Parte 1, etapa 6
   06_deteccao_cachos_yolo26.ipynb              Parte 2, etapas 1 a 6
   07_agrupamento_e_classificacao.ipynb         Parte 1, complemento: k-means e classificação da safra
+  08_fontes_complementares.ipynb               Parte 1, conferência com Cadastro Vitícola, SISDEVIN e INMET
 src/
   coleta_dados.py     baixa IBGE, coordenadas e clima (Open-Meteo)
   atributos.py        calcula os 18 índices agroclimáticos por fase do ciclo
   modelagem.py        pipelines, modelos, métricas e testes estatísticos
   yolo_wgisd.py       prepara o WGISD, treina e avalia o YOLO26
   comparar_tamanhos_yolo.py  compara os cinco tamanhos do YOLO26 (tabelas e figuras)
+  fontes_complementares.py   confere alvo, clima e modelo com Cadastro Vitícola, SISDEVIN e INMET
 dados/                dados brutos e tabela analítica (Parte 1); experimentos_yolo26/ com os cinco tamanhos
 modelos/              pesos do YOLO26n treinado no WGISD
 resultados/           tabelas CSV, métricas e modelos treinados
@@ -59,6 +61,19 @@ jupyter notebook notebooks/
 Rode os notebooks na ordem. Os dados da Parte 1 já estão em `dados/`, então nada é baixado de novo. O notebook 06 clona o WGISD
 (cerca de 2,7 GB) em `dados/wgisd` na primeira execução e usa os pesos de `modelos/`; para treinar o YOLO26 de novo, mude `TREINAR = True`
 (precisa de GPU; no Google Colab gratuito leva cerca de 20 minutos). A semente aleatória é fixa (42).
+
+## Fontes complementares
+
+O rendimento do IBGE, o clima da ERA5 e o modelo foram conferidos com três fontes independentes (notebook 08):
+
+1. **Cadastro Vitícola do RS** (Embrapa Uva e Vinho, 2008 a 2015), em `dados/brutos/cadastro_viticola_2008_2015.csv`. Área e
+   produção coincidem com o IBGE, mas a variação anual de cada município concorda pouco (r = 0,54), e o IBGE repete o valor do
+   ano anterior em 22% dos casos. O Lasso, treinado com o IBGE, explica melhor as anomalias do Cadastro (r = 0,67) que as do
+   próprio IBGE (r = 0,37).
+2. **SISDEVIN** (SEAPI-RS), uva recebida pelas vinícolas, só em total estadual, em `dados/brutos/sisdevin_rs.csv`. Acompanha a
+   produção do IBGE (r = 0,91) e o rendimento previsto pelo Lasso (r = 0,67).
+3. **INMET**, estações A840 (Bento Gonçalves) e A804 (Santana do Livramento), em `dados/brutos/inmet_indices_safra.csv`. A
+   ERA5 acompanha as estações (r mediano de 0,88), exceto nos dias de geada.
 
 ## Tamanhos do YOLO26
 

@@ -1,0 +1,183 @@
+{
+ "cadastro": {
+  "n": 144,
+  "razao_area_mediana": 0.9766841566236926,
+  "razao_producao_mediana": 1.0141273222528886,
+  "r_nivel": 0.725341881662795,
+  "r_anomalias": 0.5439118224062833,
+  "r_media_regional_anual": 0.9441867449142437,
+  "repete_ano_anterior_ibge": 0.2222222222222222,
+  "repete_ano_anterior_cadastro": 0.0,
+  "r_modelo_rend_ibge": 0.36632423410255777,
+  "rmse_anom_modelo_rend_ibge": 2.2253292696639995,
+  "rmse_anom_sem_modelo_rend_ibge": 2.2482418956882237,
+  "r_modelo_rend_cad": 0.6668519266510873,
+  "rmse_anom_modelo_rend_cad": 1.536795568596871,
+  "rmse_anom_sem_modelo_rend_cad": 2.040749719892912,
+  "ic95_dif_r": [
+   0.15500887836540225,
+   0.45392714857972466
+  ],
+  "por_municipio": [
+   {
+    "municipio": "Antônio Prado",
+    "pct_vinifera": 4.427,
+    "rend_ibge": 19.652,
+    "rend_cad": 18.803,
+    "r_ibge_cadastro": 0.632
+   },
+   {
+    "municipio": "Bento Gonçalves",
+    "pct_vinifera": 19.65,
+    "rend_ibge": 19.554,
+    "rend_cad": 18.755,
+    "r_ibge_cadastro": 0.882
+   },
+   {
+    "municipio": "Campestre da Serra",
+    "pct_vinifera": 5.577,
+    "rend_ibge": 17.962,
+    "rend_cad": 15.809,
+    "r_ibge_cadastro": 0.663
+   },
+   {
+    "municipio": "Caxias do Sul",
+    "pct_vinifera": 4.834,
+    "rend_ibge": 16.655,
+    "rend_cad": 15.233,
+    "r_ibge_cadastro": 0.286
+   },
+   {
+    "municipio": "Coronel Pilar",
+    "pct_vinifera": 3.183,
+    "rend_ibge": 17.487,
+    "rend_cad": 19.689,
+    "r_ibge_cadastro": 0.489
+   },
+   {
+    "municipio": "Cotiporã",
+    "pct_vinifera": 16.396,
+    "rend_ibge": 18.536,
+    "rend_cad": 17.518,
+    "r_ibge_cadastro": 0.563
+   },
+   {
+    "municipio": "Dois Lajeados",
+    "pct_vinifera": 8.026,
+    "rend_ibge": 15.125,
+    "rend_cad": 15.131,
+    "r_ibge_cadastro": 0.737
+   },
+   {
+    "municipio": "Farroupilha",
+    "pct_vinifera": 16.025,
+    "rend_ibge": 17.221,
+    "rend_cad": 18.588,
+    "r_ibge_cadastro": 0.741
+   },
+   {
+    "municipio": "Flores da Cunha",
+    "pct_vinifera": 4.512,
+    "rend_ibge": 20.182,
+    "rend_cad": 18.824,
+    "r_ibge_cadastro": -0.079
+   },
+   {
+    "municipio": "Garibaldi",
+    "pct_vinifera": 14.854,
+    "rend_ibge": 18.605,
+    "rend_cad": 19.232,
+    "r_ibge_cadastro": 0.808
+   },
+   {
+    "municipio": "Monte Alegre dos Campos",
+    "pct_vinifera": 2.158,
+    "rend_ibge": 15.125,
+    "rend_cad": 12.056,
+    "r_ibge_cadastro": 0.876
+   },
+   {
+    "municipio": "Monte Belo do Sul",
+    "pct_vinifera": 27.005,
+    "rend_ibge": 16.717,
+    "rend_cad": 18.617,
+    "r_ibge_cadastro": 0.799
+   },
+   {
+    "municipio": "Nova Pádua",
+    "pct_vinifera": 5.097,
+    "rend_ibge": 19.538,
+    "rend_cad": 19.889,
+    "r_ibge_cadastro": 0.274
+   },
+   {
+    "municipio": "Nova Roma do Sul",
+    "pct_vinifera": 8.493,
+    "rend_ibge": 22.312,
+    "rend_cad": 18.913,
+    "r_ibge_cadastro": 0.239
+   },
+   {
+    "municipio": "Sant'Ana do Livramento",
+    "pct_vinifera": 99.751,
+    "rend_ibge": 9.126,
+    "rend_cad": 6.101,
+    "r_ibge_cadastro": 0.624
+   },
+   {
+    "municipio": "Santa Tereza",
+    "pct_vinifera": 17.271,
+    "rend_ibge": 17.189,
+    "rend_cad": 18.96,
+    "r_ibge_cadastro": 0.207
+   },
+   {
+    "municipio": "São Marcos",
+    "pct_vinifera": 3.385,
+    "rend_ibge": 23.132,
+    "rend_cad": 18.277,
+    "r_ibge_cadastro": 0.627
+   },
+   {
+    "municipio": "Veranópolis",
+    "pct_vinifera": 18.692,
+    "rend_ibge": 16.76,
+    "rend_cad": 16.155,
+    "r_ibge_cadastro": 0.677
+   }
+  ]
+ },
+ "sisdevin": {
+  "anos": [
+   2009,
+   2010,
+   2011,
+   2012,
+   2013,
+   2014,
+   2015,
+   2016,
+   2017,
+   2018,
+   2019,
+   2022,
+   2023,
+   2024,
+   2025
+  ],
+  "r_uva_industrializada_mil_t_x_ibge_rs_mil_t": 0.9142939390064131,
+  "p_uva_industrializada_mil_t_x_ibge_rs_mil_t": 1.851994213742846e-06,
+  "r_uva_industrializada_mil_t_x_rend_prev": 0.665016927780047,
+  "p_uva_industrializada_mil_t_x_rend_prev": 0.006827099051587996,
+  "r_ibge_rs_mil_t_x_rend_prev": 0.5643469411604318,
+  "p_ibge_rs_mil_t_x_rend_prev": 0.028411545435484423,
+  "r_rend_obs_x_rend_prev": 0.511907131474763,
+  "p_rend_obs_x_rend_prev": 0.0510897585245055
+ },
+ "inmet": {
+  "r_mediana": 0.8794569343392667,
+  "horas_frio_metodo_r": 0.9595300217219134,
+  "horas_frio_metodo_vies": -24.142105263157895,
+  "horas_frio_metodo_n": 19
+ }
+}

@@ -33,3 +33,16 @@ def test_divisao_temporal_sem_sobreposicao():
     assert d.ano.min() == M.ANO_INICIO and d.cod_ibge.nunique() == 18
     Xtr, ytr, Xte, yte, _ = M.dividir(d, M.CONJUNTOS["completo"])
     assert d.loc[Xtr.index, "ano"].max() < M.ANO_INICIO_TESTE <= d.loc[Xte.index, "ano"].min()
+
+
+def test_fontes_complementares():
+    """As três conferências rodam e mantêm os resultados que o relatório cita."""
+    import pandas as pd
+    import fontes_complementares as F
+    d = M.preparar(pd.read_csv(F.PROC / "tabela_analitica.csv"))
+    m, rc = F.comparar_cadastro(d)
+    assert len(m) == 144 and rc["r_modelo_rend_cad"] > rc["r_modelo_rend_ibge"] + 0.2
+    _, rs = F.comparar_sisdevin(d, F.IBGE_RS)
+    assert rs["r_uva_industrializada_mil_t_x_ibge_rs_mil_t"] > 0.9
+    t, ri = F.comparar_inmet(d)
+    assert ri["r_mediana"] > 0.8 and ri["horas_frio_metodo_r"] > 0.9
