@@ -46,7 +46,7 @@ def coletar_cadastro() -> pd.DataFrame:
     alvo[_chave("Santana do Livramento")] = "Sant'Ana do Livramento"
     linhas = []
     for edicao in ("rs-2008-2012", "rs-2013-2015"):
-        txt = requests.get(URL_CADASTRO.format(edicao=edicao, arquivo="cultivaresMunicipioT.js"), timeout=60).text
+        txt = requests.get(URL_CADASTRO.format(edicao=edicao, arquivo="cultivaresMunicipioT.js"), timeout=60).content.decode("utf-8")
         for d in json.loads(txt[txt.index("["): txt.rindex("]") + 1]):
             m = alvo.get(_chave(d["nomemunicipio"]))
             if m:
@@ -54,9 +54,11 @@ def coletar_cadastro() -> pd.DataFrame:
                                "area": float(d["totarea"]), "prod": float(d["totproducao"])})
     t = pd.DataFrame(linhas).pivot_table(index=["municipio", "ano"], columns="classe", values=["area", "prod"],
                                          aggfunc="sum", fill_value=0)
+    print("classes:", sorted(t.columns.levels[1]), "| municípios:", t.index.get_level_values(0).nunique(), flush=True)
     out = pd.DataFrame({"area_ha": t["area"].sum(axis=1), "prod_t": t["prod"].sum(axis=1)})
     for c in "VAHO":
-        out[f"area_{c}"], out[f"prod_{c}"] = t[("area", c)], t[("prod", c)]
+        out[f"area_{c}"] = t[("area", c)] if ("area", c) in t.columns else 0.0
+        out[f"prod_{c}"] = t[("prod", c)] if ("prod", c) in t.columns else 0.0
     return out.reset_index()
 
 
