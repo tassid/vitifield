@@ -35,7 +35,7 @@ pub fn classify_night_cool(if_c: f64) -> &'static str {
     } else if if_c <= 14.0 {
         "Noites frias (12-14 C) — tipico de vinhos finos de altitude"
     } else if if_c <= 18.0 {
-        "Noites temperadas (14-18 C) — maturacao equilibrada"
+        "Noites temperadas (14-18 C) — maturação equilibrada"
     } else {
         "Noites quentes (> 18 C) — maior perda de acidez"
     }
@@ -137,7 +137,7 @@ pub fn compute_indices(
             "Alto",
             82,
             format!(
-                "Condicoes favoraveis (chuva {} mm e {}h umidas com T >=10 C): avaliar pulverizacao localizada nas parcelas de uva.",
+                "Condições favoráveis (chuva {} mm e {}h úmidas com T >=10 C): avaliar pulverização localizada nas parcelas de uva.",
                 total_rain, warm_wet_hours
             ),
         )
@@ -146,12 +146,12 @@ pub fn compute_indices(
             "Moderado",
             52,
             format!(
-                "Molhamento foliar moderado ({}h umidas >=10 C); manter monitoramento preventivo em areas de menor ventilacao.",
+                "Molhamento foliar moderado ({}h úmidas >=10 C); manter monitoramento preventivo em areas de menor ventilacao.",
                 warm_wet_hours
             ),
         )
     } else {
-        ("Baixo", 18, "Baixa pressao de mildio no periodo analisado.".to_string())
+        ("Baixo", 18, "Baixa pressao de míldio no período analisado.".to_string())
     };
 
     let mills_threshold: usize = if (16.0..=24.0).contains(&mean_wet_temp) {
@@ -166,7 +166,7 @@ pub fn compute_indices(
             "Alto",
             85,
             format!(
-                "Infeccao severa pela Tabela de Mills ({}h continuas de molhamento a {} C).",
+                "Infecção severa pela Tabela de Mills ({}h contínuas de molhamento a {} C).",
                 max_wet_streak, mean_wet_temp
             ),
         )
@@ -175,7 +175,7 @@ pub fn compute_indices(
             "Moderado",
             58,
             format!(
-                "Limiar de Mills atingido ({}h de molhamento a {} C): avaliar protecao em macieiras Gala e Fuji.",
+                "Limiar de Mills atingido ({}h de molhamento a {} C): avaliar proteção em macieiras Gala e Fuji.",
                 max_wet_streak, mean_wet_temp
             ),
         )
@@ -304,16 +304,16 @@ pub async fn fetch_live_meteo(
                 "crop_type": p.crop_type,
                 "required_hf_season": p.chilling_hours_req,
                 "observed_window_hf": hf,
-                "note": "Acumulado parcial da janela consultada; na dormencia importar serie completa via CSV da estacao.",
+                "note": "Acumulado parcial da janela consultada; na dormência importar serie completa via CSV da estação.",
             })
         })
         .collect();
 
     json!({
         "source": source,
-        "region_reference": "Campos de Cima da Serra — Vacaria, RS (modelo independente)",
+        "region_reference": "Campos de Cima da Serra, Vacaria (RS)",
         "coordinates": {"lat": lat, "lon": lon, "altitude_m": cfg.default_altitude_m},
-        "window": format!("{past_days} dias passados + {forecast_days} dias previsao"),
+        "window": format!("{past_days} dias passados + {forecast_days} dias previsão"),
         "live": live,
         "indices": indices,
         "cultivar_chilling_comparison": comp,
@@ -355,7 +355,7 @@ pub fn parse_station_csv(content: &str) -> Result<Value, String> {
     };
 
     let temp_idx = find_col(&["temp", "t_ar", "temperatura", "tmed", "t_c"])
-        .ok_or_else(|| "Coluna de temperatura nao encontrada (ex.: temperatura, temp, t_ar).".to_string())?;
+        .ok_or_else(|| "Coluna de temperatura não encontrada (ex.: temperatura, temp, t_ar).".to_string())?;
     let rh_idx = find_col(&["ur", "umid", "hum", "rh"]);
     let rain_idx = find_col(&["chuva", "precip", "rain", "pluv"]);
     let date_idx = find_col(&["data", "date", "time"]);
@@ -385,12 +385,12 @@ pub fn parse_station_csv(content: &str) -> Result<Value, String> {
     }
 
     if temps.is_empty() {
-        return Err("Nenhuma linha numerica valida encontrada no CSV.".to_string());
+        return Err("Nenhuma linha numerica válida encontrada no CSV.".to_string());
     }
 
     let indices = compute_indices(&temps, &rhs, &rains, None, None, Some(&times));
     Ok(json!({
-        "source": "CSV de estacao meteorologica importado (motor Rust)",
+        "source": "CSV de estação meteorologica importado (motor Rust)",
         "rows_parsed": temps.len(),
         "indices": indices,
     }))

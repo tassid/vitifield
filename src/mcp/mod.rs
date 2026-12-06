@@ -30,12 +30,12 @@ fn base_tools_schema() -> Value {
         "tools": [
             {
                 "name": "listar_parcelas",
-                "description": "Lista todas as parcelas de uva e maca cadastradas com NDVI, sanidade, horas de frio exigidas e estimativa 3D.",
+                "description": "Lista todas as parcelas de uva e maçã cadastradas com NDVI, sanidade, horas de frio exigidas e estimativa 3D.",
                 "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
             },
             {
                 "name": "consultar_clima_ao_vivo",
-                "description": "Consulta Open-Meteo ao vivo (Vacaria/RS ou coordenadas informadas) e calcula Horas de Frio <=7,2C, Utah, Indice de Frio Noturno, GDD, Geada, Mildio e Sarna.",
+                "description": "Consulta Open-Meteo ao vivo (Vacaria/RS ou coordenadas informadas) e calcula Horas de Frio <=7,2C, Utah, Índice de Frio Noturno, GDD, Geada, Míldio e Sarna.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -48,7 +48,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "analisar_csv_estacao",
-                "description": "Importa serie CSV de qualquer estacao meteorologica propria e retorna Horas de Frio, Frio Noturno, GDD, Geada, Mildio e Sarna.",
+                "description": "Importa serie CSV de qualquer estação meteorologica propria e retorna Horas de Frio, Frio Noturno, GDD, Geada, Míldio e Sarna.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {"csv_text": {"type": "string"}},
@@ -87,7 +87,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "gerar_prescricao_geojson",
-                "description": "Gera FeatureCollection GeoJSON RFC 7946 de taxa variavel (pulverizacao, irrigacao e colheita seletiva).",
+                "description": "Gera FeatureCollection GeoJSON RFC 7946 de taxa variavel (pulverização, irrigação e colheita seletiva).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {"parcel_id": {"type": "string", "default": "p3"}}
@@ -95,7 +95,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "registrar_leitura_iot",
-                "description": "Grava leitura de sensor IoT / estacao meteorologica no banco da plataforma e aciona motor automatico de alertas (geada, mildio, sarna, deficit hidrico).",
+                "description": "Grava leitura de sensor IoT / estação meteorologica no banco da plataforma e aciona motor automatico de alertas (geada, míldio, sarna, déficit hídrico).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -111,7 +111,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "listar_alertas_ativos",
-                "description": "Lista alertas agronomicos ativos (geada, mildio, sarna e deficit hidrico) disparados automaticamente pela telemetria IoT.",
+                "description": "Lista alertas agronomicos ativos (geada, míldio, sarna e déficit hídrico) disparados automaticamente pela telemetria IoT.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -121,7 +121,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "criar_parcela",
-                "description": "Cadastra uma nova parcela de uva ou maca na plataforma independente com geometria automatica.",
+                "description": "Cadastra uma nova parcela de uva ou maçã na plataforma independente com geometria automatica.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -148,7 +148,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "exportar_iot_csv",
-                "description": "Exporta serie historica de leituras das estacoes IoT ESP32 em formato CSV pronto para planilhas ou analise estatistica.",
+                "description": "Exporta serie historica de leituras das estações IoT ESP32 em formato CSV pronto para planilhas ou analise estatistica.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -159,7 +159,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "listar_manejo_campo",
-                "description": "Lista registros do Caderno de Campo Digital (pulverizacao, irrigacao, poda, colheita) com status automatico de periodo de carencia antes da colheita.",
+                "description": "Lista registros do Caderno de Campo Digital (pulverização, irrigação, poda, colheita) com status automatico de período de carência antes da colheita.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -170,7 +170,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "registrar_manejo_campo",
-                "description": "Registra operacao de campo no Caderno Digital com produto, dose/ha, custo e periodo de carencia (PHI em dias).",
+                "description": "Registra operação de campo no Caderno Digital com produto, dose/ha, custo e período de carência (PHI em dias).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -221,7 +221,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "analisar_geometria_espacial",
-                "description": "Analisa geometria GeoJSON (CAR/QGIS), KML 2.2 (Google Earth) ou WKT POLYGON e calcula area geodesica em hectares, perimetro em metros, centroide, bbox e deteccao de sobreposicao com parcelas cadastradas.",
+                "description": "Analisa geometria GeoJSON (CAR/QGIS), KML 2.2 (Google Earth) ou WKT POLYGON e calcula área geodesica em hectares, perimetro em metros, centroide, bbox e deteccao de sobreposicao com parcelas cadastradas.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -233,7 +233,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "localizar_parcela_gps",
-                "description": "Identifica em qual parcela o ponto GPS (latitude, longitude) esta contido via ray-casting ou retorna a parcela mais proxima e distancia Haversine em metros.",
+                "description": "Identifica em qual parcela o ponto GPS (latitude, longitude) esta contido via ray-casting ou retorna a parcela mais próxima e distancia Haversine em metros.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -245,7 +245,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "rastrear_frio_sazonal",
-                "description": "Consulta e calcula o rastreador sazonal de Horas de Frio (Maio-Setembro) via Open-Meteo Archive API + cache SQLite + fallback sintetico rotulado, retornando Weinberger <=7,2C, Utah Modificado, Modelo Dinamico (Chill Portions), quebra mensal e progresso de dormencia para Chardonnay (250 HF), Syrah (300 HF), Cabernet Sauvignon (350 HF), Gala (600 HF), Fuji (750 HF) e parcelas cadastradas.",
+                "description": "Consulta e calcula o rastreador sazonal de Horas de Frio (Maio-Setembro) via Open-Meteo Archive API + cache SQLite + fallback sintetico rotulado, retornando Weinberger <=7,2C, Utah Modificado, Modelo Dinamico (Chill Portions), quebra mensal e progresso de dormência para Chardonnay (250 HF), Syrah (300 HF), Cabernet Sauvignon (350 HF), Gala (600 HF), Fuji (750 HF) e parcelas cadastradas.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -260,7 +260,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "comparar_safras_frio",
-                "description": "Compara o acumulo de frio de inverno (Maio-Setembro) entre 2 a 5 safras (ex.: [2024, 2025]), destacando anomalias de inverno e percentual de cumprimento de dormencia em Gala e Fuji.",
+                "description": "Compara o acumulo de frio de inverno (Maio-Setembro) entre 2 a 5 safras (ex.: [2024, 2025]), destacando anomalias de inverno e percentual de cumprimento de dormência em Gala e Fuji.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -278,7 +278,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "listar_propriedades",
-                "description": "Lista propriedades rurais cadastradas (multi-propriedade) com municipio, UF, altitude, area total, contagem de parcelas e chaves IoT ativas; informe property_id para detalhar parcelas vinculadas.",
+                "description": "Lista propriedades rurais cadastradas (multi-propriedade) com municipio, UF, altitude, área total, contagem de parcelas e chaves IoT ativas; informe property_id para detalhar parcelas vinculadas.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -288,7 +288,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "gerenciar_chaves_iot",
-                "description": "Gerencia chaves IoT por estacao de campo com hash SHA-256 em SQLite (action: 'list', 'create' ou 'revoke'). Em 'create', retorna a chave plana apenas uma vez.",
+                "description": "Gerencia chaves IoT por estação de campo com hash SHA-256 em SQLite (action: 'list', 'create' ou 'revoke'). Em 'create', retorna a chave plana apenas uma vez.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -305,7 +305,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "consultar_trilha_auditoria",
-                "description": "Consulta a trilha de auditoria imutavel (cadeia SHA-256) das operacoes de escrita autenticadas, verificando integridade (chain_valid) e permitindo filtrar por ator, acao ou tipo de recurso.",
+                "description": "Consulta a trilha de auditoria imutavel (cadeia SHA-256) das operações de escrita autenticadas, verificando integridade (chain_valid) e permitindo filtrar por ator, ação ou tipo de recurso.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -341,7 +341,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "consultar_janelas_pulverizacao",
-                "description": "Consulta previsao horaria de 72h (Open-Meteo ao vivo ou modo offline) e classifica cada hora em verde (vento < 10 km/h, UR > 55%, T < 28 C, Delta-T <= 8 C), amarela (cautela) ou vermelha (proibida/deriva), retornando os melhores blocos continuos e bico recomendado.",
+                "description": "Consulta previsão horaria de 72h (Open-Meteo ao vivo ou modo offline) e classifica cada hora em verde (vento < 10 km/h, UR > 55%, T < 28 C, Delta-T <= 8 C), amarela (cautela) ou vermelha (proibida/deriva), retornando os melhores blocos continuos e bico recomendado.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -356,7 +356,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "planejar_calda_pulverizacao",
-                "description": "Calcula plano agronomico completo de calda (VRA por subzonas 2x2, TRV ou uniforme), numero de tanques cheios e tanque parcial final, dosagem por tanque (per_ha, per_100l, pct_vv), ordem fisico-quimica de mistura WALES/ABNT, tempo operacional, carencia PHI e cruzamento com janelas antideriva 72h.",
+                "description": "Calcula plano agronomico completo de calda (VRA por subzonas 2x2, TRV ou uniforme), numero de tanques cheios e tanque parcial final, dosagem por tanque (per_ha, per_100l, pct_vv), ordem fisico-quimica de mistura WALES/ABNT, tempo operacional, carência PHI e cruzamento com janelas antideriva 72h.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -411,7 +411,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "auditar_seguranca_sistema",
-                "description": "Executa auditoria completa de seguranca e prontidao de producao v6.0 (segredos JWT/IoT, integridade SQLite WAL/FK, cadeia SHA-256 de auditoria, RBAC, cabecalhos HTTP, paridade PostGIS e modelo ONNX).",
+                "description": "Executa auditoria completa de seguranca e prontidao de produção v6.0 (segredos JWT/IoT, integridade SQLite WAL/FK, cadeia SHA-256 de auditoria, RBAC, cabecalhos HTTP, paridade PostGIS e modelo ONNX).",
                 "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
             },
             {
@@ -432,7 +432,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "diagnosticar_motor_onnx",
-                "description": "Diagnostica o motor neural ONNX Runtime (crate ort + CoreML Apple Silicon), valida o cabecalho protobuf do arquivo .onnx em disco e opcionalmente executa auto-teste do decodificador YOLOv8 [1,5,8400] (reversao letterbox + NMS IoU).",
+                "description": "Diagnostica o motor neural ONNX Runtime (crate ort + CoreML Apple Silicon), válida o cabecalho protobuf do arquivo .onnx em disco e opcionalmente executa auto-teste do decodificador YOLOv8 [1,5,8400] (reversao letterbox + NMS IoU).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -445,7 +445,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "analisar_produtividade_e_severidade_visao",
-                "description": "Converte deteccoes de visao computacional (imagem sintetica da parcela ou contagens informadas) em estimativa agronomica de produtividade (cachos ou frutos/planta, kg/planta e t/ha calibrado por cultivar) e severidade foliar na escala Horsfall-Barratt (graus 1 a 12), com opcao de persistir no historico.",
+                "description": "Converte deteccoes de visao computacional (imagem sintetica da parcela ou contagens informadas) em estimativa agronomica de produtividade (cachos ou frutos/planta, kg/planta e t/ha calibrado por cultivar) e severidade foliar na escala Horsfall-Barratt (graus 1 a 12), com opcao de persistir no histórico.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -464,7 +464,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "historico_comparativo_visao",
-                "description": "Consulta o historico temporal de inspecoes de visao computacional por parcela ou propriedade, retornando tendencias de produtividade estimada (t/ha), evolucao na escala Horsfall-Barratt (1-12), sparklines e ranking comparativo entre talhoes.",
+                "description": "Consulta o histórico temporal de inspecoes de visao computacional por parcela ou propriedade, retornando tendencias de produtividade estimada (t/ha), evolucao na escala Horsfall-Barratt (1-12), sparklines e ranking comparativo entre talhoes.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -507,7 +507,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "prever_risco_doencas_ml",
-                "description": "Executa o classificador probabilistico ML em Rust puro (Regressao Logistica L2 via IRLS + Calibracao Platt out-of-fold) para estimar risco 72h de Mildio da Videira, Sarna da Macieira e Deficit Hidrico, com explicabilidade aditiva por variavel (log-odds e pontos percentuais) para uma parcela ou toda a fazenda.",
+                "description": "Executa o classificador probabilistico ML em Rust puro (Regressao Logistica L2 via IRLS + Calibracao Platt out-of-fold) para estimar risco 72h de Míldio da Videira, Sarna da Macieira e Déficit Hídrico, com explicabilidade aditiva por variavel (log-odds e pontos percentuais) para uma parcela ou toda a fazenda.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -525,7 +525,7 @@ fn base_tools_schema() -> Value {
             },
             {
                 "name": "treinar_modelo_doencas_ml",
-                "description": "Treina e valida via validacao cruzada estratificada K-fold os 3 classificadores probabilisticos de doencas foliares e estresse 72h (Mildio, Sarna e Deficit Hidrico) usando Regressao Logistica L2 + Calibracao Platt, retornando Precision, Recall, F1, ROC-AUC, PR-AUC, Brier Score, matriz de confusao e importancia de variaveis.",
+                "description": "Treina e válida via validacao cruzada estratificada K-fold os 3 classificadores probabilisticos de doencas foliares e estresse 72h (Míldio, Sarna e Déficit Hídrico) usando Regressao Logistica L2 + Calibracao Platt, retornando Precision, Recall, F1, ROC-AUC, PR-AUC, Brier Score, matriz de confusao e importancia de variaveis.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -610,7 +610,7 @@ pub async fn handle_rpc(
             jsonrpc: "2.0".into(),
             id,
             result: None,
-            error: Some(json!({"code": -32601, "message": format!("Metodo MCP nao suportado: {other}")})),
+            error: Some(json!({"code": -32601, "message": format!("Metodo MCP não suportado: {other}")})),
         }),
     }
 }
@@ -639,7 +639,7 @@ pub(crate) async fn execute_tool(
             let csv_text = args
                 .get("csv_text")
                 .and_then(|v| v.as_str())
-                .ok_or_else(|| "Parametro obrigatorio 'csv_text' ausente.".to_string())?;
+                .ok_or_else(|| "Parametro obrigatório 'csv_text' ausente.".to_string())?;
             meteo::parse_station_csv(csv_text)
         }
         "buscar_cenas_sentinel2" => {
@@ -648,14 +648,14 @@ pub(crate) async fn execute_tool(
             let cloud = args.get("max_cloud").and_then(|v| v.as_f64()).unwrap_or(25.0);
             let p = db
                 .get_parcel(pid)?
-                .ok_or_else(|| format!("Parcela '{pid}' nao encontrada."))?;
+                .ok_or_else(|| format!("Parcela '{pid}' não encontrada."))?;
             Ok(satellite::search_sentinel2_scenes(http, cfg, &p, days, cloud).await)
         }
         "gerar_script_gee" => {
             let pid = args.get("parcel_id").and_then(|v| v.as_str()).unwrap_or("p1");
             let p = db
                 .get_parcel(pid)?
-                .ok_or_else(|| format!("Parcela '{pid}' nao encontrada."))?;
+                .ok_or_else(|| format!("Parcela '{pid}' não encontrada."))?;
             Ok(json!({"parcel_id": pid, "gee_script": satellite::generate_gee_script(&p)}))
         }
         "otimizar_operacoes_vitigeoss" => {
@@ -667,7 +667,7 @@ pub(crate) async fn execute_tool(
             let pid = args.get("parcel_id").and_then(|v| v.as_str()).unwrap_or("p3");
             let p = db
                 .get_parcel(pid)?
-                .ok_or_else(|| format!("Parcela '{pid}' nao encontrada."))?;
+                .ok_or_else(|| format!("Parcela '{pid}' não encontrada."))?;
             Ok(prescription::build_variable_rate_geojson(&p))
         }
         "registrar_leitura_iot" => {
@@ -675,7 +675,7 @@ pub(crate) async fn execute_tool(
                 .map_err(|e| format!("Parametros IoT invalidos: {e}"))?;
             let parcel = db
                 .get_parcel(&input.parcel_id)?
-                .ok_or_else(|| format!("Parcela '{}' nao encontrada.", input.parcel_id))?;
+                .ok_or_else(|| format!("Parcela '{}' não encontrada.", input.parcel_id))?;
             let saved = db.insert_iot(&input)?;
             let triggered = alerts::evaluate_iot_and_create_alerts(db, http, cfg, &parcel, &input).await;
             Ok(json!({
@@ -698,7 +698,7 @@ pub(crate) async fn execute_tool(
             let pid = args.get("parcel_id").and_then(|v| v.as_str()).unwrap_or("p1");
             let p = db
                 .get_parcel(pid)?
-                .ok_or_else(|| format!("Parcela '{pid}' nao encontrada."))?;
+                .ok_or_else(|| format!("Parcela '{pid}' não encontrada."))?;
             let readings = db.list_iot_filtered(Some(pid), 20)?;
             let active_alerts = db.list_alerts(true)?;
             let html = report::render_parcel_report_html(&p, &readings, &active_alerts);
@@ -732,7 +732,7 @@ pub(crate) async fn execute_tool(
             let input: FieldLogIn = serde_json::from_value(args.clone())
                 .map_err(|e| format!("Parametros de manejo invalidos: {e}"))?;
             if db.get_parcel(&input.parcel_id)?.is_none() {
-                return Err(format!("Parcela '{}' nao encontrada.", input.parcel_id));
+                return Err(format!("Parcela '{}' não encontrada.", input.parcel_id));
             }
             let saved = db.insert_field_log(&input, "agente_mcp@vitifield.local")?;
             Ok(serde_json::to_value(saved).map_err(|e| e.to_string())?)
@@ -745,14 +745,14 @@ pub(crate) async fn execute_tool(
         }
         "decodificar_uplink_lorawan" => {
             let mut uplink: lorawan::LoRaWanUplink = serde_json::from_value(args.clone())
-                .map_err(|e| format!("Uplink LoRaWAN invalido: {e}"))?;
+                .map_err(|e| format!("Uplink LoRaWAN inválido: {e}"))?;
             if uplink.frm_payload.is_none() && uplink.decoded_payload.is_none() && uplink.uplink_message.is_none() {
                 uplink.frm_payload = Some(lorawan::encode_compact_10b(-0.65, 95.5, 20.5, 8.5, 11.25));
             }
             let packet = lorawan::decode_lorawan_uplink(&uplink)?;
             let parcel = db
                 .get_parcel(&packet.reading.parcel_id)?
-                .ok_or_else(|| format!("Parcela '{}' nao encontrada.", packet.reading.parcel_id))?;
+                .ok_or_else(|| format!("Parcela '{}' não encontrada.", packet.reading.parcel_id))?;
             let saved = db.insert_iot(&packet.reading)?;
             let triggered = alerts::evaluate_iot_and_create_alerts(db, http, cfg, &parcel, &packet.reading).await;
             Ok(json!({
@@ -820,7 +820,7 @@ pub(crate) async fn execute_tool(
             if let Some(pid) = args.get("property_id").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()) {
                 let prop = db
                     .get_property(pid.trim())?
-                    .ok_or_else(|| format!("Propriedade '{pid}' nao encontrada."))?;
+                    .ok_or_else(|| format!("Propriedade '{pid}' não encontrada."))?;
                 let parcels = db.list_parcels_by_property(Some(pid.trim()))?;
                 Ok(json!({
                     "property": prop,
@@ -850,7 +850,7 @@ pub(crate) async fn execute_tool(
                         station_id: args
                             .get("station_id")
                             .and_then(|v| v.as_str())
-                            .ok_or("Parametro obrigatorio 'station_id' ausente para action='create'.")?
+                            .ok_or("Parametro obrigatório 'station_id' ausente para action='create'.")?
                             .to_string(),
                         property_id: args
                             .get("property_id")
@@ -867,11 +867,11 @@ pub(crate) async fn execute_tool(
                     };
                     governance::validate_api_key_create(&input)?;
                     if db.get_property(input.property_id.trim())?.is_none() {
-                        return Err(format!("Propriedade '{}' nao encontrada.", input.property_id));
+                        return Err(format!("Propriedade '{}' não encontrada.", input.property_id));
                     }
                     if let Some(ref pid) = input.parcel_id {
                         if !pid.trim().is_empty() && db.get_parcel(pid.trim())?.is_none() {
-                            return Err(format!("Parcela '{pid}' nao encontrada."));
+                            return Err(format!("Parcela '{pid}' não encontrada."));
                         }
                     }
                     let (raw_key, key_prefix, key_hash) =
@@ -900,7 +900,7 @@ pub(crate) async fn execute_tool(
                         &saved.id.to_string(),
                         201,
                         "mcp",
-                        &format!("Chave IoT SHA-256 criada via MCP para estacao '{}'", saved.station_id),
+                        &format!("Chave IoT SHA-256 criada via MCP para estação '{}'", saved.station_id),
                         json!({"station_id": saved.station_id, "key_prefix": saved.key_prefix}),
                     );
                     let out = IoTApiKeyCreatedOut {
@@ -914,10 +914,10 @@ pub(crate) async fn execute_tool(
                     let key_id = args
                         .get("key_id")
                         .and_then(|v| v.as_i64())
-                        .ok_or("Parametro obrigatorio 'key_id' ausente para action='revoke'.")?;
+                        .ok_or("Parametro obrigatório 'key_id' ausente para action='revoke'.")?;
                     let revoked = db
                         .revoke_api_key(key_id, "agente_mcp@vitifield.local")?
-                        .ok_or_else(|| format!("Chave IoT #{key_id} nao encontrada."))?;
+                        .ok_or_else(|| format!("Chave IoT #{key_id} não encontrada."))?;
                     let _ = db.insert_audit_log(
                         "agente_mcp@vitifield.local",
                         "admin",
@@ -997,11 +997,11 @@ pub(crate) async fn execute_tool(
         }
         "consultar_janelas_pulverizacao" => {
             let query: spray::SprayWindowQuery = serde_json::from_value(args.clone())
-                .map_err(|e| format!("Parametros de janela de pulverizacao invalidos: {e}"))?;
+                .map_err(|e| format!("Parametros de janela de pulverização invalidos: {e}"))?;
             let parcel = if let Some(ref pid) = query.parcel_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
                 Some(
                     db.get_parcel(pid)?
-                        .ok_or_else(|| format!("Parcela '{pid}' nao encontrada."))?,
+                        .ok_or_else(|| format!("Parcela '{pid}' não encontrada."))?,
                 )
             } else {
                 None
@@ -1015,7 +1015,7 @@ pub(crate) async fn execute_tool(
             let parcel = if let Some(ref pid) = req.parcel_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
                 Some(
                     db.get_parcel(pid)?
-                        .ok_or_else(|| format!("Parcela '{pid}' nao encontrada."))?,
+                        .ok_or_else(|| format!("Parcela '{pid}' não encontrada."))?,
                 )
             } else if req.custom_area_ha.is_none() {
                 db.get_parcel("p1")?
@@ -1060,7 +1060,7 @@ pub(crate) async fn execute_tool(
                 let target_pid = parcel_filter.unwrap_or("p1");
                 let parcel = db
                     .get_parcel(target_pid)?
-                    .ok_or_else(|| format!("Parcela '{target_pid}' nao encontrada."))?;
+                    .ok_or_else(|| format!("Parcela '{target_pid}' não encontrada."))?;
                 Some(edge::build_provision_bundle(
                     &parcel,
                     "",
@@ -1141,7 +1141,7 @@ pub(crate) async fn execute_tool(
                 .unwrap_or("p2");
             let parcel = db
                 .get_parcel(parcel_id)?
-                .ok_or_else(|| format!("Parcela '{parcel_id}' nao encontrada."))?;
+                .ok_or_else(|| format!("Parcela '{parcel_id}' não encontrada."))?;
             let overrides = vision_analytics::VisionCalibrationOverrides {
                 plants_in_frame: args.get("plants_in_frame").and_then(|v| v.as_f64()),
                 occlusion_factor: args.get("occlusion_factor").and_then(|v| v.as_f64()),
@@ -1252,12 +1252,12 @@ pub(crate) async fn execute_tool(
 
             if let Some(ref pid) = parcel_filter {
                 if db.get_parcel(pid)?.is_none() {
-                    return Err(format!("Parcela '{pid}' nao encontrada."));
+                    return Err(format!("Parcela '{pid}' não encontrada."));
                 }
             }
             if let Some(ref prop_id) = property_filter {
                 if db.get_property(prop_id)?.is_none() {
-                    return Err(format!("Propriedade '{prop_id}' nao encontrada."));
+                    return Err(format!("Propriedade '{prop_id}' não encontrada."));
                 }
             }
 
@@ -1314,7 +1314,7 @@ pub(crate) async fn execute_tool(
             if let Some(ref pid) = overrides.parcel_id {
                 let parcel = db
                     .get_parcel(pid)?
-                    .ok_or_else(|| format!("Parcela '{pid}' nao encontrada."))?;
+                    .ok_or_else(|| format!("Parcela '{pid}' não encontrada."))?;
                 let latest_vis = db
                     .list_vision_logs_filtered(Some(pid), 1)
                     .ok()
@@ -1449,7 +1449,7 @@ pub(crate) async fn execute_tool(
             if let Some(ref pid) = overrides.parcel_id {
                 let parcel = db
                     .get_parcel(pid)?
-                    .ok_or_else(|| format!("Parcela '{pid}' nao encontrada."))?;
+                    .ok_or_else(|| format!("Parcela '{pid}' não encontrada."))?;
                 let latest_vis = db
                     .list_vision_logs_filtered(Some(pid), 1)
                     .ok()

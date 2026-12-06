@@ -234,7 +234,7 @@ impl PostgisAdapter {
                     applied_versions: Vec::new(),
                     error_kind: Some("timeout".to_string()),
                     detail: format!(
-                        "Timeout apos {} ms aguardando handshake PostgreSQL.",
+                        "Timeout após {} ms aguardando handshake PostgreSQL.",
                         wait.as_millis()
                     ),
                 });
@@ -302,7 +302,7 @@ impl PostgisAdapter {
                     migration_table_present: false,
                     applied_versions: Vec::new(),
                     error_kind: Some("query_error".to_string()),
-                    detail: format!("Conexao aberta, mas consulta de versao falhou: {e}"),
+                    detail: format!("Conexão aberta, mas consulta de versao falhou: {e}"),
                 });
             }
             Err(_) => {
@@ -372,7 +372,7 @@ impl PostgisAdapter {
             )
         } else {
             format!(
-                "PostgreSQL conectado ({} tabela(s) em public), mas extensao PostGIS ainda nao esta instalada; execute postgis.sql para criar CREATE EXTENSION postgis.",
+                "PostgreSQL conectado ({} tabela(s) em public), mas extensao PostGIS ainda não esta instalada; execute postgis.sql para criar CREATE EXTENSION postgis.",
                 tables_present.len()
             )
         };
@@ -462,7 +462,7 @@ impl PostgisAdapter {
         let (client, connection) = match timeout(wait, tokio_postgres::connect(dsn, NoTls)).await {
             Err(_) => {
                 return Err(MigrationError::UpstreamUnavailable(format!(
-                    "Timeout apos {} ms conectando ao PostGIS ({}) para aplicar migracoes.",
+                    "Timeout após {} ms conectando ao PostGIS ({}) para aplicar migracoes.",
                     wait.as_millis(),
                     parsed.sanitized_url
                 )));
@@ -613,7 +613,7 @@ fn classify_pg_error(msg: &str) -> (String, String) {
     if low.contains("refused") || low.contains("10061") {
         (
             "connection_refused".to_string(),
-            format!("Conexao TCP recusada pelo servidor PostgreSQL: {msg}"),
+            format!("Conexão TCP recusada pelo servidor PostgreSQL: {msg}"),
         )
     } else if low.contains("timed out") || low.contains("timeout") {
         (
@@ -623,7 +623,7 @@ fn classify_pg_error(msg: &str) -> (String, String) {
     } else if low.contains("password") || low.contains("authentication") || low.contains("28p01") {
         (
             "auth_failed".to_string(),
-            format!("Falha de autenticacao no PostgreSQL (usuario/senha): {msg}"),
+            format!("Falha de autenticação no PostgreSQL (usuário/senha): {msg}"),
         )
     } else if low.contains("ssl") || low.contains("tls") {
         (
@@ -637,7 +637,7 @@ fn classify_pg_error(msg: &str) -> (String, String) {
     {
         (
             "dns_error".to_string(),
-            format!("Host PostgreSQL nao resolvido via DNS: {msg}"),
+            format!("Host PostgreSQL não resolvido via DNS: {msg}"),
         )
     } else {
         ("connection_error".to_string(), msg.to_string())
@@ -653,7 +653,7 @@ pub fn parse_and_sanitize_dsn(raw: &str) -> Result<ParsedPostgresDsn, String> {
         ("postgresql", r)
     } else {
         return Err(
-            "DSN invalida: utilize o formato 'postgres://usuario:senha@host:5432/banco' ou 'postgresql://...'."
+            "DSN inválida: utilize o formato 'postgres://usuário:senha@host:5432/banco' ou 'postgresql://...'."
                 .to_string(),
         );
     };
@@ -678,31 +678,31 @@ pub fn parse_and_sanitize_dsn(raw: &str) -> Result<ParsedPostgresDsn, String> {
     };
 
     if hostport.trim().is_empty() {
-        return Err("DSN invalida: host do servidor PostgreSQL ausente.".to_string());
+        return Err("DSN inválida: host do servidor PostgreSQL ausente.".to_string());
     }
 
     let (host, port) = if let Some(stripped) = hostport.strip_prefix('[') {
         // IPv6 literal: [::1]:5432
         let (ipv6, after) = stripped
             .split_once(']')
-            .ok_or_else(|| "DSN invalida: endereco IPv6 sem fechamento ']'.".to_string())?;
+            .ok_or_else(|| "DSN inválida: endereco IPv6 sem fechamento ']'.".to_string())?;
         let p = if let Some(p_str) = after.strip_prefix(':') {
             p_str
                 .parse::<u16>()
-                .map_err(|_| format!("Porta PostgreSQL invalida: '{p_str}'."))?
+                .map_err(|_| format!("Porta PostgreSQL inválida: '{p_str}'."))?
         } else if after.is_empty() {
             5432
         } else {
-            return Err("DSN invalida apos endereco IPv6.".to_string());
+            return Err("DSN inválida após endereco IPv6.".to_string());
         };
         (format!("[{ipv6}]"), p)
     } else if let Some((h, p_str)) = hostport.rsplit_once(':') {
         if h.trim().is_empty() {
-            return Err("DSN invalida: host vazio antes da porta.".to_string());
+            return Err("DSN inválida: host vazio antes da porta.".to_string());
         }
         let p = p_str
             .parse::<u16>()
-            .map_err(|_| format!("Porta PostgreSQL invalida: '{p_str}'."))?;
+            .map_err(|_| format!("Porta PostgreSQL inválida: '{p_str}'."))?;
         (h.trim().to_string(), p)
     } else {
         (hostport.trim().to_string(), 5432)
@@ -946,7 +946,7 @@ mod tests {
         let p = parse_and_sanitize_dsn(
             "postgres://vitifield:segredo_super_123@db.internal:5433/vitifield_prod?sslmode=disable",
         )
-        .expect("DSN valida deve fazer parse");
+        .expect("DSN válida deve fazer parse");
         assert_eq!(p.host, "db.internal");
         assert_eq!(p.port, 5433);
         assert_eq!(p.database, "vitifield_prod");

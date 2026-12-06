@@ -52,10 +52,10 @@ impl OnnxDecodeConfig {
         let conf = conf_override.unwrap_or(cfg.onnx_conf_threshold);
         let iou = iou_override.unwrap_or(cfg.onnx_iou_threshold);
         if !conf.is_finite() || !(0.01..=0.99).contains(&conf) {
-            return Err("Parametro 'conf' invalido: use um valor entre 0.01 e 0.99.".to_string());
+            return Err("Parametro 'conf' inválido: use um valor entre 0.01 e 0.99.".to_string());
         }
         if !iou.is_finite() || !(0.05..=0.95).contains(&iou) {
-            return Err("Parametro 'iou' invalido: use um valor entre 0.05 e 0.95.".to_string());
+            return Err("Parametro 'iou' inválido: use um valor entre 0.05 e 0.95.".to_string());
         }
         Ok(Self {
             conf_threshold: conf,
@@ -335,7 +335,7 @@ pub fn decode_yolov8_tensor(
         [a, c] => (1usize, *a, *c),
         _ => {
             return Err(format!(
-                "Formato de tensor YOLOv8 invalido: esperado [1, 4+C, N] ou [1, N, 4+C], recebido {:?}.",
+                "Formato de tensor YOLOv8 inválido: esperado [1, 4+C, N] ou [1, N, 4+C], recebido {:?}.",
                 shape
             ));
         }
@@ -343,7 +343,7 @@ pub fn decode_yolov8_tensor(
 
     if batch != 1 {
         return Err(format!(
-            "Batch size {batch} nao suportado no decodificador em tempo real (esperado batch=1)."
+            "Batch size {batch} não suportado no decodificador em tempo real (esperado batch=1)."
         ));
     }
     let expected_len = batch
@@ -367,7 +367,7 @@ pub fn decode_yolov8_tensor(
         (d2, d1, true)
     } else {
         return Err(format!(
-            "Dimensoes insuficientes para tensor YOLOv8 {:?}: necessario ao menos 5 canais (cx,cy,w,h,conf) e >=1 ancora.",
+            "Dimensoes insuficientes para tensor YOLOv8 {:?}: necessário ao menos 5 canais (cx,cy,w,h,conf) e >=1 ancora.",
             shape
         ));
     };
@@ -537,7 +537,7 @@ pub fn build_synthetic_yolov8_tensor(
         }
         if b.class_id >= num_classes {
             return Err(format!(
-                "class_id {} invalido para num_classes={num_classes}.",
+                "class_id {} inválido para num_classes={num_classes}.",
                 b.class_id
             ));
         }
@@ -670,7 +670,7 @@ pub fn inspect_onnx_file(path: &Path) -> OnnxFileInspection {
                 model_version: None,
                 has_graph: false,
                 validation_note: format!(
-                    "Modelo ONNX nao encontrado em '{}'. Operando em fallback nativo Rust.",
+                    "Modelo ONNX não encontrado em '{}'. Operando em fallback nativo Rust.",
                     path.display()
                 ),
             };
@@ -785,14 +785,14 @@ pub fn inspect_onnx_file(path: &Path) -> OnnxFileInspection {
 
     let validation_note = if header_valid {
         format!(
-            "Protobuf ONNX valido (IR v{}, produtor '{}', {} bytes).",
+            "Protobuf ONNX válido (IR v{}, produtor '{}', {} bytes).",
             ir_version.unwrap_or(0),
             producer_name.as_deref().unwrap_or("desconhecido"),
             size_bytes
         )
     } else {
         format!(
-            "Arquivo '{}' nao passou na validacao protobuf onnx.ModelProto (parse_ok={}, ir={:?}, has_graph={}).",
+            "Arquivo '{}' não passou na validacao protobuf onnx.ModelProto (parse_ok={}, ir={:?}, has_graph={}).",
             path.display(),
             parse_ok,
             ir_version,
@@ -883,7 +883,7 @@ static ORT_SESSION_CACHE: OnceLock<Mutex<Option<CachedOrtSession>>> = OnceLock::
 fn ensure_ort_env(cfg: &AppConfig) -> Result<ort::environment::Environment, String> {
     let res = ORT_ENV_INIT.get_or_init(|| {
         let dylib = resolve_ort_dylib_path(cfg).ok_or_else(|| {
-            "Biblioteca dinamica ONNX Runtime nao encontrada. Defina ORT_DYLIB_PATH (ex.: /opt/homebrew/lib/libonnxruntime.dylib ou onnxruntime.dll).".to_string()
+            "Biblioteca dinamica ONNX Runtime não encontrada. Defina ORT_DYLIB_PATH (ex.: /opt/homebrew/lib/libonnxruntime.dylib ou onnxruntime.dll).".to_string()
         })?;
         let builder = ort::init_from(&dylib)
             .map_err(|e| format!("Falha ao carregar ONNX Runtime de '{}': {e}", dylib.display()))?;
@@ -932,7 +932,7 @@ fn build_ort_session(
             Ok(session) => return Ok((session, "CoreMLExecutionProvider+CPU".to_string())),
             Err(err) => {
                 tracing::warn!(
-                    "CoreML EP indisponivel para '{}', tentando CPUExecutionProvider: {}",
+                    "CoreML EP indisponível para '{}', tentando CPUExecutionProvider: {}",
                     model_path.display(),
                     err
                 );
@@ -966,7 +966,7 @@ fn run_ort_inference_on_tensor(
     let cache_mutex = ORT_SESSION_CACHE.get_or_init(|| Mutex::new(None));
     let mut guard = cache_mutex
         .lock()
-        .map_err(|_| "Lock da sessao ONNX Runtime envenenado.".to_string())?;
+        .map_err(|_| "Lock da sessão ONNX Runtime envenenado.".to_string())?;
 
     let needs_reload = match guard.as_ref() {
         Some(cached) => {
@@ -990,7 +990,7 @@ fn run_ort_inference_on_tensor(
 
     let cached = guard
         .as_mut()
-        .ok_or_else(|| "Sessao ONNX Runtime nao inicializada.".to_string())?;
+        .ok_or_else(|| "Sessão ONNX Runtime não inicializada.".to_string())?;
 
     let input_tensor = Tensor::from_array(([1usize, 3, input_size, input_size], tensor_chw))
         .map_err(|e| format!("Falha ao montar tensor ORT [1,3,{input_size},{input_size}]: {e}"))?;
@@ -1003,7 +1003,7 @@ fn run_ort_inference_on_tensor(
     let inference_ms = ((t_inf.elapsed().as_secs_f64() * 1000.0) * 100.0).round() / 100.0;
 
     if outputs.len() == 0 {
-        return Err("Modelo ONNX nao retornou nenhum tensor de saida.".to_string());
+        return Err("Modelo ONNX não retornou nenhum tensor de saida.".to_string());
     }
     let (out_shape, out_slice) = outputs[0]
         .try_extract_tensor::<f32>()
@@ -1062,7 +1062,7 @@ pub fn probe_onnx_runtime_status(cfg: &AppConfig) -> OnnxRuntimeStatus {
     } else if dylib_resolved.is_none() {
         (
             false,
-            Some("Biblioteca dinamica ONNX Runtime nao encontrada (defina ORT_DYLIB_PATH); fallback nativo Rust ativo.".to_string()),
+            Some("Biblioteca dinamica ONNX Runtime não encontrada (defina ORT_DYLIB_PATH); fallback nativo Rust ativo.".to_string()),
             "rust_native_image_cc_fallback".to_string(),
         )
     } else {
@@ -1084,7 +1084,7 @@ pub fn probe_onnx_runtime_status(cfg: &AppConfig) -> OnnxRuntimeStatus {
         {
             (
                 false,
-                Some("Feature onnx nao habilitada.".to_string()),
+                Some("Feature onnx não habilitada.".to_string()),
                 "rust_native_image_cc_fallback".to_string(),
             )
         }
@@ -1286,7 +1286,7 @@ pub fn analyze_with_onnx_or_fallback(
             json!({
                 "used": false,
                 "fallback_used": true,
-                "fallback_reason": onnx_runtime_error.unwrap_or_else(|| "Modelo ONNX nao ativo; fallback deterministico Rust.".to_string()),
+                "fallback_reason": onnx_runtime_error.unwrap_or_else(|| "Modelo ONNX não ativo; fallback deterministico Rust.".to_string()),
                 "execution_provider": "rust_native_image_cc_fallback",
                 "compiled_with_onnx_feature": status.compiled_with_onnx_feature,
                 "compiled_with_coreml_feature": status.compiled_with_coreml_feature,

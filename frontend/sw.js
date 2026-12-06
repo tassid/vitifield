@@ -7,8 +7,8 @@
 
 "use strict";
 
-const STATIC_CACHE = "vitifield-shell-v7.0";
-const DATA_CACHE = "vitifield-data-v7.0";
+const STATIC_CACHE = "vitifield-shell-v7.4";
+const DATA_CACHE = "vitifield-data-v7.4";
 const STATIC_ASSETS = [
   "/",
   "/index.html",

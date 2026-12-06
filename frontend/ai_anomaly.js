@@ -12,6 +12,7 @@
   const ano = { report: null, loaded: false, busy: false };
 
   const SEV_CLASS = { critica: "lab-sev-crit", alta: "lab-sev-high", media: "lab-sev-med", baixa: "lab-sev-low" };
+  const SEV_TXT = { critica: "crítica", alta: "alta", media: "média", baixa: "baixa" };
   const LABEL_TXT = { confiavel: "Confiável", atencao: "Atenção", nao_confiavel: "Não confiável" };
 
   function core() {
@@ -37,7 +38,7 @@
       <circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--border)" stroke-width="6"/>
       <circle cx="32" cy="32" r="${r}" fill="none" stroke="${scoreColor(score)}" stroke-width="6" stroke-linecap="round"
         stroke-dasharray="${(circ * frac).toFixed(2)} ${circ.toFixed(2)}" transform="rotate(-90 32 32)"/>
-      <text x="32" y="37" text-anchor="middle" font-size="15" font-family="JetBrains Mono, monospace" fill="var(--text)">${num(score, 0)}</text>
+      <text x="32" y="37" text-anchor="middle" font-size="15" font-family="IBM Plex Mono, monospace" fill="var(--text)">${num(score, 0)}</text>
     </svg>`;
   }
 
@@ -84,8 +85,8 @@
     if (tag) {
       const last = rep.last_scan;
       tag.textContent = last
-        ? `última varredura #${last.id} · ${c.formatIsoDateShort(last.created_at)} · ${num(rep.compute_us / 1000, 2)} ms`
-        : `análise ao vivo · ${num(rep.compute_us / 1000, 2)} ms`;
+        ? `última varredura #${last.id} · ${c.formatIsoDateShort(last.created_at)}`
+        : "análise atual";
     }
   }
 
@@ -95,7 +96,7 @@
     if (!host) return;
     const stations = rep.stations || [];
     if (!stations.length) {
-      host.innerHTML = `<div class="muted-sm">Nenhuma leitura IoT na janela selecionada.</div>`;
+      host.innerHTML = `<div class="muted-sm">Nenhuma leitura de sensor no período selecionado.</div>`;
       return;
     }
     host.innerHTML = stations
@@ -116,7 +117,7 @@
               <span class="lab-ano-label lab-ano-label-${c.escapeHtml(s.reliability_label)}">${LABEL_TXT[s.reliability_label] || c.escapeHtml(s.reliability_label)}</span>
             </div>
             <div class="mono muted-sm">${c.escapeHtml(s.source)}</div>
-            <div class="mono muted-sm">${s.readings} leituras · ${num(s.completeness_pct, 0)}% completas · ${s.anomalies} anomalias · confiança ${c.escapeHtml(s.confidence)}</div>
+            <div class="mono muted-sm">${s.readings} leituras · ${num(s.completeness_pct, 0)}% completas · ${s.anomalies} anomalias</div>
             <div class="lab-ano-vars">${vars}</div>
             ${notes}
           </div>
@@ -155,7 +156,7 @@
           .map(
             (a) => `
         <div class="lab-ano-row">
-          <span class="lab-sev ${SEV_CLASS[a.severity] || ""}">${c.escapeHtml(a.severity)}</span>
+          <span class="lab-sev ${SEV_CLASS[a.severity] || ""}">${c.escapeHtml(SEV_TXT[a.severity] || a.severity)}</span>
           <span><b>${c.escapeHtml(a.kind_label)}</b> · ${c.escapeHtml(a.variable_label)}<br><span class="muted-sm">${c.escapeHtml(a.message)}</span></span>
           <span class="mono">${c.escapeHtml(a.station_id)}</span>
           <span class="mono muted-sm">${c.formatIsoDateShort(a.recorded_at)}</span>
@@ -253,7 +254,7 @@
     const c = core();
     if (ano.busy) return;
     if (!c.state.auth || !c.state.auth.token) {
-      c.showToast("Entre como admin ou agrônomo para gravar a varredura e gerar alertas.", "warning");
+      c.showToast("Entre como administrador ou agrônomo para gravar a varredura e gerar alertas.", "warning");
       c.openAuthModal();
       return;
     }

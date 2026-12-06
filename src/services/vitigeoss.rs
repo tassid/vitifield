@@ -111,7 +111,7 @@ pub fn optimize_schedule(parcels: &[Parcel], priority: &str) -> Value {
                     parcel_id: p.id.clone(),
                     parcel_name: p.name.clone(),
                     task_type: "pulverizacao",
-                    description: format!("Pulverizacao localizada e manejo de copa ({}% sintomas)", p.disease_pct),
+                    description: format!("Pulverização localizada e manejo de copa ({}% sintomas)", p.disease_pct),
                     area_ha: p.area_ha,
                     urgency: if p.disease_pct >= 10.0 { 1 } else { 2 },
                 }
@@ -121,7 +121,7 @@ pub fn optimize_schedule(parcels: &[Parcel], priority: &str) -> Value {
                     parcel_id: p.id.clone(),
                     parcel_name: p.name.clone(),
                     task_type: "colheita",
-                    description: format!("Colheita seletiva / monitoramento de maturacao ({})", p.cultivar),
+                    description: format!("Colheita seletiva / monitoramento de maturação ({})", p.cultivar),
                     area_ha: p.area_ha,
                     urgency: if p.maturity_stage >= 4 { 2 } else { 3 },
                 }

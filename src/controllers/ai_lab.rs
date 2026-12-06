@@ -88,7 +88,7 @@ pub fn ai_gauges(st: &AppState) -> Vec<(&'static str, &'static str, Vec<String>)
     }
     g.push((
         "vitifield_iot_station_reliability_score",
-        "Escore de confiabilidade 0-100 por estacao IoT na ultima varredura de anomalias.",
+        "Escore de confiabilidade 0-100 por estação IoT na ultima varredura de anomalias.",
         station_lines,
     ));
     g.extend(crate::controllers::ai_ext::extra_gauges(st));
@@ -189,7 +189,7 @@ async fn ml_what_if_presets() -> Json<Value> {
             "ndre": format!("NDRE += {:.1} x delta_NDVI", ml_lab::NDRE_NDVI_COUPLING),
             "chuva": "precipitation_mm_72h x (1 + delta%/100); rainfall_mm da safra x (1 + fracao x delta%/100)",
             "fracao_evento": format!("min(1, season_days / {:.0}) aplicada a chuva, solo e NDVI medios da safra; o modelo 72h recebe o delta integral", ml_lab::SEASON_REFERENCE_DAYS),
-            "dominio_treino": format!("variaveis do modelo de safra limitadas a media +/- {} desvios do historico", ml_lab::TRAINING_DOMAIN_SIGMAS)
+            "dominio_treino": format!("variaveis do modelo de safra limitadas a média +/- {} desvios do histórico", ml_lab::TRAINING_DOMAIN_SIGMAS)
         },
         "limits": {
             "temperature_delta_c": [-8, 8],
@@ -315,7 +315,7 @@ async fn ml_anomalies(
     let severity = q.severity.as_deref().map(str::trim).filter(|s| !s.is_empty());
     if let Some(s) = severity {
         if !ml_anomaly::SEVERITIES.contains(&s) {
-            return Err(err_resp(StatusCode::BAD_REQUEST, "severity deve ser baixa, media, alta ou critica."));
+            return Err(err_resp(StatusCode::BAD_REQUEST, "severity deve ser baixa, média, alta ou crítica."));
         }
     }
     let cfg = ml_anomaly::ScanRequest { hours: q.hours, ..Default::default() }
@@ -404,7 +404,7 @@ async fn ml_anomalies_scan(
             &rep.scan_id.map(|i| i.to_string()).unwrap_or_default(),
             StatusCode::OK,
             &format!(
-                "Varredura de anomalias: {} leituras, {} estacoes, {} anomalias, confiabilidade media {:.1}",
+                "Varredura de anomalias: {} leituras, {} estações, {} anomalias, confiabilidade média {:.1}",
                 rep.summary.readings_analyzed,
                 rep.summary.stations,
                 rep.summary.anomalies_total,

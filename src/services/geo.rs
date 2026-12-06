@@ -214,7 +214,7 @@ fn normalize_ring(pts: Vec<[f64; 2]>) -> Result<Vec<[f64; 2]>, String> {
     let mut clean: Vec<[f64; 2]> = Vec::with_capacity(pts.len() + 1);
     for p in pts {
         if !p[0].is_finite() || !p[1].is_finite() {
-            return Err("Coordenadas nao finitas encontradas na geometria.".into());
+            return Err("Coordenadas não finitas encontradas na geometria.".into());
         }
         if p[0] < -180.0 || p[0] > 180.0 || p[1] < -90.0 || p[1] > 90.0 {
             return Err(format!("Coordenada fora do WGS84: [{}, {}].", p[0], p[1]));
@@ -234,7 +234,7 @@ fn normalize_ring(pts: Vec<[f64; 2]>) -> Result<Vec<[f64; 2]>, String> {
         clean.push(first);
     }
     if clean.len() < 4 {
-        return Err("Anel fechado invalido (menos de 4 vertices).".into());
+        return Err("Anel fechado inválido (menos de 4 vertices).".into());
     }
     Ok(clean)
 }
@@ -299,8 +299,8 @@ fn parse_wkt_polygon(wkt: &str) -> Result<Vec<Vec<[f64; 2]>>, String> {
     if !upper.starts_with("POLYGON") {
         return Err("WKT deve iniciar com POLYGON((...)).".into());
     }
-    let start = trimmed.find("((").ok_or_else(|| "Sintaxe WKT invalida: esperado '(('.".to_string())?;
-    let end = trimmed.rfind("))").ok_or_else(|| "Sintaxe WKT invalida: esperado '))'.".to_string())?;
+    let start = trimmed.find("((").ok_or_else(|| "Sintaxe WKT inválida: esperado '(('.".to_string())?;
+    let end = trimmed.rfind("))").ok_or_else(|| "Sintaxe WKT inválida: esperado '))'.".to_string())?;
     let inner = &trimmed[start + 2..end];
     let mut rings = Vec::new();
     for ring_str in inner.split("),(") {
@@ -317,7 +317,7 @@ fn parse_wkt_polygon(wkt: &str) -> Result<Vec<Vec<[f64; 2]>>, String> {
         rings.push(normalize_ring(pts)?);
     }
     if rings.is_empty() {
-        return Err("Nenhum anel valido encontrado no WKT.".into());
+        return Err("Nenhum anel válido encontrado no WKT.".into());
     }
     Ok(rings)
 }
@@ -375,7 +375,7 @@ fn parse_kml_features(
         }
     }
     if out.is_empty() {
-        return Err("Nenhum Placemark com <coordinates> valido encontrado no KML.".into());
+        return Err("Nenhum Placemark com <coordinates> válido encontrado no KML.".into());
     }
     Ok(out)
 }
@@ -398,7 +398,7 @@ pub fn parse_and_analyze_spatial(
         } else if trimmed.to_uppercase().starts_with("POLYGON") {
             "wkt"
         } else {
-            return Err("Formato espacial nao reconhecido. Use GeoJSON, KML 2.2 ou WKT POLYGON.".into());
+            return Err("Formato espacial não reconhecido. Use GeoJSON, KML 2.2 ou WKT POLYGON.".into());
         }
     } else {
         req.format.as_str()
@@ -467,7 +467,7 @@ pub fn parse_and_analyze_spatial(
                 raw_items.push((code, name, crop, cultivar, alt, chill, rings));
             }
             if raw_items.is_empty() {
-                return Err("Nenhuma geometria Polygon/MultiPolygon valida encontrada no GeoJSON.".into());
+                return Err("Nenhuma geometria Polygon/MultiPolygon válida encontrada no GeoJSON.".into());
             }
         }
         "kml" => {
@@ -551,7 +551,7 @@ impl ParsedSpatialFeature {
             clusters_3d_est: (self.area_ha * 3200.0).round() as i64,
             estimated_yield_t_ha: if self.crop_type == "maca" { 38.0 } else { 9.2 },
             maturity_stage: 3,
-            recommended_action: "Talhao importado via GIS; calibrar monitoramento Sentinel-2 e estacao IoT.".into(),
+            recommended_action: "Talhao importado via GIS; calibrar monitoramento Sentinel-2 e estação IoT.".into(),
             geometry: Some(self.geometry),
             bbox: Some(self.bbox),
         }

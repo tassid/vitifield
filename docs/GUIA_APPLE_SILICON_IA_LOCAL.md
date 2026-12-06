@@ -36,7 +36,7 @@ scripts/setup_mac_ollama_ai.sh --onnx          # prepara o ONNX Runtime (opciona
 ./start_mac.sh --coreml                        # compila com --features onnx-coreml
 ```
 
-O modelo de visão fica em `models/vitifield_wgisd.onnx` e não é versionado no Git; gere-o com `ml_training/train_wgisd_yolov8_onnx.py`. Sem o arquivo, a rota de visão usa o motor de fallback e o painel de diagnóstico indica o passo pendente.
+O modelo de visão fica em `models/vitifield_wgisd.onnx` e não é versionado no Git; gere-o com `ml_training/train_wgisd_yolo26_onnx.py`. Sem o arquivo, a rota de visão usa o motor de fallback e o painel de diagnóstico indica o passo pendente.
 
 ## 6. Painel de diagnóstico
 

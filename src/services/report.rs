@@ -50,7 +50,7 @@ pub fn render_parcel_report_html(
     };
 
     let iot_html = if parcel_iot.is_empty() {
-        "<p class=\"muted\">Sem leituras recentes de estacao IoT para esta parcela.</p>".to_string()
+        "<p class=\"muted\">Sem leituras recentes de estação IoT para esta parcela.</p>".to_string()
     } else {
         parcel_iot
             .iter()
@@ -76,62 +76,70 @@ pub fn render_parcel_report_html(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dossie Agronomico — {name}</title>
+  <title>Relatório Agronômico · {name}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
-    body {{ font-family: Georgia, "Times New Roman", serif; color:#18201d; max-width:860px; margin:28px auto; padding:0 24px 48px; line-height:1.55; }}
-    header {{ border-bottom:2px solid #1f5f46; padding-bottom:14px; margin-bottom:22px; display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; }}
-    h1 {{ margin:0; font-size:1.55rem; color:#133d2d; }}
-    .meta {{ color:#4b5c54; font-size:0.88rem; font-family:system-ui,sans-serif; }}
-    .btn-print {{ background:#1f5f46; color:#fff; border:none; border-radius:6px; padding:8px 14px; cursor:pointer; font-family:system-ui,sans-serif; font-size:0.88rem; }}
-    section {{ margin-bottom:22px; }}
-    h2 {{ font-size:1.08rem; color:#1f5f46; border-bottom:1px solid #d5dfd9; padding-bottom:4px; font-family:system-ui,sans-serif; }}
-    .kpi-band {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; font-family:system-ui,sans-serif; }}
-    .kpi {{ background:#f4f7f5; border:1px solid #d5dfd9; border-radius:8px; padding:10px 12px; }}
-    .kpi span {{ display:block; font-size:0.76rem; color:#54655d; text-transform:uppercase; }}
-    .kpi strong {{ font-size:1.1rem; color:#132a21; }}
-    .alert {{ border-left:4px solid #b45309; background:#fef7ec; padding:10px 12px; margin-bottom:8px; border-radius:4px; font-family:system-ui,sans-serif; font-size:0.9rem; }}
-    .alert.critico {{ border-left-color:#b91c1c; background:#fef2f2; }}
-    .iot-row {{ font-family:monospace; font-size:0.84rem; padding:6px 0; border-bottom:1px dashed #dce3df; }}
-    .muted {{ color:#62726a; font-style:italic; }}
-    @media print {{ .btn-print {{ display:none; }} body {{ margin:0; }} }}
+    * {{ box-sizing: border-box; }}
+    body {{ font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color:#161616; background:#f4f4f4; margin:0; padding:0 0 48px; line-height:1.48; }}
+    header {{ background:#161616; color:#f4f4f4; padding:18px 28px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid #0f62fe; }}
+    h1 {{ margin:0; font-size:1.35rem; font-weight:600; color:#ffffff; }}
+    .meta {{ color:#c6c6c6; font-size:0.84rem; margin-top:4px; }}
+    .btn-print {{ background:#0f62fe; color:#fff; border:none; border-radius:0; padding:10px 16px; cursor:pointer; font-family:inherit; font-size:0.875rem; font-weight:500; }}
+    .btn-print:hover {{ background:#0353e9; }}
+    .doc-body {{ max-width:900px; margin:0 auto; padding:0 24px; }}
+    section {{ background:#ffffff; border:1px solid #e0e0e0; padding:18px 20px; margin-bottom:16px; }}
+    h2 {{ font-size:1rem; font-weight:600; color:#161616; border-bottom:1px solid #e0e0e0; padding-bottom:8px; margin:0 0 14px; }}
+    .kpi-band {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; }}
+    .kpi {{ background:#f4f4f4; border:1px solid #e0e0e0; border-top:2px solid #0f62fe; padding:10px 12px; }}
+    .kpi span {{ display:block; font-size:0.72rem; color:#525252; text-transform:uppercase; letter-spacing:0.04em; }}
+    .kpi strong {{ font-family:"IBM Plex Mono", monospace; font-size:1.02rem; color:#161616; display:block; margin-top:4px; }}
+    .alert {{ border-left:3px solid #b28600; background:#fcf4d6; padding:10px 12px; margin-bottom:8px; font-size:0.88rem; }}
+    .alert.critico {{ border-left-color:#da1e28; background:#fff1f1; }}
+    .iot-row {{ font-family:"IBM Plex Mono", monospace; font-size:0.8rem; padding:7px 0; border-bottom:1px solid #e0e0e0; }}
+    .muted {{ color:#525252; font-size:0.88rem; }}
+    @media print {{ .btn-print {{ display:none; }} body {{ background:#ffffff; }} section {{ break-inside:avoid; }} }}
   </style>
 </head>
 <body>
   <header>
     <div>
-      <h1>Dossie Agronomico · {name}</h1>
-      <div class="meta">Codigo {code} · Cultura: {crop} ({cultivar}) · Gerado em {now} · VitiField Pro v{ver}</div>
+      <h1>Relatório agronômico · {name}</h1>
+      <div class="meta">Código {code} · Cultura: {crop} ({cultivar}) · Gerado em {now} · VitiField Pro v{ver}</div>
     </div>
     <button class="btn-print" onclick="window.print()">Imprimir / Salvar PDF</button>
   </header>
 
+  <div class="doc-body">
   <section>
-    <h2>1. Caracterizacao do Talhao e Estimativa de Safra</h2>
+    <h2>1. Caracterização do talhão e estimativa de safra</h2>
     <div class="kpi-band">
-      <div class="kpi"><span>Area / Altitude</span><strong>{area:.1} ha · {alt} m</strong></div>
-      <div class="kpi"><span>Vigor Espectral</span><strong>NDVI {ndvi:.2} · NDRE {ndre:.2}</strong></div>
-      <div class="kpi"><span>Sanidade Foliar</span><strong>{disease:.1}% sintomas</strong></div>
+      <div class="kpi"><span>Área / Altitude</span><strong>{area:.1} ha · {alt} m</strong></div>
+      <div class="kpi"><span>Vigor espectral</span><strong>NDVI {ndvi:.2} · NDRE {ndre:.2}</strong></div>
+      <div class="kpi"><span>Sanidade foliar</span><strong>{disease:.1}% sintomas</strong></div>
       <div class="kpi"><span>Estimativa 3D</span><strong>{clusters} cachos · {yield_t:.1} t/ha</strong></div>
-      <div class="kpi"><span>Exigencia de Frio</span><strong>{chill} HF (<= 7,2 °C)</strong></div>
-      <div class="kpi"><span>Maturacao</span><strong>Estagio {mat}/{mat_tot}</strong></div>
+      <div class="kpi"><span>Exigência de frio</span><strong>{chill} HF (≤ 7,2 °C)</strong></div>
+      <div class="kpi"><span>Maturação</span><strong>Estágio {mat}/{mat_tot}</strong></div>
     </div>
-    <p><strong>Sistema de conducao:</strong> {training}. <strong>Recomendacao operacional:</strong> {action}</p>
+    <p><strong>Sistema de condução:</strong> {training}. <strong>Recomendação operacional:</strong> {action}</p>
   </section>
 
   <section>
-    <h2>2. Prescricao em Taxa Variavel (VRA · GeoJSON RFC 7946)</h2>
-    <p>A prescricao calculada para esta parcela indica calda de pulverizacao de <strong>{spray:.0} L/ha</strong>, lamina de irrigacao complementar de <strong>{irr:.1} mm</strong> e classificacao de colheita seletiva em <strong>{lot}</strong>. O arquivo vetorial pronto para controlador de pulverizador pode ser baixado em <code>/api/v1/prescriptions/{id}/geojson</code>.</p>
+    <h2>2. Prescrição em taxa variável (VRA)</h2>
+    <p>A prescrição calculada para esta parcela indica calda de pulverização de <strong>{spray:.0} L/ha</strong>, lâmina de irrigação complementar de <strong>{irr:.1} mm</strong> e classificação de colheita seletiva em <strong>{lot}</strong>. O arquivo vetorial pronto para controlador de pulverizador pode ser baixado em <code>/api/v1/prescriptions/{id}/geojson</code>.</p>
   </section>
 
   <section>
-    <h2>3. Alertas Agronomicos Ativos</h2>
+    <h2>3. Alertas agronômicos ativos</h2>
     {alerts_html}
   </section>
 
   <section>
-    <h2>4. Ultimas Leituras de Telemetria IoT (Estacao Propria ESP32)</h2>
+    <h2>4. Últimas leituras de sensores em campo</h2>
     {iot_html}
   </section>
+  </div>
 </body>
 </html>"##,
         name = esc(&parcel.name),

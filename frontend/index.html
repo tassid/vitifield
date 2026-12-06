@@ -1,73 +1,54 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="dark">
+<html lang="pt-BR" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0E1412" />
-  <meta name="description" content="VitiField Pro v7.0 AI — Plataforma independente de fruticultura de precisão (uva e maçã) com IA 100% local em Rust: previsão de produtividade (Ridge + GBDS), risco de doenças 72h (Logística L2 + Platt), simulador what-if, detecção de anomalias em sensores IoT, RAG agronômico BM25 com citações, visão YOLOv8 ONNX/CoreML, Copiloto IA com 44 ferramentas MCP e pacote Apple Silicon com Ollama." />
-  <title>VitiField Pro v7.0 AI — Plataforma Independente de Fruticultura de Precisão</title>
+  <meta name="theme-color" content="#161616" />
+  <meta name="description" content="VitiField Pro: fruticultura de precisão (uva e maçã) com IA local — previsão de produtividade, risco de doenças 72 h, simulador de cenários, detecção de anomalias, base agronômica e visão YOLO26." />
+  <title>VitiField Pro · Fruticultura de precisão</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
+<body class="view-map">
   <header class="topbar">
     <div class="brand-group">
       <div class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
-          <rect x="1.5" y="1.5" width="25" height="25" rx="5" stroke="currentColor" stroke-width="1.6"/>
-          <path d="M7 19L12.5 9.5L16.5 15L21 8.5" stroke="#35A177" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="12.5" cy="9.5" r="2" fill="#C97A16"/>
-          <circle cx="21" cy="8.5" r="2" fill="#C4426D"/>
+        <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+          <rect x="1.5" y="1.5" width="25" height="25" rx="0" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M7 19L12.5 9.5L16.5 15L21 8.5" stroke="#4589ff" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"/>
+          <circle cx="12.5" cy="9.5" r="2" fill="#42be65"/>
+          <circle cx="21" cy="8.5" r="2" fill="#f1c21b"/>
         </svg>
       </div>
-      <div>
-        <div class="brand-title-row">
-          <h1>VitiField Pro</h1>
-          <span class="region-tag">Vacaria/RS · Campos de Cima da Serra · 970 m</span>
-        </div>
-        <p class="provenance-seal">Produto independente · Motor nativo Rust · WebGIS v7.0 AI — IA 100% local: Diagnóstico Apple Silicon/Ollama/CoreML, RAG Agronômico BM25 com Citações, Anomalias IoT (MAD · Theil-Sen), Laboratório de ML &amp; What-If, Doenças 72h (Logística L2 + Platt), Produtividade (Ridge + GBDS 5-Fold CV &amp; IC 90%), Visão YOLOv8 ONNX/CoreML, Copiloto IA ReAct SSE, Hardware Edge AU915/MQTT, Calda Antideriva 72h, SQLite/PostGIS · PWA · OpenAPI · Prometheus · MCP (44 tools)</p>
+      <div class="brand-title-row">
+        <h1>VitiField <span class="brand-sub">Pro</span></h1>
+        <span class="region-tag">Vacaria/RS</span>
       </div>
     </div>
 
     <div class="topbar-telemetry">
-      <div class="sse-pill mono" id="sseStatusPill" title="Stream SSE em tempo real (/api/v1/events/stream)">
+      <div class="sse-pill" id="sseStatusPill" title="Conexão em tempo real com o servidor">
         <span class="sse-dot" id="sseStatusDot" aria-hidden="true"></span>
-        <span id="sseStatusText">SSE Conectando</span>
+        <span id="sseStatusText">Conectando</span>
       </div>
 
-      <div class="latency-badge" id="latencyBadge" title="Latência real medida pelo middleware Axum no cabeçalho X-Response-Time-Us">
-        <span class="pulse-dot" id="engineDot"></span>
-        <span class="badge-label">Rust Engine</span>
-        <strong class="mono" id="latencyValue">— µs</strong>
-        <span class="badge-sub mono" id="engineVersion">axum</span>
-      </div>
+      <span class="hidden" id="latencyBadge"><strong id="latencyValue">—</strong><span id="engineVersion"></span></span>
+      <button type="button" class="hidden" id="btnOpenCopilotTab">Assistente</button>
 
-      <button type="button" class="btn-secondary btn-sm topbar-copilot-btn" id="btnOpenCopilotTab" title="Abrir Copiloto IA Agronômico integrado às 39 ferramentas MCP">
-        <span class="copilot-spark-dot" aria-hidden="true"></span>
-        Copiloto IA
-      </button>
-
-      <a class="btn-ghost btn-sm topbar-link" href="/docs" target="_blank" rel="noopener" title="Documentação interativa OpenAPI 3.1 / Swagger">
-        API Docs
-      </a>
-      <a class="btn-ghost btn-sm topbar-link" href="/metrics" target="_blank" rel="noopener" title="Métricas operacionais em formato Prometheus (/metrics)">
-        Métricas
-      </a>
-
-      <!-- Barra de Autenticação JWT -->
+      <!-- Barra de Autenticação -->
       <div class="auth-bar" id="authBar">
         <div id="authGuestGroup" class="auth-group">
-          <button type="button" class="btn-primary btn-sm" id="btnDemoLogin" title="Autentica automaticamente via POST /api/v1/auth/login (admin@vitifield.local)">
-            Entrar (Admin Demo)
+          <button type="button" class="btn-primary btn-sm" id="btnDemoLogin" title="Entrar com a conta de demonstração">
+            Entrar na demo
           </button>
-          <button type="button" class="btn-ghost btn-sm" id="btnOpenAuthModal" title="Autenticar com outras credenciais JWT">
-            Login
+          <button type="button" class="btn-ghost btn-sm" id="btnOpenAuthModal" title="Entrar com outro usuário">
+            Entrar
           </button>
         </div>
         <div id="authUserGroup" class="auth-group hidden">
@@ -80,26 +61,58 @@
         </div>
       </div>
 
-      <button type="button" class="btn-ghost" id="themeToggle" aria-label="Alternar tema escuro ou pedra clara">
+      <button type="button" class="btn-ghost" id="themeToggle" aria-label="Alternar tema claro ou escuro">
         <span id="themeIcon">◐</span>
-        <span id="themeLabel">Pedra Clara</span>
+        <span id="themeLabel">Escuro</span>
       </button>
     </div>
   </header>
 
   <main class="workspace">
-    <!-- Coluna Esquerda: WebGIS Cartográfico -->
+    <!-- Menu Lateral IBM Carbon -->
+    <aside class="carbon-sidenav" aria-label="Navegação principal">
+      <nav class="tabs-bar" role="tablist" aria-label="Módulos da plataforma">
+        <div class="sidenav-group">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="map">
+            Mapa e parcelas
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="meteo">
+            Clima e alertas <span class="tab-badge mono hidden" id="alertsTabBadge">0</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="satellite">Satélite</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="edge">Sensores</button>
+        </div>
+
+        <div class="sidenav-group">
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="spray">Pulverização</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="optimizer">Cronograma</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="field">Caderno e custos</button>
+        </div>
+
+        <div class="sidenav-group">
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="ml">Previsões</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="vision">Visão por imagem</button>
+          <button type="button" class="tab-btn tab-btn-lab" role="tab" aria-selected="false" data-tab="mllab">Modelos e cenários</button>
+          <button type="button" class="tab-btn tab-btn-copilot" role="tab" aria-selected="false" data-tab="copilot">Assistente</button>
+        </div>
+
+        <div class="sidenav-group">
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="admin">Administração</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="mcp">Integrações</button>
+        </div>
+      </nav>
+    </aside>
+
+    <!-- Tela 1: Mapa e Parcelas (largura total) -->
     <section class="map-column" aria-label="Mapa Cartográfico de Parcelas">
       <div class="map-toolbar">
         <div class="toolbar-group">
-          <span class="toolbar-label">Propriedade</span>
           <select id="propertyFilterSelect" class="select-input mono property-filter-select" aria-label="Filtrar mapa por propriedade rural">
             <option value="">Todas as propriedades</option>
           </select>
         </div>
 
         <div class="toolbar-group">
-          <span class="toolbar-label">Camada</span>
           <div class="segmented" id="indexModeGroup" role="group" aria-label="Colorir parcelas por índice">
             <button type="button" class="seg-btn active" data-layer="ndvi">NDVI</button>
             <button type="button" class="seg-btn" data-layer="ndre">NDRE</button>
@@ -109,16 +122,14 @@
         </div>
 
         <div class="toolbar-group toolbar-actions">
-          <span class="toolbar-label">Mapa Base</span>
           <div class="segmented" id="basemapGroup" role="group" aria-label="Selecionar mapa base">
             <button type="button" class="seg-btn active" data-base="satellite">Satélite</button>
-            <button type="button" class="seg-btn" data-base="topo">Cartográfico</button>
+            <button type="button" class="seg-btn" data-base="topo">Mapa</button>
           </div>
-          <button type="button" class="btn-secondary btn-sm" id="btnToggleNewParcel">+ Nova Parcela</button>
-          <button type="button" class="btn-secondary btn-sm" id="btnToggleSpatialImport" aria-expanded="false" title="Importar e analisar polígonos GeoJSON, KML 2.2 ou WKT">Importar GeoJSON/KML</button>
-          <button type="button" class="btn-secondary btn-sm btn-toggle" id="btnToggleSubzones" aria-pressed="false" title="Carrega e exibe grade 2×2 de subzonas de manejo VRA para a parcela selecionada">Subzonas VRA 2×2</button>
-          <button type="button" class="btn-ghost btn-sm" id="btnLocateGps" aria-expanded="false" title="Localizar parcela por GPS (ou clique com botão direito / Ctrl+clique no mapa)">Localizar GPS</button>
-          <span class="map-mode-pill mono" id="mapEnginePill">Leaflet 1.9.4</span>
+          <button type="button" class="btn-primary btn-sm" id="btnToggleNewParcel">+ Nova parcela</button>
+          <button type="button" class="btn-secondary btn-sm" id="btnToggleSpatialImport" aria-expanded="false">Importar GeoJSON/KML</button>
+          <button type="button" class="btn-secondary btn-sm btn-toggle" id="btnToggleSubzones" aria-pressed="false">Subzonas 2×2</button>
+          <button type="button" class="btn-ghost btn-sm" id="btnLocateGps" aria-expanded="false">GPS</button>
         </div>
       </div>
 
@@ -126,14 +137,12 @@
       <div class="spatial-import-drawer hidden" id="spatialImportDrawer">
         <div class="block-head">
           <div class="alerts-title-wrap">
-            <h4>Estúdio Espacial · Importar GeoJSON, KML ou WKT</h4>
+            <h4>Importar GeoJSON, KML ou WKT</h4>
             <span class="risk-pill mono" id="spatialFormatPill">Auto-detectar</span>
           </div>
           <button type="button" class="btn-ghost-sm" id="btnCloseSpatialImport">Fechar</button>
         </div>
-        <p class="helper-text">
-          Carregue arquivos do CAR, QGIS ou Google Earth Pro (<code class="mono">.geojson</code>, <code class="mono">.kml</code>, <code class="mono">.wkt</code>) para calcular área geodésica, perímetro, centroide, validar sobreposições (<code class="mono">/api/v1/geo/analyze</code>) e importar no banco (<code class="mono">/api/v1/parcels/import-spatial</code>).
-        </p>
+        <p class="helper-text">Arquivos do CAR, QGIS ou Google Earth Pro. O sistema calcula área, perímetro e centroide e avisa sobre sobreposições antes de importar.<span class="api-ref"> (<code class="mono">/api/v1/geo/analyze</code>)</span><span class="api-ref"> (<code class="mono">/api/v1/parcels/import-spatial</code>)</span></p>
 
         <div class="spatial-presets-row">
           <label class="file-pill">
@@ -186,10 +195,10 @@
         </div>
 
         <div class="parcel-form-actions spatial-actions-row">
-          <span class="muted-sm" id="spAuthHint">Requer JWT ativo para gravar no banco (use "Entrar (Admin Demo)").</span>
+          <span class="muted-sm" id="spAuthHint">Para salvar, entre com uma conta.</span>
           <div class="spatial-btn-group">
             <button type="button" class="btn-secondary" id="btnAnalyzeSpatial">Analisar Geometria (Área &amp; Sobreposição)</button>
-            <button type="button" class="btn-primary" id="btnImportSpatial">Importar Parcelas no Banco (JWT)</button>
+            <button type="button" class="btn-primary" id="btnImportSpatial">Importar parcelas</button>
           </div>
         </div>
 
@@ -220,7 +229,7 @@
       <!-- Formulário Compacto CRUD: Cadastro de Nova Parcela (POST /api/v1/parcels com JWT) -->
       <div class="parcel-create-drawer hidden" id="newParcelDrawer">
         <div class="block-head">
-          <h4>Cadastrar Nova Parcela (CRUD SQLite · JWT)</h4>
+          <h4>Nova parcela</h4>
           <button type="button" class="btn-ghost-sm" id="btnCloseNewParcel">Fechar</button>
         </div>
         <form id="newParcelForm" class="parcel-form-grid">
@@ -236,7 +245,7 @@
           </label>
           <label class="mini-field">
             <span>Nome do Talhão</span>
-            <input type="text" id="npName" class="text-input" placeholder="Pinot Noir — Encosta Leste" required />
+            <input type="text" id="npName" class="text-input" placeholder="Pinot Noir, encosta leste" required />
           </label>
           <label class="mini-field">
             <span>Cultura</span>
@@ -274,44 +283,40 @@
             <input type="number" id="npLon" class="text-input mono" step="0.0005" value="-50.8755" required />
           </label>
           <div class="parcel-form-actions">
-            <span class="muted-sm" id="npAuthHint">Requer JWT ativo (use "Entrar (Admin Demo)").</span>
+            <span class="muted-sm" id="npAuthHint">Para salvar, entre com uma conta.</span>
             <button type="submit" class="btn-primary" id="btnSubmitNewParcel">Salvar Parcela no Banco</button>
           </div>
         </form>
       </div>
 
-      <div class="map-stage">
-        <div id="leafletMap" class="leaflet-host"></div>
-        <svg id="svgFallbackMap" class="svg-fallback hidden" viewBox="0 0 760 440" role="img" aria-label="Mapa vetorial interativo de parcelas"></svg>
+      <div class="map-split">
+        <div class="map-stage">
+          <div id="leafletMap" class="leaflet-host"></div>
+          <svg id="svgFallbackMap" class="svg-fallback hidden" viewBox="0 0 760 440" role="img" aria-label="Mapa vetorial interativo de parcelas"></svg>
 
-        <aside class="map-legend" id="mapLegend">
-          <div class="legend-title" id="legendTitle">NDVI (Vigor Vegetativo)</div>
-          <div class="legend-scale" id="legendScale"></div>
-        </aside>
-      </div>
-
-      <!-- Strip de Seleção das Parcelas -->
-      <div class="parcel-strip" id="parcelStrip" aria-label="Talhões monitorados"></div>
-
-      <!-- Cartão Resumo da Parcela Selecionada -->
-      <div class="selected-parcel-bar" id="selectedParcelBar">
-        <div class="selected-head">
-          <div>
-            <div class="selected-kicker mono" id="selCode">VF-01 · UVA</div>
-            <h2 id="selName">Carregando talhões...</h2>
-          </div>
-          <div class="selected-actions">
-            <button type="button" class="btn-secondary" id="btnOpenParcelReport" title="Abre relatório agronômico imprimível da parcela selecionada em nova aba">
-              Relatório Agronômico
-            </button>
-            <button type="button" class="btn-secondary" id="btnDownloadKml" title="Exporta prescrição VRA em KML 2.2 para Google Earth Pro e QGIS">
-              Exportar KML (Google Earth)
-            </button>
-            <button type="button" class="btn-primary" id="btnDownloadGeoJson">
-              Exportar Prescrição VRA (.geojson)
-            </button>
-          </div>
+          <aside class="map-legend" id="mapLegend">
+            <div class="legend-title" id="legendTitle">NDVI (Vigor Vegetativo)</div>
+            <div class="legend-scale" id="legendScale"></div>
+          </aside>
         </div>
+
+        <div class="map-sidebar">
+          <!-- Lista das Parcelas -->
+          <div class="parcel-strip" id="parcelStrip" aria-label="Talhões monitorados"></div>
+
+          <!-- Detalhes da Parcela Selecionada -->
+          <div class="selected-parcel-bar" id="selectedParcelBar">
+            <div class="selected-head">
+              <div>
+                <div class="selected-kicker mono hidden" id="selCode">VF-01 · UVA</div>
+                <h2 id="selName">Carregando talhões...</h2>
+              </div>
+              <div class="selected-actions">
+                <button type="button" class="btn-secondary btn-sm" id="btnOpenParcelReport">Relatório</button>
+                <button type="button" class="btn-secondary btn-sm" id="btnDownloadKml">KML</button>
+                <button type="button" class="btn-primary btn-sm" id="btnDownloadGeoJson">VRA (.geojson)</button>
+              </div>
+            </div>
 
         <div class="selected-metrics">
           <div class="metric-cell">
@@ -337,39 +342,29 @@
         </div>
 
         <div class="recommended-banner">
-          <span class="rec-tag">Ação Recomendada</span>
-          <span id="selAction">Selecione uma parcela no mapa ou na barra acima.</span>
+          <span class="rec-tag">Recomendação</span>
+          <span id="selAction">Selecione uma parcela no mapa ou na lista.</span>
+        </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Coluna Direita: Bancada Operacional -->
+    <!-- Telas Operacionais (largura total com barra de contexto da parcela) -->
     <section class="workbench-column" aria-label="Painéis Operacionais VitiField Pro">
-      <nav class="tabs-bar" role="tablist" aria-label="Módulos da plataforma">
-        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="meteo">
-          Clima &amp; Alertas <span class="tab-badge mono hidden" id="alertsTabBadge">0</span>
-        </button>
-        <button type="button" class="tab-btn tab-btn-copilot" role="tab" aria-selected="false" data-tab="copilot">
-          <span class="copilot-tab-dot" aria-hidden="true"></span>Copiloto IA
-        </button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="satellite">Satélite STAC</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="vision">Visão IA</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="ml">ML Preditivo</button>
-          <button type="button" class="tab-btn tab-btn-lab" role="tab" aria-selected="false" data-tab="mllab">IA &amp; Modelos ML</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="optimizer">Otimizador</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="spray">Calda &amp; Deriva</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="edge">Hardware Edge</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="mcp">MCP JSON-RPC</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="field">Caderno &amp; ROI</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="admin">Admin &amp; Gov</button>
-      </nav>
-
+      <div class="workbench-context-bar" id="workbenchContextBar">
+        <div class="wb-ctx-left">
+          <select id="wbParcelSelect" class="select-input mono" aria-label="Parcela ativa"></select>
+          <span class="wb-ctx-meta mono" id="wbParcelSummary">—</span>
+        </div>
+        <button type="button" class="btn-ghost btn-sm" id="btnBackToMap">Ver no mapa</button>
+      </div>
       <!-- ABA 1: CLIMA, ALERTAS AUTOMÁTICOS & ESTAÇÃO PRÓPRIA -->
       <div class="tab-panel active" id="panel-meteo" role="tabpanel">
         <div class="panel-header">
           <div>
-            <h3>Motor Agrometeorológico Nativo</h3>
-            <p class="panel-sub" id="meteoSourceLine">Consultando Open-Meteo ao vivo...</p>
+            <h3>Clima</h3>
+            <p class="panel-sub" id="meteoSourceLine">Carregando dados do Open-Meteo…</p>
           </div>
           <button type="button" class="btn-secondary" id="btnRefreshMeteo">Atualizar Clima</button>
         </div>
@@ -380,7 +375,7 @@
         <div class="card-block alerts-card" id="alertsCenterCard">
           <div class="block-head">
             <div class="alerts-title-wrap">
-              <h4>Central de Alertas Automáticos</h4>
+              <h4>Alertas</h4>
               <span class="risk-pill mono" id="alertsCountPill">0 ativos</span>
             </div>
             <div class="alerts-head-actions">
@@ -396,11 +391,9 @@
               <button type="button" class="btn-ghost-sm" id="btnRefreshAlerts">Atualizar</button>
             </div>
           </div>
-          <p class="helper-text">
-            Monitoramento automático (<code class="mono">GET /api/v1/alerts</code>) para Geada, Míldio, Sarna e Sanidade crítica alimentado por estações ESP32 (<code class="mono">X-API-Key</code>).
-          </p>
+          <p class="helper-text">Geada, míldio, sarna e sanidade crítica, a partir das leituras das estações ESP32.<span class="api-ref"> (<code class="mono">GET /api/v1/alerts</code>)</span></p>
           <div id="alertsList" class="alerts-list">
-            <div class="muted-sm">Consultando alertas ativos no banco SQLite...</div>
+            <div class="muted-sm">Carregando alertas…</div>
           </div>
         </div>
 
@@ -408,7 +401,7 @@
 
         <div class="card-block">
           <div class="block-head">
-            <h4>Perfil Térmico e Pluviométrico (Série Consultada)</h4>
+            <h4>Temperatura e chuva</h4>
             <span class="mono muted-sm" id="meteoWindowTag">—</span>
           </div>
           <div id="meteoSparkContainer" class="spark-container"></div>
@@ -418,7 +411,7 @@
         <div class="card-block season-chill-card" id="seasonChillCard">
           <div class="block-head">
             <div class="alerts-title-wrap">
-              <h4>Rastreador Sazonal de Horas de Frio &amp; Dormência</h4>
+              <h4>Horas de frio no inverno</h4>
               <span class="risk-pill mono" id="seasonOriginPill">Carregando...</span>
             </div>
             <div class="season-controls">
@@ -432,9 +425,7 @@
               <button type="button" class="btn-ghost-sm" id="btnRefreshSeasonChill" title="Forçar atualização na Open-Meteo Archive API (refresh=true)">Atualizar</button>
             </div>
           </div>
-          <p class="helper-text" id="seasonSourceMeta">
-            Inverno maio–setembro em Vacaria/RS (Weinberger ≤7,2 °C, Utah Modificado e Modelo Dinâmico Chill Portions com cache SQLite).
-          </p>
+          <p class="helper-text" id="seasonSourceMeta">Maio a setembro em Vacaria/RS. Modelos Weinberger (≤ 7,2 °C), Utah modificado e Chill Portions.</p>
 
           <div class="kpi-grid season-kpi-grid" id="seasonKpiGrid"></div>
 
@@ -460,24 +451,23 @@
           <div id="seasonCompareBox" class="season-compare-box hidden"></div>
         </div>
 
-        <div class="card-block">
-          <div class="block-head">
-            <h4>Importar Estação Meteorológica Própria (CSV / ESP32)</h4>
-            <button type="button" class="btn-ghost-sm" id="btnLoadSampleCsv">Carregar CSV exemplo 48h</button>
+        <details class="carbon-accordion">
+          <summary>Importar dados da estação (CSV)</summary>
+          <div class="accordion-body">
+            <div class="block-head">
+              <button type="button" class="btn-ghost-sm" id="btnLoadSampleCsv">Carregar exemplo 48 h</button>
+            </div>
+            <textarea id="csvTextarea" class="code-input" rows="5" placeholder="data;hora;temperatura;ur;chuva&#10;2026-07-14;00:00;4.2;92;0.0"></textarea>
+            <div class="inline-actions">
+              <label class="file-pill">
+                <input type="file" id="csvFileInput" accept=".csv,.txt" />
+                <span>Escolher .csv</span>
+              </label>
+              <button type="button" class="btn-primary" id="btnImportCsv">Importar CSV</button>
+            </div>
+            <div id="csvResultBox" class="result-box hidden"></div>
           </div>
-          <p class="helper-text">
-            Envio direto em <code class="mono">text/plain</code> para <code class="mono">POST /api/v1/meteo/import-csv</code>. Aceita delimitador <code class="mono">;</code> ou <code class="mono">,</code> (colunas: data, hora, temperatura, ur, chuva).
-          </p>
-          <textarea id="csvTextarea" class="code-input" rows="5" placeholder="data;hora;temperatura;ur;chuva&#10;2026-07-14;00:00;4.2;92;0.0"></textarea>
-          <div class="inline-actions">
-            <label class="file-pill">
-              <input type="file" id="csvFileInput" accept=".csv,.txt" />
-              <span>Escolher .csv</span>
-            </label>
-            <button type="button" class="btn-primary" id="btnImportCsv">Processar CSV no Rust</button>
-          </div>
-          <div id="csvResultBox" class="result-box hidden"></div>
-        </div>
+        </details>
       </div>
 
       <!-- ABA COPILOTO IA AGRONÔMICO (v6.2 — STREAMING SSE + REACT MULTI-FERRAMENTA + CARTÕES DE EVIDÊNCIAS) -->
@@ -486,12 +476,12 @@
           <div class="panel-header copilot-header">
             <div>
               <div class="alerts-title-wrap">
-                <h3>Copiloto IA Agronômico · ReAct SSE</h3>
+                <h3>Assistente agronômico</h3>
                 <span class="copilot-provider-pill is-local mono" id="copilotProviderPill" title="Verificando provedores de IA em GET /api/v1/ai/providers">
                   Router Local ReAct (39 MCP)
                 </span>
               </div>
-              <p class="panel-sub" id="copilotSubLine">Streaming progressivo SSE com plano ReAct encadeado e cartões de evidências (<code class="mono">POST /api/v1/copilot/stream</code>)</p>
+              <p class="panel-sub" id="copilotSubLine"></p>
             </div>
             <div class="alerts-head-actions">
               <button type="button" class="btn-secondary btn-sm" id="btnRefreshAiProviders" title="Atualizar status de provedores de IA (GET /api/v1/ai/providers)">
@@ -550,7 +540,7 @@
           <div class="copilot-feed-card">
             <div id="copilotMessages" class="copilot-messages" aria-live="polite">
               <div class="copilot-empty">
-                <strong>Copiloto IA ReAct conectado ao motor nativo Rust (SSE)</strong>
+                <strong>Pergunte sobre clima, doenças, parcelas ou operações.</strong>
                 <p>Faça uma pergunta composta (ex.: "posso pulverizar a P3 amanhã considerando vento, carência e alertas?"). O Copiloto planeja e encadeia múltiplas ferramentas MCP em sequência, exibe os cartões de evidências e emite o veredito em tempo real.</p>
               </div>
             </div>
@@ -578,8 +568,8 @@
       <div class="tab-panel" id="panel-satellite" role="tabpanel">
         <div class="panel-header">
           <div>
-            <h3>Copernicus Data Space · Sentinel-2 L2A</h3>
-            <p class="panel-sub" id="satSourceLine">Buscando cenas STAC para a parcela selecionada...</p>
+            <h3>Imagens Sentinel-2</h3>
+            <p class="panel-sub" id="satSourceLine">Buscando cenas da parcela selecionada…</p>
           </div>
           <button type="button" class="btn-secondary" id="btnRefreshSat">Consultar STAC</button>
         </div>
@@ -588,47 +578,48 @@
 
         <div class="card-block">
           <div class="block-head">
-            <h4>Cenas Sem Nuvens Encontradas (10 m GSD)</h4>
+            <h4>Cenas sem nuvens</h4>
             <span class="mono muted-sm" id="satCountTag">—</span>
           </div>
           <div class="scene-list" id="satSceneList"></div>
         </div>
 
-        <div class="card-block">
-          <div class="block-head">
-            <h4>Script Auxiliar GEE (Pesquisa Histórica Opcional)</h4>
-            <button type="button" class="btn-ghost-sm" id="btnCopyGee">Copiar Script</button>
+        <details class="carbon-accordion">
+          <summary>Script do Earth Engine</summary>
+          <div class="accordion-body">
+            <div class="block-head">
+              <button type="button" class="btn-ghost-sm" id="btnCopyGee">Copiar script</button>
+            </div>
+            <pre id="geeCodeBlock" class="code-pre mono">Selecione uma parcela para gerar o script GEE.</pre>
           </div>
-          <pre id="geeCodeBlock" class="code-pre mono">Selecione uma parcela para gerar o script GEE.</pre>
-        </div>
+        </details>
       </div>
 
       <!-- ABA 3: VISÃO COMPUTACIONAL NATIVA -->
       <div class="tab-panel" id="panel-vision" role="tabpanel">
         <div class="panel-header">
           <div>
-            <h3>Visão Computacional Nativa (Rust / ONNX Runtime &amp; CoreML)</h3>
-            <p class="panel-sub">Motor neural YOLOv8 <code class="mono">[1,5,8400]</code> (<code class="mono">ort</code> + CoreML Apple Silicon + fallback transparente), JSON (<code class="mono">/vision/analyze</code>) e PNG anotado (<code class="mono">/vision/annotate</code>)</p>
+            <h3>Análise de imagens</h3>
           </div>
         </div>
 
         <div class="card-block onnx-status-card" id="onnxStatusCard">
           <div class="block-head">
-            <h4>Motor Neural ONNX Runtime &amp; CoreML (Apple Silicon)</h4>
+            <h4>Modelo de detecção</h4>
             <div class="inline-actions-compact">
               <button type="button" class="btn-ghost-sm" id="btnRefreshOnnxStatus">Atualizar Status</button>
-              <button type="button" class="btn-secondary btn-sm" id="btnVisionDecodeTest">Testar Decodificador YOLOv8 [1,5,8400]</button>
+              <button type="button" class="btn-secondary btn-sm" id="btnVisionDecodeTest">Testar o decodificador</button>
             </div>
           </div>
           <div class="onnx-badges-row" id="onnxStatusBadges">
             <span class="onnx-badge is-neutral mono">Carregando diagnóstico ONNX...</span>
           </div>
-          <p class="helper-text mono" id="onnxStatusDetail">Consultando GET /api/v1/vision/onnx/status...</p>
+          <p class="helper-text mono" id="onnxStatusDetail">Verificando o modelo…</p>
         </div>
 
         <div class="inline-actions">
-          <button type="button" class="btn-primary" id="btnVisionSample">Analisar Amostra Sintética</button>
-          <button type="button" class="btn-secondary" id="btnVisionAnnotate">Gerar PNG anotado (Rust)</button>
+          <button type="button" class="btn-primary" id="btnVisionSample">Analisar imagem de exemplo</button>
+          <button type="button" class="btn-secondary" id="btnVisionAnnotate">Gerar imagem anotada</button>
           <label class="file-pill">
             <input type="file" id="visionFileInput" accept="image/png,image/jpeg" />
             <span>Enviar Foto (PNG/JPG)</span>
@@ -659,9 +650,9 @@
 
         <div class="canvas-frame">
           <canvas id="visionCanvas" width="640" height="360"></canvas>
-          <img id="visionAnnotatedImg" class="annotated-img hidden" alt="Imagem PNG anotada pelo servidor Rust" />
+          <img id="visionAnnotatedImg" class="annotated-img hidden" alt="Imagem com as detecções marcadas" />
           <div class="canvas-caption-bar">
-            <span class="canvas-caption" id="visionCaption">Clique em "Analisar Amostra Sintética", "Testar Decodificador YOLOv8", "Gerar PNG anotado" ou envie uma foto de campo.</span>
+            <span class="canvas-caption" id="visionCaption">Nenhuma imagem analisada.</span>
             <a id="visionPngDownloadLink" class="btn-ghost-sm hidden" download="vitifield_anotado.png">Baixar PNG</a>
           </div>
         </div>
@@ -670,7 +661,7 @@
 
         <div class="card-block vision-agronomic-card hidden" id="visionAgronomicCard">
           <div class="block-head">
-            <h4>Produtividade Calibrada por Cultivar &amp; Severidade Horsfall-Barratt (1–12)</h4>
+            <h4>Produtividade e severidade</h4>
             <span class="mono muted-sm" id="visionAgronomicCultivarTag">—</span>
           </div>
           <div class="kpi-grid compact vision-yield-kpis" id="visionAgronomicKpis"></div>
@@ -688,8 +679,8 @@
         <div class="card-block vision-history-card" id="visionHistoryCard">
           <div class="block-head">
             <div>
-              <h4>Histórico Temporal &amp; Painel Comparativo entre Parcelas</h4>
-              <p class="panel-sub">Evolução de produtividade (<code class="mono">t/ha</code>) e severidade foliar Horsfall-Barratt (<code class="mono">GET /api/v1/vision/history</code>)</p>
+              <h4>Histórico por parcela</h4>
+              <p class="panel-sub">Produtividade (t/ha) e severidade foliar na escala Horsfall-Barratt.<span class="api-ref"> (<code class="mono">GET /api/v1/vision/history</code>)</span></p>
             </div>
             <div class="inline-actions-compact">
               <select id="visionHistoryParcelFilter" class="select-sm" aria-label="Filtrar histórico por parcela">
@@ -732,7 +723,7 @@
 
         <div class="card-block">
           <div class="block-head">
-            <h4>Detecções Retornadas (Bounding Boxes)</h4>
+            <h4>Detecções</h4>
             <span class="mono muted-sm" id="visionEngineTag">—</span>
           </div>
           <div id="visionDetectionsList" class="det-list"></div>
@@ -745,14 +736,14 @@
         <div class="panel-header">
           <div>
             <div class="alerts-title-wrap">
-              <h3>ML Preditivo de Produtividade (Rust Puro)</h3>
-              <span class="risk-pill mono" id="mlModelBadge">Ridge L2 + GBDS</span>
+              <h3>Previsão de produtividade</h3>
+              <span class="risk-pill mono" id="mlModelBadge">Modelo híbrido</span>
             </div>
-            <p class="panel-sub">Regressão Ridge + Gradient Boosted Decision Stumps com validação cruzada 5-fold, importância de variáveis e intervalo de confiança conformal 90% (<code class="mono">/api/v1/ml/yield/*</code>)</p>
+            <p class="panel-sub">Ridge e gradient boosting, com validação cruzada em 5 partes e intervalo de confiança de 90%.<span class="api-ref"> (<code class="mono">/api/v1/ml/yield/*</code>)</span></p>
           </div>
           <div class="alerts-head-actions">
             <button type="button" class="btn-primary btn-sm" id="btnMlRetrain" title="Executa treino completo + validação cruzada 5-fold em POST /api/v1/ml/yield/train">
-              Re-treinar 5-Fold CV
+              Treinar de novo
             </button>
             <button type="button" class="btn-secondary btn-sm" id="btnMlRefresh" title="Recarrega previsões e histórico harvest_history">
               Atualizar
@@ -764,27 +755,26 @@
           <div class="kpi-card"><span class="k-label">Carregando modelo ML...</span><strong class="k-val mono">—</strong></div>
         </div>
 
-        <div class="card-block ml-compare-block">
-          <div class="block-head">
-            <h4>Comparativo de Modelos · Validação Cruzada 5-Fold (Out-of-Fold)</h4>
-            <span class="mono muted-sm" id="mlTrainMetaTag">—</span>
+        <details class="carbon-accordion">
+          <summary>Comparação de modelos <span class="mono muted-sm" id="mlTrainMetaTag">—</span></summary>
+          <div class="accordion-body">
+            <div class="ml-compare-grid" id="mlModelCompareGrid"></div>
+            <div class="ml-crop-cv-strip mono" id="mlCropCvStrip"></div>
           </div>
-          <div class="ml-compare-grid" id="mlModelCompareGrid"></div>
-          <div class="ml-crop-cv-strip mono" id="mlCropCvStrip"></div>
-        </div>
+        </details>
 
         <div class="vision-charts-grid ml-charts-grid">
           <div class="vision-chart-box">
             <div class="vision-chart-title">
-              <span>Importância de Variáveis (<code class="mono">Ridge + GBDS</code>)</span>
+              <span>Importância das variáveis</span>
               <span class="mono muted-sm">soma = 100%</span>
             </div>
             <div id="mlFeatureImportanceSvg" class="vision-svg-host"></div>
           </div>
           <div class="vision-chart-box">
             <div class="vision-chart-title">
-              <span>Previsão por Parcela + Intervalo de Confiança 90%</span>
-              <span class="mono muted-sm">t/ha vs baseline</span>
+              <span>Previsão por parcela (IC 90%)</span>
+              <span class="mono muted-sm">t/ha vs referência</span>
             </div>
             <div id="mlYieldRangeSvg" class="vision-svg-host"></div>
           </div>
@@ -792,7 +782,7 @@
 
         <div class="card-block">
           <div class="block-head">
-            <h4>Previsões de Safra por Talhão (t/ha · IC 90% · Explicabilidade Aditiva)</h4>
+            <h4>Previsão por talhão</h4>
             <span class="mono muted-sm" id="mlFarmTotalTag">—</span>
           </div>
           <div id="mlYieldPredictionsGrid" class="ml-pred-grid">
@@ -800,43 +790,41 @@
           </div>
         </div>
 
-        <div class="card-block ml-csv-card" id="mlCsvImportCard">
-          <div class="block-head">
-            <h4>Importar CSV de Safras Reais (<code class="mono">harvest_history</code>)</h4>
-            <button type="button" class="btn-ghost-sm" id="btnMlLoadSampleCsv">Carregar CSV Exemplo (2026)</button>
+        <details class="carbon-accordion" id="mlCsvImportCard">
+          <summary>Importar safras (CSV)</summary>
+          <div class="accordion-body">
+            <div class="block-head">
+              <button type="button" class="btn-ghost-sm" id="btnMlLoadSampleCsv">Carregar exemplo (2026)</button>
+            </div>
+            <textarea id="mlCsvTextarea" class="code-input mono" rows="5" placeholder="parcel_id;season_year;crop_type;cultivar;ndvi_mean;ndre_mean;chilling_hours;gdd_accumulated;rainfall_mm;disease_severity_pct;clusters_per_plant;soil_moisture_pct;altitude_m;actual_yield_t_ha;notes"></textarea>
+            <div class="inline-actions ml-csv-actions">
+              <label class="file-pill">
+                <input type="file" id="mlCsvFileInput" accept=".csv,.txt" />
+                <span>Escolher .csv de safras</span>
+              </label>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="mlCsvReplaceCheck" />
+                <span>Substituir histórico existente</span>
+              </label>
+              <button type="button" class="btn-primary" id="btnMlImportCsv">Importar e treinar</button>
+            </div>
+            <div id="mlCsvResultBox" class="result-box hidden"></div>
           </div>
-          <p class="helper-text">
-            Envia para <code class="mono">POST /api/v1/ml/import-history-csv</code> (JWT admin/agrônomo), valida limites físicos, grava em <code class="mono">harvest_history</code> e re-treina o modelo automaticamente. Aceita delimitador <code class="mono">;</code> (vírgula decimal PT-BR) ou <code class="mono">,</code>.
-          </p>
-          <textarea id="mlCsvTextarea" class="code-input mono" rows="5" placeholder="parcel_id;season_year;crop_type;cultivar;ndvi_mean;ndre_mean;chilling_hours;gdd_accumulated;rainfall_mm;disease_severity_pct;clusters_per_plant;soil_moisture_pct;altitude_m;actual_yield_t_ha;notes"></textarea>
-          <div class="inline-actions ml-csv-actions">
-            <label class="file-pill">
-              <input type="file" id="mlCsvFileInput" accept=".csv,.txt" />
-              <span>Escolher .csv de safras</span>
-            </label>
-            <label class="checkbox-inline">
-              <input type="checkbox" id="mlCsvReplaceCheck" />
-              <span>Substituir histórico existente</span>
-            </label>
-            <button type="button" class="btn-primary" id="btnMlImportCsv">Importar CSV &amp; Re-treinar (JWT)</button>
-          </div>
-          <div id="mlCsvResultBox" class="result-box hidden"></div>
-        </div>
+        </details>
 
-        <div class="card-block">
-          <div class="block-head">
-            <h4>Histórico de Safras Persistido (<code class="mono">harvest_history</code>)</h4>
-            <div class="inline-actions-compact">
+        <details class="carbon-accordion">
+          <summary>Safras registradas <span class="mono muted-sm" id="mlHistoryCountTag">—</span></summary>
+          <div class="accordion-body">
+            <div class="block-head">
               <select id="mlHistoryCropFilter" class="select-sm" aria-label="Filtrar histórico de safras por cultura">
                 <option value="">Todas as culturas</option>
                 <option value="uva">Uva</option>
                 <option value="maca">Maçã</option>
               </select>
-              <span class="mono muted-sm" id="mlHistoryCountTag">—</span>
             </div>
+            <div id="mlHistoryList" class="ml-history-rows"></div>
           </div>
-          <div id="mlHistoryList" class="ml-history-rows"></div>
-        </div>
+        </details>
 
         <!-- SPRINT AI-6 (v6.6): CLASSIFICADOR PROBABILÍSTICO DE DOENÇAS & ESTRESSE 72H (LOGÍSTICA L2 + PLATT) -->
         <div class="ml-disease-divider" aria-hidden="true"></div>
@@ -844,14 +832,14 @@
         <div class="panel-header ml-disease-header">
           <div>
             <div class="alerts-title-wrap">
-              <h3>Classificador Probabilístico de Doenças &amp; Estresse 72h (Rust Puro)</h3>
+              <h3>Risco de doenças em 72 h</h3>
               <span class="risk-pill mono" id="mlDiseaseModelBadge">Logística L2 + Platt</span>
             </div>
-            <p class="panel-sub">Míldio (<code class="mono">Plasmopara viticola</code>), Sarna (<code class="mono">Venturia inaequalis</code>) e Déficit Hídrico 72h — Regressão Logística L2 (IRLS) + Calibração de Platt out-of-fold, Precision/Recall/F1/ROC-AUC e explicabilidade aditiva (<code class="mono">/api/v1/ml/predict-disease</code> &amp; <code class="mono">/train-disease</code>)</p>
+            <p class="panel-sub">Míldio (<code class="mono">Plasmopara viticola</code>), sarna (<code class="mono">Venturia inaequalis</code>) e déficit hídrico nas próximas 72 h. Regressão logística com calibração de Platt.<span class="api-ref"> (<code class="mono">/api/v1/ml/predict-disease</code> &amp; <code class="mono">/train-disease</code>)</span></p>
           </div>
           <div class="alerts-head-actions">
             <button type="button" class="btn-primary btn-sm" id="btnMlDiseaseRetrain" title="Re-treina os 3 classificadores L2 + Platt em CV estratificada 5-fold (POST /api/v1/ml/train-disease)">
-              Re-treinar L2 + Platt
+              Treinar de novo
             </button>
             <button type="button" class="btn-secondary btn-sm" id="btnMlDiseaseRefresh" title="Atualiza probabilidades 72h e observações epidemiológicas">
               Atualizar 72h
@@ -865,7 +853,7 @@
 
         <div class="card-block ml-disease-targets-card">
           <div class="block-head">
-            <h4>Métricas de Validação Cruzada Estratificada 5-Fold por Alvo (Out-of-Fold)</h4>
+            <h4>Validação dos modelos</h4>
             <span class="mono muted-sm" id="mlDiseaseMetaTag">—</span>
           </div>
           <div class="ml-compare-grid" id="mlDiseaseTargetMetricsGrid"></div>
@@ -896,7 +884,7 @@
 
         <div class="card-block">
           <div class="block-head">
-            <h4>Probabilidades Calibradas 72h por Talhão (clique em um cartão para inspecionar fatores)</h4>
+            <h4>Risco por talhão</h4>
             <span class="mono muted-sm" id="mlDiseaseFarmSummaryTag">—</span>
           </div>
           <div id="mlDiseasePredictionsGrid" class="ml-pred-grid">
@@ -904,14 +892,9 @@
           </div>
         </div>
 
-        <div class="card-block ml-disease-obs-card">
-          <div class="block-head">
-            <h4>Registrar Observação Epidemiológica Rotulada (<code class="mono">disease_observations</code>)</h4>
-            <span class="mono muted-sm" id="mlDiseaseObsCountTag">—</span>
-          </div>
-          <p class="helper-text">
-            Alimenta o aprendizado contínuo via <code class="mono">POST /api/v1/ml/disease/observations</code> (JWT admin/agrônomo) e re-treina automaticamente os 3 classificadores Logística L2 + Platt.
-          </p>
+        <details class="carbon-accordion">
+          <summary>Registrar observação de doença <span class="mono muted-sm" id="mlDiseaseObsCountTag">—</span></summary>
+          <div class="accordion-body">
           <form id="mlDiseaseObsForm" class="ml-disease-obs-form">
             <div class="ml-disease-obs-grid">
               <label class="mini-field">
@@ -970,11 +953,12 @@
                 <input type="checkbox" id="mlObsDeficit" />
                 <span>Déficit hídrico confirmado</span>
               </label>
-              <button type="submit" class="btn-primary btn-sm" id="btnMlSaveDiseaseObs">Gravar &amp; Re-treinar (JWT)</button>
+              <button type="submit" class="btn-primary btn-sm" id="btnMlSaveDiseaseObs">Registrar e treinar</button>
             </div>
           </form>
           <div id="mlDiseaseObsResultBox" class="result-box hidden"></div>
-        </div>
+          </div>
+        </details>
       </div>
 
       <!-- SPRINT AI-7 (v6.7): LABORATÓRIO DE IA & MODELOS ML + SIMULADOR WHAT-IF -->
@@ -982,13 +966,12 @@
         <div class="panel-header">
           <div>
             <div class="alerts-title-wrap">
-              <h3>IA &amp; Modelos ML — Laboratório e Simulador What-If</h3>
-              <span class="risk-pill mono" id="labCatalogBadge">Rust puro</span>
+              <h3>Modelos e cenários</h3>
+              <span class="risk-pill mono" id="labCatalogBadge">Local</span>
             </div>
-            <p class="panel-sub">Catálogo de modelos com nota de qualidade, re-treino em lote em milissegundos e simulação de cenários climáticos com GDD e VPD recalculados fisicamente (<code class="mono">/api/v1/ml/models</code> &amp; <code class="mono">/api/v1/ml/what-if</code>)</p>
           </div>
           <div class="alerts-head-actions">
-            <button type="button" class="btn-primary btn-sm" id="btnLabRetrainAll" title="Re-treina todos os modelos ML (POST /api/v1/ml/models/retrain · JWT admin/agrônomo)">Re-treinar Todos (JWT)</button>
+            <button type="button" class="btn-primary btn-sm" id="btnLabRetrainAll" title="Re-treina todos os modelos ML (POST /api/v1/ml/models/retrain · JWT admin/agrônomo)">Treinar todos</button>
             <button type="button" class="btn-secondary btn-sm" id="btnLabRefresh">Atualizar</button>
           </div>
         </div>
@@ -999,7 +982,7 @@
 
         <div class="card-block">
           <div class="block-head">
-            <h4>Catálogo de Modelos (validação cruzada fora da amostra)</h4>
+            <h4>Catálogo de modelos</h4>
             <span class="mono muted-sm" id="labCatalogMetaTag">—</span>
           </div>
           <div class="lab-model-grid" id="labModelCatalogGrid"></div>
@@ -1024,23 +1007,23 @@
 
         <div class="card-block ml-csv-card">
           <div class="block-head">
-            <h4>Upload de CSV Histórico de Safras</h4>
-            <span class="mono muted-sm" id="labCsvTag">POST /api/v1/ml/import-history-csv</span>
+            <h4>Enviar safras (CSV)</h4>
+            <span class="mono muted-sm api-ref" id="labCsvTag">POST /api/v1/ml/import-history-csv</span>
           </div>
-          <p class="helper-text">Envia o arquivo direto do computador (delimitador <code class="mono">;</code> com vírgula decimal ou <code class="mono">,</code>), grava em <code class="mono">harvest_history</code> e re-treina o modelo de produtividade. Requer JWT admin ou agrônomo.</p>
+          <p class="helper-text">Separe as colunas com <code class="mono">;</code> (vírgula decimal) ou <code class="mono">,</code>. O modelo de produtividade é treinado de novo após o envio. Exige login de administrador ou agrônomo.</p>
           <div class="inline-actions ml-csv-actions">
             <label class="file-pill">
               <input type="file" id="labCsvFileInput" accept=".csv,.txt" />
               <span id="labCsvFileName">Escolher .csv de safras</span>
             </label>
-            <button type="button" class="btn-primary" id="btnLabUploadCsv">Enviar &amp; Re-treinar</button>
+            <button type="button" class="btn-primary" id="btnLabUploadCsv">Enviar e treinar</button>
           </div>
           <div id="labCsvResultBox" class="result-box hidden"></div>
         </div>
 
         <div class="card-block lab-whatif-card">
           <div class="block-head">
-            <h4>Simulador What-If de Cenários Climáticos</h4>
+            <h4>Simular cenário climático</h4>
             <span class="mono muted-sm" id="labWhatIfMetaTag">—</span>
           </div>
           <form id="labWhatIfForm" class="lab-whatif-form">
@@ -1100,7 +1083,7 @@
 
         <div class="card-block">
           <div class="block-head">
-            <h4>Histórico de Simulações (<code class="mono">ml_whatif_runs</code>)</h4>
+            <h4>Simulações anteriores</h4>
             <span class="mono muted-sm" id="labRunsCountTag">—</span>
           </div>
           <div id="labWhatIfRunsList" class="ml-history-rows"></div>
@@ -1109,7 +1092,7 @@
         <!-- Sprint AI-8: Anomalias IoT & Confiabilidade das Estações -->
         <div class="card-block" id="labAnomalySection">
           <div class="block-head">
-            <h4>Anomalias IoT &amp; Confiabilidade das Estações</h4>
+            <h4>Leituras anômalas das estações</h4>
             <span class="mono muted-sm" id="labAnoTag">MAD · pico · congelado · deriva Theil-Sen</span>
           </div>
           <div class="lab-ano-toolbar">
@@ -1154,12 +1137,10 @@
           <div id="labAnoList" class="ml-history-rows"></div>
         </div>
 
-        <!-- Sprint AI-9: RAG Agronômico Local (BM25) -->
-        <div class="card-block" id="labRagSection">
-          <div class="block-head">
-            <h4>Base de Conhecimento &amp; RAG Local (BM25)</h4>
-            <span class="mono muted-sm" id="labRagIndexTag">—</span>
-          </div>
+        <!-- Base de conhecimento -->
+        <details class="carbon-accordion" id="labRagSection">
+          <summary>Base de conhecimento <span class="mono muted-sm" id="labRagIndexTag">—</span></summary>
+          <div class="accordion-body">
           <form id="labRagForm" class="lab-ano-toolbar" autocomplete="off">
             <label class="lab-field lab-rag-query">Pergunta
               <input type="search" id="labRagQuery" maxlength="500" placeholder="Ex.: quantas horas de molhamento a sarna precisa a 12 °C?" />
@@ -1195,30 +1176,29 @@
             </form>
             <div id="labRagDocList" class="ml-history-rows"></div>
           </details>
-        </div>
+          </div>
+        </details>
 
-        <!-- Sprint AI-10: Diagnóstico da IA Local (Apple Silicon · Ollama · ONNX/CoreML) -->
-        <div class="card-block" id="labAiStatusSection">
-          <div class="block-head">
-            <h4>Diagnóstico da IA Local</h4>
-            <span class="lab-ano-series-ctrl">
-              <span class="mono muted-sm" id="labAiStatusTag">—</span>
-              <button type="button" class="btn-secondary" id="btnLabAiStatus">Verificar agora</button>
-            </span>
+        <!-- Diagnóstico da IA local -->
+        <details class="carbon-accordion" id="labAiStatusSection">
+          <summary>Diagnóstico da IA local <span class="mono muted-sm" id="labAiStatusTag">—</span></summary>
+          <div class="accordion-body">
+            <div class="block-head">
+              <button type="button" class="btn-secondary btn-sm" id="btnLabAiStatus">Verificar agora</button>
+            </div>
+            <div class="lab-ais-grid">
+              <div id="labAiStatusGauge" class="lab-ais-gauge"></div>
+              <div id="labAiStatusChecks" class="lab-ais-checks"><div class="muted-sm">Clique em verificar para consultar o estado dos modelos locais.</div></div>
+            </div>
+            <div id="labAiStatusModels" class="muted-sm"></div>
           </div>
-          <div class="lab-ais-grid">
-            <div id="labAiStatusGauge" class="lab-ais-gauge"></div>
-            <div id="labAiStatusChecks" class="lab-ais-checks"><div class="muted-sm">Abra a aba para diagnosticar Ollama, ONNX/CoreML, modelos ML e índice RAG.</div></div>
-          </div>
-          <div id="labAiStatusModels" class="muted-sm"></div>
-        </div>
+        </details>
       </div>
 
       <!-- ABA 4: OTIMIZADOR VITIGEOSS -->      <div class="tab-panel" id="panel-optimizer" role="tabpanel">
         <div class="panel-header">
           <div>
-            <h3>Otimizador Operacional VitiGEOSS</h3>
-            <p class="panel-sub">First Fit + Local Search em Rust nativo (<code class="mono">POST /api/v1/optimizer/schedule</code>)</p>
+            <h3>Cronograma de operações</h3>
           </div>
         </div>
 
@@ -1232,7 +1212,7 @@
         </div>
 
         <div class="perf-strip" id="optPerfStrip">
-          <span>Tempo do Otimizador Rust: <strong class="mono" id="optElapsedUs">— µs</strong></span>
+          <span>Tempo de cálculo: <strong class="mono" id="optElapsedUs">— µs</strong></span>
           <span>Iterações Local Search: <strong class="mono" id="optIterations">—</strong></span>
         </div>
 
@@ -1240,7 +1220,7 @@
 
         <div class="card-block">
           <div class="block-head">
-            <h4>Cronograma Otimizado por Equipe</h4>
+            <h4>Cronograma por equipe</h4>
             <span class="mono muted-sm" id="optAlgoTag">First Fit + Local Search</span>
           </div>
           <div id="optTimeline" class="timeline-list"></div>
@@ -1251,8 +1231,8 @@
       <div class="tab-panel" id="panel-spray" role="tabpanel">
         <div class="panel-header">
           <div>
-            <h3>Calda Agronômica &amp; Janela Antideriva 72h</h3>
-            <p class="panel-sub" id="sprayHeaderSub">Cruzamento de taxa variável (VRA/TRV), tanques e Open-Meteo 72h sem deriva (<code class="mono">/api/v1/spray/windows</code> &amp; <code class="mono">/plan</code>)</p>
+            <h3>Pulverização</h3>
+            <p class="panel-sub" id="sprayHeaderSub">Taxa variável, tanques e previsão de 72 h.<span class="api-ref"> (<code class="mono">/api/v1/spray/windows</code> &amp; <code class="mono">/plan</code>)</span></p>
           </div>
           <div class="alerts-head-actions">
             <button type="button" class="btn-secondary btn-sm" id="btnRefreshSprayWindows">Atualizar 72h</button>
@@ -1264,14 +1244,12 @@
         <div class="card-block spray-windows-card">
           <div class="block-head">
             <div class="alerts-title-wrap">
-              <h4>Janela Climática de Pulverização (72h)</h4>
+              <h4>Janelas para pulverizar (72 h)</h4>
               <span class="risk-pill mono" id="sprayWindowStatusPill">Carregando 72h...</span>
             </div>
             <span class="mono muted-sm" id="sprayWindowSourceTag">Open-Meteo</span>
           </div>
-          <p class="helper-text">
-            Critério ótimo (<strong>Verde</strong>): vento &lt; 10 km/h, rajadas &lt; 15 km/h, UR &gt; 55%, temperatura 4–28 °C, chuva &lt; 0,1 mm e Delta-T ≤ 8 °C. Passe o cursor sobre qualquer hora da faixa abaixo para inspecionar vento, UR, Delta-T e bico recomendado.
-          </p>
+          <p class="helper-text">Janela verde: vento &lt; 10 km/h, rajadas &lt; 15 km/h, UR &gt; 55%, temperatura de 4 a 28 °C, chuva &lt; 0,1 mm e Delta-T ≤ 8 °C.</p>
 
           <div class="kpi-grid compact spray-kpi-grid" id="sprayWindowsKpiGrid"></div>
 
@@ -1300,7 +1278,7 @@
         <div class="card-block spray-planner-card">
           <div class="block-head">
             <div class="alerts-title-wrap">
-              <h4>Calculadora de Calda, Tanques &amp; Mistura WALES</h4>
+              <h4>Calda e tanques</h4>
               <span class="risk-pill mono" id="sprayParcelTag">Parcela p1</span>
             </div>
             <div class="spray-tank-presets" role="group" aria-label="Presets de capacidade do tanque">
@@ -1362,8 +1340,8 @@
               <span>Receita / Mistura de Insumos</span>
               <select id="spRecipePreset" class="select-input">
                 <option value="auto" selected>Padrão Automático da Cultura (Uva: Cobre+Enxofre / Maçã: Mancozebe+Captana)</option>
-                <option value="uva_mildio">Uva — Controle Preventivo Míldio (Oxicloreto WG + Fosfito SL + Antideriva AD)</option>
-                <option value="maca_sarna">Maçã — Proteção Sarna Pós-Mills (Mancozebe WG + Captana SC + Antideriva AD)</option>
+                <option value="uva_mildio">Uva: controle Preventivo Míldio (Oxicloreto WG + Fosfito SL + Antideriva AD)</option>
+                <option value="maca_sarna">Maçã: proteção Sarna Pós-Mills (Mancozebe WG + Captana SC + Antideriva AD)</option>
                 <option value="custom">Personalizada (1 insumo customizado abaixo)</option>
               </select>
             </label>
@@ -1421,10 +1399,10 @@
             </div>
 
             <div class="field-form-actions">
-              <span class="muted-sm" id="spSaveAuthHint">Cálculo livre · Salvar no banco requer JWT ativo.</span>
+              <span class="muted-sm" id="spSaveAuthHint">Para salvar o plano, entre com uma conta.</span>
               <div class="spatial-btn-group">
                 <button type="submit" class="btn-secondary btn-sm" id="btnComputeSprayPlan">Calcular Plano de Calda</button>
-                <button type="button" class="btn-primary btn-sm" id="btnSaveSprayPlan">Salvar Plano (JWT)</button>
+                <button type="button" class="btn-primary btn-sm" id="btnSaveSprayPlan">Salvar plano</button>
               </div>
             </div>
           </form>
@@ -1438,7 +1416,7 @@
               <div id="sprayZonesList" class="spray-compact-list"></div>
             </div>
             <div class="spray-subblock">
-              <span class="toolbar-label">Cargas de Tanque (Cheio vs. Parcial Final — Anti-Superdosagem)</span>
+              <span class="toolbar-label">Cargas de tanque</span>
               <div id="sprayTankLoadsList" class="spray-compact-list"></div>
             </div>
             <div class="spray-subblock">
@@ -1449,26 +1427,25 @@
         </div>
 
         <!-- Bloco 3: Planos de Calda Persistidos -->
-        <div class="card-block">
-          <div class="block-head">
-            <div class="alerts-title-wrap">
-              <h4>Planos de Calda Salvos (SQLite / Auditoria)</h4>
-              <span class="risk-pill mono" id="spraySavedCountPill">0 salvos</span>
+        <details class="carbon-accordion">
+          <summary>Planos de calda salvos <span class="risk-pill mono" id="spraySavedCountPill">0 salvos</span></summary>
+          <div class="accordion-body">
+            <div class="block-head">
+              <button type="button" class="btn-ghost-sm" id="btnRefreshSavedSprayPlans">Atualizar</button>
             </div>
-            <button type="button" class="btn-ghost-sm" id="btnRefreshSavedSprayPlans">Atualizar</button>
+            <div id="spraySavedPlansList" class="admin-list">
+              <div class="muted-sm">Nenhum plano salvo ainda para esta parcela.</div>
+            </div>
           </div>
-          <div id="spraySavedPlansList" class="admin-list">
-            <div class="muted-sm">Nenhum plano salvo ainda para esta parcela.</div>
-          </div>
-        </div>
+        </details>
       </div>
 
       <!-- ABA 6: HARDWARE EDGE v2 (LORAWAN AU915 BRASIL 10B + PONTE MQTT-HTTP OFFLINE) -->
       <div class="tab-panel" id="panel-edge" role="tabpanel">
         <div class="panel-header">
           <div>
-            <h3>Hardware Edge v2 · LoRaWAN AU915 &amp; Ponte MQTT</h3>
-            <p class="panel-sub">Firmware <code class="mono">esp32_lorawan_node.ino</code> (Sub-Band 2 · 916,8–918,2 MHz) + <code class="mono">tools/mqtt_bridge.py</code> (spool SQLite WAL offline)</p>
+            <h3>Sensores de campo</h3>
+            <p class="panel-sub">LoRaWAN AU915, sub-banda 2 (916,8–918,2 MHz), com ponte MQTT.</p>
           </div>
           <div class="alerts-head-actions">
             <button type="button" class="btn-primary btn-sm" id="btnSimulateEdgeBurst" title="Envia rajada de 3 pacotes AU915 simulando drenagem de spool offline via POST /api/v1/iot/edge/batch">
@@ -1482,7 +1459,7 @@
         <div class="card-block edge-card">
           <div class="block-head">
             <div class="alerts-title-wrap">
-              <h4>Nós LoRaWAN AU915 &amp; Gateways de Fazenda</h4>
+              <h4>Nós e gateways LoRaWAN</h4>
               <span class="risk-pill mono" id="edgeNodesCountPill">0 nós</span>
             </div>
             <span class="mono muted-sm">ANATEL Sub-Band 2 (Ch 8–15)</span>
@@ -1493,18 +1470,13 @@
           </div>
         </div>
 
-        <!-- Bloco 2: Laboratório Codec Binário 10 Bytes AU915 & Calculadora RF Semtech -->
-        <div class="card-block edge-card edge-card-amber">
-          <div class="block-head">
-            <div class="alerts-title-wrap">
-              <h4>Codec Binário 10 Bytes AU915 &amp; Calculadora RF/Bateria</h4>
-              <span class="risk-pill mono" id="edgeToaPill">SF9 · 125 kHz</span>
+        <!-- Bloco 2: Codec e bateria -->
+        <details class="carbon-accordion">
+          <summary>Codec e bateria <span class="risk-pill mono" id="edgeToaPill">SF9 · 125 kHz</span></summary>
+          <div class="accordion-body">
+            <div class="block-head">
+              <button type="button" class="btn-ghost-sm" id="btnLoadCanonicalEdgeVector">Vetor geada (-0,65 °C)</button>
             </div>
-            <button type="button" class="btn-ghost-sm" id="btnLoadCanonicalEdgeVector" title="Preenche o vetor canônico de geada (-0,65 °C, 95,5% UR, 20,5% solo, 8,5 h, 11,25 mm)">Vetor Geada (-0,65 °C)</button>
-          </div>
-          <p class="helper-text">
-            Paridade bit-a-bit entre <code class="mono">esp32_lorawan_node.ino</code>, <code class="mono">tools/mqtt_bridge.py</code> e <code class="mono">src/services/lorawan.rs</code> (<code class="mono">POST /api/v1/iot/edge/codec</code>).
-          </p>
 
           <form id="edgeCodecEncodeForm" class="edge-form-grid">
             <label class="mini-field">
@@ -1563,17 +1535,16 @@
               <button type="button" class="btn-primary btn-sm" id="btnInjectEdgeLoRa">Injetar LoRaWAN</button>
             </div>
           </div>
-        </div>
-
-        <!-- Bloco 3: Kit de Provisionamento Rápido (Firmware AU915 + Ponte MQTT + ChirpStack v4) -->
-        <div class="card-block edge-card">
-          <div class="block-head">
-            <div class="alerts-title-wrap">
-              <h4>Provisionamento de Campo (ESP32 AU915 · Ponte MQTT · ChirpStack v4)</h4>
-              <span class="mono muted-sm" id="edgeProvParcelTag">Parcela selecionada</span>
-            </div>
-            <button type="button" class="btn-secondary btn-sm" id="btnLoadEdgeProvision">Gerar Kit</button>
           </div>
+        </details>
+
+        <!-- Bloco 3: Configurar nós em campo -->
+        <details class="carbon-accordion">
+          <summary>Configurar nós em campo <span class="mono muted-sm" id="edgeProvParcelTag">Parcela selecionada</span></summary>
+          <div class="accordion-body">
+            <div class="block-head">
+              <button type="button" class="btn-secondary btn-sm" id="btnLoadEdgeProvision">Gerar kit</button>
+            </div>
           <div class="edge-prov-inputs">
             <label class="mini-field">
               <span>Device ID do Nó</span>
@@ -1607,17 +1578,18 @@
               <pre id="epSnippetMosquitto" class="code-pre mono"></pre>
             </div>
           </div>
-        </div>
+          </div>
+        </details>
       </div>
 
       <!-- ABA 7: MCP PLAYGROUND JSON-RPC 2.0 (32 FERRAMENTAS) -->
       <div class="tab-panel" id="panel-mcp" role="tabpanel">
         <div class="panel-header">
           <div>
-            <h3>MCP Playground · JSON-RPC 2.0 Real</h3>
-            <p class="panel-sub">Comunicação direta com <code class="mono">POST /mcp</code> · <span id="mcpToolsCountLabel" class="mono">32 ferramentas</span></p>
+            <h3>Testar ferramentas MCP</h3>
+            <p class="panel-sub">32 ferramentas disponíveis.</p>
           </div>
-          <button type="button" class="btn-secondary" id="btnMcpList">Listar tools/list</button>
+          <button type="button" class="btn-secondary" id="btnMcpList">Listar ferramentas</button>
         </div>
 
         <div class="quick-chips" id="mcpQuickChips">
@@ -1668,17 +1640,17 @@
             <textarea id="mcpArgsInput" class="code-input mono" rows="4">{}</textarea>
           </div>
           <div class="inline-actions">
-            <button type="button" class="btn-primary" id="btnMcpCall">Executar tools/call</button>
+            <button type="button" class="btn-primary" id="btnMcpCall">Executar ferramenta</button>
             <span class="mono muted-sm" id="mcpCallMeta">Aguardando chamada JSON-RPC 2.0</span>
           </div>
         </div>
 
         <div class="card-block">
           <div class="block-head">
-            <h4>Resposta JSON-RPC 2.0</h4>
+            <h4>Resposta</h4>
             <button type="button" class="btn-ghost-sm" id="btnCopyMcp">Copiar JSON</button>
           </div>
-          <pre id="mcpResponsePre" class="code-pre mono tall">Clique em "Listar tools/list" ou em uma das 32 ferramentas acima para testar o servidor MCP nativo.</pre>
+          <pre id="mcpResponsePre" class="code-pre mono tall">Nenhuma chamada feita.</pre>
         </div>
       </div>
 
@@ -1686,8 +1658,7 @@
       <div class="tab-panel" id="panel-field" role="tabpanel">
         <div class="panel-header">
           <div>
-            <h3>Caderno de Campo &amp; Simulador Econômico</h3>
-            <p class="panel-sub">Rastreabilidade de manejos com período de carência (PHI) e retorno sobre investimento</p>
+            <h3>Caderno e custos</h3>
           </div>
           <button type="button" class="btn-secondary" id="btnRefreshFieldLogs">Atualizar Caderno</button>
         </div>
@@ -1696,14 +1667,11 @@
         <div class="card-block field-logs-card">
           <div class="block-head">
             <div class="alerts-title-wrap">
-              <h4>Caderno de Campo &amp; Carência</h4>
+              <h4>Caderno de campo</h4>
               <span class="risk-pill mono" id="fieldLogsParcelTag">Parcela p1</span>
             </div>
             <span class="phi-badge phi-safe mono" id="fieldPhiSummaryPill">Liberado p/ colheita</span>
           </div>
-          <p class="helper-text">
-            Histórico persistido (<code class="mono">GET /api/v1/field-logs</code>) com atualização automática via SSE (<code class="mono">field_log_created</code>).
-          </p>
 
           <div id="fieldLogsList" class="field-logs-list">
             <div class="muted-sm">Carregando registros de manejo da parcela selecionada...</div>
@@ -1746,7 +1714,7 @@
               <input type="text" id="flNotes" class="text-input" placeholder="Aplicação VRA preventiva pós-chuva" />
             </label>
             <div class="field-form-actions">
-              <span class="muted-sm" id="flAuthHint">Requer JWT ativo (clique em "Entrar (Admin Demo)" no topo).</span>
+              <span class="muted-sm" id="flAuthHint">Para usar esta área, entre como administrador.</span>
               <button type="submit" class="btn-primary btn-sm" id="btnSubmitFieldLog">Registrar Manejo</button>
             </div>
           </form>
@@ -1756,13 +1724,11 @@
         <div class="card-block economics-card">
           <div class="block-head">
             <div class="alerts-title-wrap">
-              <h4>Simulador Econômico &amp; ROI (OCI R$ 0/mês + ESP32)</h4>
+              <h4>Retorno do investimento</h4>
               <span class="risk-pill mono" id="ecoScopeTag">Propriedade</span>
             </div>
           </div>
-          <p class="helper-text">
-            Modelagem de receita bruta, economia de insumos VRA, perda evitada e retorno de infraestrutura (<code class="mono">POST /api/v1/economics/simulate</code>).
-          </p>
+          <p class="helper-text">Receita bruta, economia de insumos com taxa variável, perda evitada e retorno da infraestrutura.<span class="api-ref"> (<code class="mono">POST /api/v1/economics/simulate</code>)</span></p>
 
           <form id="economicsForm" class="eco-form-grid">
             <label class="mini-field">
@@ -1811,8 +1777,8 @@
       <div class="tab-panel" id="panel-admin" role="tabpanel">
         <div class="panel-header">
           <div>
-            <h3>Governança · Multi-Propriedade, Chaves IoT &amp; Auditoria</h3>
-            <p class="panel-sub" id="adminAuthHint">Autentique como Admin (JWT) no topo para cadastrar propriedades, emitir chaves IoT SHA-256 e auditar eventos.</p>
+            <h3>Administração</h3>
+            <p class="panel-sub" id="adminAuthHint">Entre como administrador para cadastrar propriedades, gerar chaves das estações e ver a auditoria.</p>
           </div>
           <button type="button" class="btn-secondary" id="btnRefreshAdminAll">Atualizar Painel</button>
         </div>
@@ -1821,14 +1787,11 @@
         <div class="card-block admin-card">
           <div class="block-head">
             <div class="alerts-title-wrap">
-              <h4>Propriedades Rurais (Multi-Propriedade)</h4>
+              <h4>Propriedades</h4>
               <span class="risk-pill mono" id="propertiesCountPill">0 propriedades</span>
             </div>
             <button type="button" class="btn-ghost-sm" id="btnRefreshProperties">Atualizar</button>
           </div>
-          <p class="helper-text">
-            Cadastre múltiplas fazendas, vinícolas ou pomares independentes (<code class="mono">GET/POST/PUT/DELETE /api/v1/properties</code>) com filtro direto no mapa WebGIS.
-          </p>
 
           <div id="propertiesList" class="admin-list">
             <div class="muted-sm">Carregando propriedades cadastradas...</div>
@@ -1880,7 +1843,7 @@
               <input type="text" id="prOwner" class="text-input" value="Produtor Independente" />
             </label>
             <div class="field-form-actions">
-              <span class="muted-sm">Requer JWT (<code class="mono">admin</code> ou <code class="mono">agronomo</code>).</span>
+              <span class="muted-sm">Só administrador ou agrônomo.</span>
               <button type="submit" class="btn-primary btn-sm" id="btnSubmitProperty">Cadastrar Propriedade</button>
             </div>
           </form>
@@ -1890,14 +1853,12 @@
         <div class="card-block admin-card admin-card-amber">
           <div class="block-head">
             <div class="alerts-title-wrap">
-              <h4>Chaves IoT por Estação (Hash SHA-256)</h4>
+              <h4>Chaves das estações</h4>
               <span class="risk-pill mono" id="iotKeysCountPill">0 ativas</span>
             </div>
             <button type="button" class="btn-ghost-sm" id="btnRefreshIoTKeys">Atualizar</button>
           </div>
-          <p class="helper-text">
-            Gere chaves exclusivas por nó ESP32 / LoRaWAN (<code class="mono">POST /api/v1/admin/api-keys</code>). Apenas o hash <code class="mono">SHA-256</code> é persistido em SQLite; o segredo é exibido uma única vez.
-          </p>
+          <p class="helper-text">Uma chave por nó ESP32 ou LoRaWAN. A chave aparece uma única vez; o sistema guarda só o hash SHA-256.<span class="api-ref"> (<code class="mono">POST /api/v1/admin/api-keys</code>)</span></p>
 
           <form id="iotKeyCreateForm" class="admin-form-grid">
             <label class="mini-field">
@@ -1929,14 +1890,14 @@
               <input type="text" id="ikScopes" class="text-input mono" value="iot:write,lorawan:write" required />
             </label>
             <div class="field-form-actions">
-              <span class="muted-sm">Requer JWT (<code class="mono">admin</code>).</span>
-              <button type="submit" class="btn-primary btn-sm" id="btnGenerateIoTKey">Gerar Chave IoT (SHA-256)</button>
+              <span class="muted-sm">Só administrador.</span>
+              <button type="submit" class="btn-primary btn-sm" id="btnGenerateIoTKey">Gerar chave</button>
             </div>
           </form>
 
           <div id="iotKeyRevealBox" class="key-reveal-box hidden" aria-live="polite">
             <div class="block-head">
-              <strong>Chave IoT gerada — copie agora (exibição única)</strong>
+              <strong>Chave gerada. Copie agora, ela não aparece de novo.</strong>
               <button type="button" class="btn-ghost-sm" id="btnDismissIoTKeyReveal">Ocultar</button>
             </div>
             <div class="key-reveal-value mono" id="iotKeyRevealValue">—</div>
@@ -1952,58 +1913,48 @@
         </div>
 
         <!-- Bloco 3: Trilha de Auditoria Imutável & Backup Online -->
-        <div class="card-block admin-card admin-card-audit">
-          <div class="block-head">
-            <div class="alerts-title-wrap">
-              <h4>Trilha de Auditoria (Cadeia SHA-256)</h4>
-              <span class="status-badge chain-ok mono" id="auditChainBadge">Aguardando JWT</span>
+        <details class="carbon-accordion">
+          <summary>Auditoria <span class="status-badge chain-ok mono" id="auditChainBadge">Entre para ver</span></summary>
+          <div class="accordion-body">
+            <div class="block-head">
+              <div class="alerts-head-actions">
+                <select id="auditResourceFilter" class="select-input mono audit-filter-select" aria-label="Filtrar auditoria por recurso">
+                  <option value="">Todos os recursos</option>
+                  <option value="property">property</option>
+                  <option value="parcel">parcel</option>
+                  <option value="api_key">api_key</option>
+                  <option value="field_log">field_log</option>
+                  <option value="spray_plan">spray_plan</option>
+                  <option value="backup">backup</option>
+                  <option value="storage">storage</option>
+                  <option value="alert">alert</option>
+                  <option value="user">user</option>
+                </select>
+                <button type="button" class="btn-secondary btn-sm" id="btnTriggerAdminBackup">Fazer backup</button>
+                <button type="button" class="btn-ghost-sm" id="btnRefreshAuditLogs">Atualizar</button>
+              </div>
             </div>
-            <div class="alerts-head-actions">
-              <select id="auditResourceFilter" class="select-input mono audit-filter-select" aria-label="Filtrar auditoria por recurso">
-                <option value="">Todos os recursos</option>
-                <option value="property">property</option>
-                <option value="parcel">parcel</option>
-                <option value="api_key">api_key</option>
-                <option value="field_log">field_log</option>
-                <option value="spray_plan">spray_plan</option>
-                <option value="backup">backup</option>
-                <option value="storage">storage</option>
-                <option value="alert">alert</option>
-                <option value="user">user</option>
-              </select>
-              <button type="button" class="btn-secondary btn-sm" id="btnTriggerAdminBackup" title="Executa VACUUM INTO via POST /api/v1/admin/backup">Backup SQLite</button>
-              <button type="button" class="btn-ghost-sm" id="btnRefreshAuditLogs">Atualizar</button>
+            <div id="auditLogsList" class="admin-list audit-list">
+              <div class="muted-sm">Entre como administrador ou agrônomo para consultar a trilha de auditoria.</div>
             </div>
           </div>
-          <p class="helper-text">
-            Cada operação de escrita autenticada grava uma entrada encadeada em <code class="mono">audit_logs</code> (<code class="mono">GET /api/v1/admin/audit-logs</code>) com verificação contínua de integridade criptográfica.
-          </p>
+        </details>
 
-          <div id="auditLogsList" class="admin-list audit-list">
-            <div class="muted-sm">Autentique como Admin ou Agrônomo para consultar a trilha de auditoria.</div>
-          </div>
-        </div>
-
-        <!-- Bloco 4: Storage Dual-Backend (SQLite / PostGIS) & Exportação de Estado JSON -->
-        <div class="card-block admin-card admin-card-storage" id="storageDualCard">
-          <div class="block-head">
-            <div class="alerts-title-wrap">
-              <h4>Storage Dual-Backend (SQLite / PostGIS) &amp; Snapshot JSON</h4>
-              <span class="status-badge chain-ok mono" id="storageBackendBadge">Aguardando JWT</span>
+        <!-- Bloco 4: Banco de dados -->
+        <details class="carbon-accordion" id="storageDualCard">
+          <summary>Banco de dados <span class="status-badge chain-ok mono" id="storageBackendBadge">Entre para ver</span></summary>
+          <div class="accordion-body">
+            <div class="block-head">
+              <button type="button" class="btn-ghost-sm" id="btnRefreshStorageStatus">Atualizar</button>
             </div>
-            <button type="button" class="btn-ghost-sm" id="btnRefreshStorageStatus">Atualizar</button>
-          </div>
-          <p class="helper-text">
-            Camada de repositório abstrata (<code class="mono">src/storage/</code>): SQLite embarcado por padrão + adaptador PostgreSQL/PostGIS com verificador de conectividade (<code class="mono">/admin/storage/postgis/check</code>), runner de <code class="mono">postgis.sql</code> (<code class="mono">/migrate</code>) e exportação completa sanitizada (<code class="mono">GET /api/v1/admin/export-state</code>).
-          </p>
 
           <div id="storageStatusGrid" class="kpi-grid compact storage-kpi-grid">
-            <div class="muted-sm">Autentique como Admin ou Agrônomo para inspecionar SQLite, plano PostGIS e contagens por tabela.</div>
+            <div class="muted-sm">Entre como administrador ou agrônomo para ver o banco.</div>
           </div>
 
           <div class="storage-pg-box">
             <div class="form-row">
-              <label for="pgDsnInput">DSN PostgreSQL / PostGIS (Opcional — se vazio usa <code class="mono">DATABASE_URL</code>)</label>
+              <label for="pgDsnInput">DSN PostgreSQL / PostGIS (opcional; se vazio, usa <code class="mono">DATABASE_URL</code>)</label>
               <input type="text" id="pgDsnInput" class="text-input mono" placeholder="postgres://vitifield:senha@127.0.0.1:5432/vitifield" />
             </div>
             <div class="inline-actions">
@@ -2032,20 +1983,19 @@
             </div>
             <div id="exportStateResultBox" class="result-box hidden"></div>
           </div>
-        </div>
+          </div>
+        </details>
 
         <!-- Bloco 5: Auditoria de Segurança & Prontidão de Produção (v6.0) -->
         <div class="card-block admin-card admin-card-security" id="securityAuditCard">
           <div class="block-head">
             <div class="alerts-title-wrap">
-              <h4>Auditoria de Segurança &amp; Prontidão de Produção (v6.0)</h4>
-              <span class="status-badge chain-ok mono" id="securityAuditBadge">Aguardando Admin JWT</span>
+              <h4>Verificação de segurança</h4>
+              <span class="status-badge chain-ok mono" id="securityAuditBadge">Entre como administrador</span>
             </div>
             <button type="button" class="btn-primary btn-sm" id="btnRunSecurityAudit">Executar Auditoria</button>
           </div>
-          <p class="helper-text">
-            Inspeção em tempo real (<code class="mono">GET /api/v1/admin/security-audit</code>): valida segredos JWT/IoT, integridade SQLite WAL/FK (<code class="mono">PRAGMA quick_check</code>), cadeia SHA-256 de auditoria, proteção RBAC de auto-registro, cabeçalhos HTTP, rate limiters limitados em memória, paridade PostGIS e prontidão ONNX.
-          </p>
+          <p class="helper-text">Verifica segredos, integridade do banco, cadeia de auditoria, permissões, cabeçalhos HTTP, limites de requisição, PostGIS e o modelo ONNX.<span class="api-ref"> (<code class="mono">GET /api/v1/admin/security-audit</code>)</span></p>
           <div id="securityAuditKpis" class="kpi-grid compact security-kpi-grid">
             <div class="muted-sm">Autentique como Admin para executar a auditoria de prontidão de produção.</div>
           </div>
@@ -2059,11 +2009,11 @@
   <div id="authModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="modal-card">
       <div class="block-head">
-        <h4 id="authModalTitle">Autenticação JWT · VitiField Pro</h4>
+        <h4 id="authModalTitle">Entrar</h4>
         <button type="button" class="btn-ghost-sm" id="btnCloseAuthModal">Fechar</button>
       </div>
       <p class="helper-text">
-        Chama <code class="mono">POST /api/v1/auth/login</code> e mantém o token <code class="mono">Bearer</code> apenas em memória para operações de escrita (cadastro de parcelas e gestão).
+        O acesso fica guardado só nesta aba do navegador e é necessário para cadastrar parcelas e usar a área de gestão.
       </p>
       <form id="authLoginForm">
         <div class="form-row">
@@ -2075,8 +2025,8 @@
           <input type="password" id="authPasswordInput" class="text-input mono" value="vitifield2026" required />
         </div>
         <div class="inline-actions">
-          <button type="submit" class="btn-primary">Autenticar JWT</button>
-          <button type="button" class="btn-secondary" id="btnModalDemoLogin">Preencher &amp; Entrar (Admin Demo)</button>
+          <button type="submit" class="btn-primary">Entrar</button>
+          <button type="button" class="btn-secondary" id="btnModalDemoLogin">Entrar na demo</button>
         </div>
       </form>
     </div>

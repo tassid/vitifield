@@ -463,7 +463,7 @@ pub fn normalize_crop_type(raw: &str) -> Result<String, String> {
         "uva" | "videira" | "vinifera" | "grape" | "vine" => Ok("uva".to_string()),
         "maca" | "macieira" | "apple" => Ok("maca".to_string()),
         other => Err(format!(
-            "Cultura invalida '{other}'. Use 'uva' ou 'maca'."
+            "Cultura inválida '{other}'. Use 'uva' ou 'maçã'."
         )),
     }
 }
@@ -851,7 +851,7 @@ pub fn train_yield_model(
     cfg.validate()?;
     if records.len() < 5 {
         return Err(format!(
-            "Historico insuficiente para validacao cruzada ({} registro(s)); sao necessarios pelo menos 5 registros de safra.",
+            "Histórico insuficiente para validacao cruzada ({} registro(s)); sao necessarios pelo menos 5 registros de safra.",
             records.len()
         ));
     }
@@ -1552,7 +1552,7 @@ pub fn parse_harvest_history_csv(
         ','
     } else {
         return Err(
-            "Delimitador CSV nao identificado (use ';' ou ',' com cabecalho de colunas)."
+            "Delimitador CSV não identificado (use ';' ou ',' com cabecalho de colunas)."
                 .to_string(),
         );
     };
@@ -1568,7 +1568,7 @@ pub fn parse_harvest_history_csv(
     for required in ["parcel_id", "season_year", "actual_yield_t_ha"] {
         if !col_map.contains_key(required) {
             return Err(format!(
-                "Coluna obrigatoria '{required}' ausente no CSV. Minimo: parcel_id, season_year, actual_yield_t_ha (e opcionais crop_type, cultivar, ndvi_mean, ndre_mean, chilling_hours, gdd_accumulated, rainfall_mm, disease_severity_pct, clusters_per_plant, soil_moisture_pct, altitude_m)."
+                "Coluna obrigatória '{required}' ausente no CSV. Mínimo: parcel_id, season_year, actual_yield_t_ha (e opcionais crop_type, cultivar, ndvi_mean, ndre_mean, chilling_hours, gdd_accumulated, rainfall_mm, disease_severity_pct, clusters_per_plant, soil_moisture_pct, altitude_m)."
             ));
         }
     }
@@ -1620,7 +1620,7 @@ pub fn parse_harvest_history_csv(
             _ => {
                 rejected_rows.push(CsvRowRejection {
                     line_number,
-                    reason: "season_year invalido (esperado ano entre 1980 e 2100).".to_string(),
+                    reason: "season_year inválido (esperado ano entre 1980 e 2100).".to_string(),
                 });
                 continue;
             }
@@ -1633,7 +1633,7 @@ pub fn parse_harvest_history_csv(
             _ => {
                 rejected_rows.push(CsvRowRejection {
                     line_number,
-                    reason: "actual_yield_t_ha invalido (esperado > 0.2 e <= 150 t/ha)."
+                    reason: "actual_yield_t_ha inválido (esperado > 0.2 e <= 150 t/ha)."
                         .to_string(),
                 });
                 continue;
@@ -1821,7 +1821,7 @@ pub fn parse_harvest_history_csv(
             .map(|r| format!(" Linha {}: {}", r.line_number, r.reason))
             .unwrap_or_default();
         return Err(format!(
-            "Nenhum registro valido encontrado no CSV ({} linha(s) rejeitada(s)).{preview}",
+            "Nenhum registro válido encontrado no CSV ({} linha(s) rejeitada(s)).{preview}",
             rejected_rows.len()
         ));
     }
@@ -1859,27 +1859,27 @@ pub fn default_seed_harvest_history() -> Vec<HarvestRecordIn> {
         // --- p1 Chardonnay (400 HF req, baseline ~11.2 t/ha) ---
         ("p1", 2020, "uva", "Chardonnay", 0.74, 0.45, 365.0, 1590.0, 520.0, 2.2, 16.4, 24.5, 972, 10.15, "Safra 2020 seca moderada"),
         ("p1", 2021, "uva", "Chardonnay", 0.81, 0.52, 468.0, 1520.0, 665.0, 1.4, 19.6, 29.8, 972, 12.20, "Safra 2021 frio ideal e sanidade alta"),
-        ("p1", 2022, "uva", "Chardonnay", 0.72, 0.42, 415.0, 1480.0, 990.0, 9.8, 15.2, 34.0, 972, 9.10, "Safra 2022 excesso de chuva e pressao de mildio"),
+        ("p1", 2022, "uva", "Chardonnay", 0.72, 0.42, 415.0, 1480.0, 990.0, 9.8, 15.2, 34.0, 972, 9.10, "Safra 2022 excesso de chuva e pressao de míldio"),
         ("p1", 2023, "uva", "Chardonnay", 0.76, 0.47, 340.0, 1615.0, 610.0, 3.8, 17.0, 27.2, 972, 10.55, "Safra 2023 frio ligeiramente abaixo da meta"),
         ("p1", 2024, "uva", "Chardonnay", 0.80, 0.51, 452.0, 1545.0, 695.0, 2.0, 18.9, 29.1, 972, 11.85, "Safra 2024 bom equilibrio vegetativo"),
         ("p1", 2025, "uva", "Chardonnay", 0.78, 0.49, 430.0, 1550.0, 680.0, 2.5, 18.1, 28.6, 972, 11.35, "Safra 2025 referencia equilibrada"),
         // --- p2 Cabernet Sauvignon (450 HF req, baseline ~10.4 t/ha) ---
-        ("p2", 2020, "uva", "Cabernet Sauvignon", 0.69, 0.40, 390.0, 1620.0, 505.0, 3.9, 15.6, 23.8, 985, 9.45, "Safra 2020 estresse hidrico moderado"),
-        ("p2", 2021, "uva", "Cabernet Sauvignon", 0.77, 0.48, 510.0, 1540.0, 650.0, 2.4, 18.8, 29.0, 985, 11.40, "Safra 2021 brotacao uniforme"),
-        ("p2", 2022, "uva", "Cabernet Sauvignon", 0.66, 0.37, 455.0, 1495.0, 1040.0, 14.5, 13.8, 35.2, 985, 7.85, "Safra 2022 foco severo de mildio"),
+        ("p2", 2020, "uva", "Cabernet Sauvignon", 0.69, 0.40, 390.0, 1620.0, 505.0, 3.9, 15.6, 23.8, 985, 9.45, "Safra 2020 estresse hídrico moderado"),
+        ("p2", 2021, "uva", "Cabernet Sauvignon", 0.77, 0.48, 510.0, 1540.0, 650.0, 2.4, 18.8, 29.0, 985, 11.40, "Safra 2021 brotação uniforme"),
+        ("p2", 2022, "uva", "Cabernet Sauvignon", 0.66, 0.37, 455.0, 1495.0, 1040.0, 14.5, 13.8, 35.2, 985, 7.85, "Safra 2022 foco severo de míldio"),
         ("p2", 2023, "uva", "Cabernet Sauvignon", 0.71, 0.42, 375.0, 1630.0, 625.0, 6.2, 16.0, 26.8, 985, 9.60, "Safra 2023 inverno ameno"),
         ("p2", 2024, "uva", "Cabernet Sauvignon", 0.75, 0.46, 490.0, 1565.0, 710.0, 4.1, 17.9, 28.4, 985, 10.95, "Safra 2024 manejo VRA efetivo"),
-        ("p2", 2025, "uva", "Cabernet Sauvignon", 0.72, 0.43, 465.0, 1570.0, 725.0, 7.8, 16.7, 27.9, 985, 10.10, "Safra 2025 foco pontual de mildio"),
+        ("p2", 2025, "uva", "Cabernet Sauvignon", 0.72, 0.43, 465.0, 1570.0, 725.0, 7.8, 16.7, 27.9, 985, 10.10, "Safra 2025 foco pontual de míldio"),
         // --- p3 Syrah (380 HF req, baseline ~12.1 t/ha) ---
         ("p3", 2020, "uva", "Syrah", 0.77, 0.48, 355.0, 1610.0, 535.0, 2.0, 18.2, 25.4, 968, 11.20, "Safra 2020 boa concentracao fenolica"),
         ("p3", 2021, "uva", "Syrah", 0.84, 0.55, 445.0, 1545.0, 675.0, 1.2, 21.4, 30.2, 968, 13.45, "Safra 2021 recorde de carga equilibrada"),
-        ("p3", 2022, "uva", "Syrah", 0.75, 0.45, 405.0, 1500.0, 970.0, 8.6, 16.8, 33.8, 968, 10.05, "Safra 2022 chuva excessiva na floracao"),
+        ("p3", 2022, "uva", "Syrah", 0.75, 0.45, 405.0, 1500.0, 970.0, 8.6, 16.8, 33.8, 968, 10.05, "Safra 2022 chuva excessiva na floração"),
         ("p3", 2023, "uva", "Syrah", 0.79, 0.50, 335.0, 1635.0, 615.0, 3.2, 18.9, 27.8, 968, 11.65, "Safra 2023 alta soma termica"),
         ("p3", 2024, "uva", "Syrah", 0.82, 0.53, 435.0, 1560.0, 690.0, 1.9, 20.3, 29.6, 968, 12.75, "Safra 2024 conduzida em lira com raleio"),
         ("p3", 2025, "uva", "Syrah", 0.81, 0.52, 415.0, 1575.0, 685.0, 2.1, 19.8, 29.0, 968, 12.30, "Safra 2025 vigor pleno"),
         // --- p4 Maca Gala (600 HF req, baseline ~46.5 t/ha) ---
-        ("p4", 2020, "maca", "Gala", 0.72, 0.43, 520.0, 1410.0, 515.0, 4.8, 108.0, 24.0, 978, 41.20, "Safra 2020 deficit de frio e seca"),
-        ("p4", 2021, "maca", "Gala", 0.80, 0.51, 695.0, 1365.0, 670.0, 2.1, 134.0, 30.1, 978, 51.40, "Safra 2021 excelente quebra de dormencia"),
+        ("p4", 2020, "maca", "Gala", 0.72, 0.43, 520.0, 1410.0, 515.0, 4.8, 108.0, 24.0, 978, 41.20, "Safra 2020 déficit de frio e seca"),
+        ("p4", 2021, "maca", "Gala", 0.80, 0.51, 695.0, 1365.0, 670.0, 2.1, 134.0, 30.1, 978, 51.40, "Safra 2021 excelente quebra de dormência"),
         ("p4", 2022, "maca", "Gala", 0.70, 0.40, 610.0, 1320.0, 1030.0, 15.2, 98.0, 35.5, 978, 36.80, "Safra 2022 alta pressao de sarna da macieira"),
         ("p4", 2023, "maca", "Gala", 0.74, 0.45, 540.0, 1430.0, 620.0, 6.0, 114.0, 27.1, 978, 43.50, "Safra 2023 frio moderado"),
         ("p4", 2024, "maca", "Gala", 0.79, 0.49, 675.0, 1385.0, 705.0, 3.2, 128.0, 29.4, 978, 49.10, "Safra 2024 calibre uniforme"),
@@ -1888,7 +1888,7 @@ pub fn default_seed_harvest_history() -> Vec<HarvestRecordIn> {
         ("p5", 2020, "maca", "Fuji", 0.71, 0.42, 660.0, 1395.0, 520.0, 4.2, 118.0, 24.4, 992, 44.60, "Safra 2020 abaixo de 800 HF"),
         ("p5", 2021, "maca", "Fuji", 0.79, 0.50, 885.0, 1340.0, 665.0, 1.8, 148.0, 30.6, 992, 56.20, "Safra 2021 inverno rigoroso acima da meta"),
         ("p5", 2022, "maca", "Fuji", 0.69, 0.39, 770.0, 1310.0, 1020.0, 12.6, 108.0, 34.9, 992, 41.30, "Safra 2022 chuva e sarna severa"),
-        ("p5", 2023, "maca", "Fuji", 0.73, 0.44, 685.0, 1410.0, 610.0, 5.1, 124.0, 27.3, 992, 47.40, "Safra 2023 inducao de brotacao"),
+        ("p5", 2023, "maca", "Fuji", 0.73, 0.44, 685.0, 1410.0, 610.0, 5.1, 124.0, 27.3, 992, 47.40, "Safra 2023 inducao de brotação"),
         ("p5", 2024, "maca", "Fuji", 0.77, 0.48, 845.0, 1360.0, 700.0, 2.6, 140.0, 29.7, 992, 53.50, "Safra 2024 tela antigranizo e frio pleno"),
         ("p5", 2025, "maca", "Fuji", 0.75, 0.46, 815.0, 1370.0, 685.0, 3.2, 134.0, 28.9, 992, 51.20, "Safra 2025 alta qualidade de polpa"),
     ];
@@ -1925,8 +1925,8 @@ pub fn sample_harvest_csv() -> &'static str {
         "p1;2026;uva;Chardonnay;0,79;0,50;445;1540;670;2,1;18,5;29,0;972;11,65;Colheita real talhao 01 safra 2026\n",
         "p2;2026;uva;Cabernet Sauvignon;0,74;0,45;480;1560;690;4,5;17,4;28,2;985;10,75;Colheita real talhao 02 safra 2026\n",
         "p3;2026;uva;Syrah;0,82;0,53;425;1570;675;1,8;20,1;29,4;968;12,60;Colheita real talhao 03 safra 2026\n",
-        "p4;2026;maca;Gala;0,78;0,48;655;1380;685;3,5;125,0;29,0;978;48,20;Colheita real pomar Gala 2026\n",
-        "p5;2026;maca;Fuji;0,76;0,47;830;1365;690;2,8;137,0;29,3;992;52,40;Colheita real pomar Fuji 2026\n"
+        "p4;2026;maçã;Gala;0,78;0,48;655;1380;685;3,5;125,0;29,0;978;48,20;Colheita real pomar Gala 2026\n",
+        "p5;2026;maçã;Fuji;0,76;0,47;830;1365;690;2,8;137,0;29,3;992;52,40;Colheita real pomar Fuji 2026\n"
     )
 }
 
@@ -2075,7 +2075,7 @@ mod tests {
         let m_ens = compute_regression_metrics(&y, &ens_preds);
         assert!(
             m_ens.rmse_t_ha < m_ridge.rmse_t_ha * 0.65,
-            "Hybrid Ridge+GBDS deve reduzir fortemente RMSE em degrau nao-linear (ridge={}, ens={})",
+            "Hybrid Ridge+GBDS deve reduzir fortemente RMSE em degrau não-linear (ridge={}, ens={})",
             m_ridge.rmse_t_ha,
             m_ens.rmse_t_ha
         );

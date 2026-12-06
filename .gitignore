@@ -24,7 +24,7 @@ infra/.env.*
 !**/terraform.tfvars.example
 **/tfplan
 
-# Trained binary ML weights (generate via ml_training/train_wgisd_yolov8_onnx.py)
+# Trained binary ML weights (generate via ml_training/train_wgisd_yolo26_onnx.py)
 models/*.onnx
 models/*.pt
 ml_training/work/

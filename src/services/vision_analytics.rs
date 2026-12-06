@@ -234,7 +234,7 @@ pub fn cultivar_calibration_catalog() -> Vec<CultivarCalibrationProfile> {
             occlusion_factor_default: 1.35,
             typical_yield_min_t_ha: 6.5,
             typical_yield_max_t_ha: 13.0,
-            notes: "Cachos alongados de peso medio-alto; sensivel a estresse hidrico e mildio.".into(),
+            notes: "Cachos alongados de peso medio-alto; sensivel a estresse hídrico e míldio.".into(),
         },
         CultivarCalibrationProfile {
             cultivar_key: "merlot".into(),
@@ -469,7 +469,7 @@ pub fn horsfall_barratt_scale_table() -> Vec<HorsfallBarrattScaleEntry> {
             min_pct: 88.0,
             max_pct: 94.0,
             midpoint_pct: 91.0,
-            range_label: ">88% - 94% (Critico)".into(),
+            range_label: ">88% - 94% (Crítico)".into(),
             severity_class: "critico".into(),
         },
         HorsfallBarrattScaleEntry {
@@ -636,7 +636,7 @@ pub fn compute_vision_agronomic_analytics(
         (
             "equilibrada".to_string(),
             format!(
-                "Carga produtiva equilibrada para {} ({:.1} {}/planta, {:.2} kg/planta). Manter manejo nutricional e hidrico.",
+                "Carga produtiva equilibrada para {} ({:.1} {}/planta, {:.2} kg/planta). Manter manejo nutricional e hídrico.",
                 profile.display_name, clusters_per_plant, profile.unit_label, kg_per_plant
             ),
         )
@@ -675,7 +675,7 @@ pub fn compute_vision_agronomic_analytics(
     let dominant_pathogen_focus = if parcel.crop_type == "maca" {
         "Sarna da macieira (Venturia inaequalis) / Mancha foliar de Glomerella".to_string()
     } else {
-        "Mildio da videira (Plasmopara viticola) / Oidio / Antracnose".to_string()
+        "Míldio da videira (Plasmopara viticola) / Oidio / Antracnose".to_string()
     };
 
     let hb_recommendation = match hb.grade {
@@ -685,15 +685,15 @@ pub fn compute_vision_agronomic_analytics(
             hb.grade, canopy_severity_pct
         ),
         4 | 5 => format!(
-            "Limiar de acao atingido (HB Grau {}, {:.2}% no dossel). Programar pulverizacao dirigida (VRA) na proxima janela antideriva para {}.",
+            "Limiar de ação atingido (HB Grau {}, {:.2}% no dossel). Programar pulverização dirigida (VRA) na próxima janela antideriva para {}.",
             hb.grade, canopy_severity_pct, dominant_pathogen_focus
         ),
         6 | 7 => format!(
-            "Severidade alta (HB Grau {}, {:.2}% no dossel). Intervencao fitossanitaria prioritaria com verificacao de carencia (PHI) e reforco de cobertura foliar.",
+            "Severidade alta (HB Grau {}, {:.2}% no dossel). Intervenção fitossanitária prioritaria com verificacao de carência (PHI) e reforco de cobertura foliar.",
             hb.grade, canopy_severity_pct
         ),
         _ => format!(
-            "Severidade critica (HB Grau {}, {:.2}% no dossel). Risco de desfolha severa e perda de maturacao; acionar agronomo responsavel imediatamente.",
+            "Severidade crítica (HB Grau {}, {:.2}% no dossel). Risco de desfolha severa e perda de maturação; acionar agronomo responsavel imediatamente.",
             hb.grade, canopy_severity_pct
         ),
     };

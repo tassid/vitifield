@@ -155,7 +155,7 @@ async fn ai_status(State(st): State<AppState>, Query(q): Query<StatusQuery>) -> 
             onnx_model_ok,
             10,
             onnx["model_path"].as_str().unwrap_or("models/vitifield_wgisd.onnx").to_string(),
-            "Gere o modelo com ml_training/train_wgisd_yolov8_onnx.py e compile com --features onnx (no Mac: --features onnx-coreml).",
+            "Gere o modelo com ml_training/train_wgisd_yolo26_onnx.py e compile com --features onnx (no Mac: --features onnx-coreml).",
         ),
         check(
             "sensores",

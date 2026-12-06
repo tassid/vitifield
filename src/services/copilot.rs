@@ -187,7 +187,7 @@ pub fn build_initial_react_plan(
             "listar_manejo_campo",
             json!({"parcel_id": pid, "limit": 10}),
             format!(
-                "Consultando o caderno de campo da parcela {pid} para verificar periodo de carencia (PHI) ativo e aplicacoes recentes."
+                "Consultando o caderno de campo da parcela {pid} para verificar período de carência (PHI) ativo e aplicações recentes."
             ),
             "plan",
         );
@@ -200,7 +200,7 @@ pub fn build_initial_react_plan(
             "listar_alertas_ativos",
             json!({"only_active": true}),
             format!(
-                "Checando alertas agronomicos ativos (geada, mildio, sarna e deficit hidrico) com foco na parcela {pid}."
+                "Checando alertas agronomicos ativos (geada, míldio, sarna e déficit hídrico) com foco na parcela {pid}."
             ),
             "plan",
         );
@@ -242,7 +242,7 @@ pub fn build_initial_react_plan(
             cap,
             "consultar_clima_ao_vivo",
             json!({"past_days": 5, "forecast_days": 5}),
-            "Consultando indices agrometeorologicos ao vivo (risco de geada, mildio da videira e sarna da macieira).",
+            "Consultando indices agrometeorologicos ao vivo (risco de geada, míldio da videira e sarna da macieira).",
             "plan",
         );
     }
@@ -282,7 +282,7 @@ pub fn build_initial_react_plan(
             cap,
             "listar_parcelas",
             json!({}),
-            "Consultando vigor vegetativo (NDVI/NDRE) e estado fitossanitario das parcelas cadastradas.",
+            "Consultando vigor vegetativo (NDVI/NDRE) e estado fitossanitário das parcelas cadastradas.",
             "plan",
         );
     }
@@ -396,7 +396,7 @@ pub fn build_initial_react_plan(
             cap,
             "prever_risco_doencas_ml",
             d_args,
-            "Executando classificador probabilistico ML em Rust puro (Regressao Logistica L2 + Platt) para estimar risco 72h de mildio, sarna e deficit hidrico com explicabilidade aditiva.",
+            "Executando classificador probabilistico ML em Rust puro (Regressao Logistica L2 + Platt) para estimar risco 72h de míldio, sarna e déficit hídrico com explicabilidade aditiva.",
             "plan",
         );
         if contains_any(
@@ -449,7 +449,7 @@ pub fn build_initial_react_plan(
             cap,
             "historico_comparativo_visao",
             v_args,
-            "Consultando historico temporal de visao computacional (produtividade por cultivar e severidade na escala Horsfall-Barratt 1-12).",
+            "Consultando histórico temporal de visao computacional (produtividade por cultivar e severidade na escala Horsfall-Barratt 1-12).",
             "plan",
         );
     }
@@ -468,7 +468,7 @@ pub fn build_initial_react_plan(
             cap,
             "listar_parcelas",
             json!({}),
-            "Levantando panorama geral das parcelas cadastradas, area cultivada, NDVI e sintomas foliares.",
+            "Levantando panorama geral das parcelas cadastradas, área cultivada, NDVI e sintomas foliares.",
             "plan",
         );
         push_unique_step(
@@ -476,7 +476,7 @@ pub fn build_initial_react_plan(
             cap,
             "listar_alertas_ativos",
             json!({"only_active": true}),
-            "Verificando alertas agronomicos ativos que exigem intervencao imediata.",
+            "Verificando alertas agronomicos ativos que exigem intervenção imediata.",
             "plan",
         );
     }
@@ -534,7 +534,7 @@ pub fn derive_react_followups(
                     tool_name: "listar_manejo_campo".into(),
                     arguments: json!({"parcel_id": parcel_id, "limit": 8}),
                     thought: format!(
-                        "Checagem encadeada de seguranca operacional: verificando o caderno de campo de {parcel_id} para confirmar ausencia de conflito de carencia (PHI) ou aplicacao duplicada."
+                        "Checagem encadeada de seguranca operacional: verificando o caderno de campo de {parcel_id} para confirmar ausencia de conflito de carência (PHI) ou aplicação duplicada."
                     ),
                     phase: "chain_followup".into(),
                 });
@@ -562,7 +562,7 @@ pub fn derive_react_followups(
                         tool_name: "consultar_janelas_pulverizacao".into(),
                         arguments: json!({"parcel_id": parcel_id, "hours": 48, "offline": offline}),
                         thought: format!(
-                            "Alerta fitossanitario ativo detectado; encadeando verificacao de janelas antideriva 48h para indicar o horario seguro de controle em {parcel_id}."
+                            "Alerta fitossanitário ativo detectado; encadeando verificacao de janelas antideriva 48h para indicar o horario seguro de controle em {parcel_id}."
                         ),
                         phase: "chain_followup".into(),
                     });
@@ -570,7 +570,7 @@ pub fn derive_react_followups(
                     followups.push(PlannedReactTool {
                         tool_name: "rastrear_frio_sazonal".into(),
                         arguments: json!({"offline": offline}),
-                        thought: "Alerta de geada ativo; encadeando historico sazonal de horas de frio para contextualizar dormencia e risco de brotacao.".into(),
+                        thought: "Alerta de geada ativo; encadeando histórico sazonal de horas de frio para contextualizar dormência e risco de brotação.".into(),
                         phase: "chain_followup".into(),
                     });
                 }
@@ -583,7 +583,7 @@ pub fn derive_react_followups(
                     tool_name: "listar_parcelas".into(),
                     arguments: json!({}),
                     thought: format!(
-                        "Pergunta de colheita em {parcel_id}; encadeando consulta de parcelas para cruzar estagio de maturacao e produtividade estimada com a carencia PHI."
+                        "Pergunta de colheita em {parcel_id}; encadeando consulta de parcelas para cruzar estagio de maturação e produtividade estimada com a carência PHI."
                     ),
                     phase: "chain_followup".into(),
                 });
@@ -615,7 +615,7 @@ fn summarize_tool_output(tool_name: &str, val: &Value) -> String {
             let mildew = val["indices"]["disease_models"]["grape_downy_mildew"]["level"]
                 .as_str()
                 .unwrap_or("N/D");
-            format!("Clima ao vivo: {ch} HF (<=7,2 C), Geada {frost}, Mildio {mildew}")
+            format!("Clima ao vivo: {ch} HF (<=7,2 C), Geada {frost}, Míldio {mildew}")
         }
         "rastrear_frio_sazonal" => {
             let hf = val["summary"]["hf_le_7_2"]
@@ -645,7 +645,7 @@ fn summarize_tool_output(tool_name: &str, val: &Value) -> String {
             let phi_active = arr
                 .map(|a| a.iter().filter(|x| x["phi_active"].as_bool() == Some(true)).count())
                 .unwrap_or(0);
-            format!("{count} registro(s) no caderno ({phi_active} em carencia ativa)")
+            format!("{count} registro(s) no caderno ({phi_active} em carência ativa)")
         }
         "simular_margem_safra" => {
             let rev = val["summary"]["total_gross_revenue_brl"].as_f64().unwrap_or(0.0);
@@ -656,7 +656,7 @@ fn summarize_tool_output(tool_name: &str, val: &Value) -> String {
         "otimizar_operacoes_vitigeoss" => {
             let days = val["summary"]["makespan_days"].as_f64().unwrap_or(0.0);
             let tasks = val["schedule"].as_array().map(|a| a.len()).unwrap_or(0);
-            format!("Cronograma otimizado: {tasks} operacoes em {days:.1} dias")
+            format!("Cronograma otimizado: {tasks} operações em {days:.1} dias")
         }
         "diagnosticar_nos_edge" => {
             let count = val["count"].as_u64().unwrap_or(0);
@@ -680,13 +680,13 @@ fn summarize_tool_output(tool_name: &str, val: &Value) -> String {
                 let hi = pred["ci90_high_t_ha"].as_f64().unwrap_or(0.0);
                 let cv_r2 = val["model_cv"]["r2"].as_f64().unwrap_or(0.0);
                 format!(
-                    "Previsao ML Ridge+GBDS: {y:.2} t/ha (IC 90%: {lo:.2}-{hi:.2} t/ha; CV R2={cv_r2:.4})"
+                    "Previsão ML Ridge+GBDS: {y:.2} t/ha (IC 90%: {lo:.2}-{hi:.2} t/ha; CV R2={cv_r2:.4})"
                 )
             } else {
                 let n = val["count"].as_u64().unwrap_or(0);
                 let tons = val["predicted_total_tons"].as_f64().unwrap_or(0.0);
                 let cv_r2 = val["model_cv"]["r2"].as_f64().unwrap_or(0.0);
-                format!("Previsao ML de {n} parcela(s): {tons:.1} t totais (CV R2={cv_r2:.4})")
+                format!("Previsão ML de {n} parcela(s): {tons:.1} t totais (CV R2={cv_r2:.4})")
             }
         }
         "treinar_modelo_produtividade_ml" => {
@@ -1493,7 +1493,7 @@ pub fn synthesize_decision_verdict(
 
             if green == 0 && yellow == 0 {
                 blockers.push(format!(
-                    "Sem janela climatica segura no horizonte ({red}h vermelhas por vento/chuva/Delta-T fora da faixa)."
+                    "Sem janela climática segura no horizonte ({red}h vermelhas por vento/chuva/Delta-T fora da faixa)."
                 ));
             } else if green == 0 && yellow > 0 {
                 cautions.push(format!(
@@ -1501,7 +1501,7 @@ pub fn synthesize_decision_verdict(
                 ));
             } else if red > green {
                 cautions.push(format!(
-                    "Ha {red}h improprias (vermelhas) no periodo — restringir a aplicacao estritamente ao bloco verde recomendado."
+                    "Ha {red}h improprias (vermelhas) no período — restringir a aplicação estritamente ao bloco verde recomendado."
                 ));
             }
         }
@@ -1513,7 +1513,7 @@ pub fn synthesize_decision_verdict(
                 .filter(|x| x["phi_active"].as_bool() == Some(true))
                 .map(|x| {
                     format!(
-                        "{} (colheita liberada apos {})",
+                        "{} (colheita liberada após {})",
                         x["product_name"].as_str().unwrap_or("produto"),
                         x["harvest_safe_after"]
                             .as_str()
@@ -1524,7 +1524,7 @@ pub fn synthesize_decision_verdict(
                 .collect();
             if !phi_entries.is_empty() {
                 cautions.push(format!(
-                    "Carencia (PHI) ativa em {parcel_id}: {}. Nova aplicacao reiniciara o prazo de carencia e exige compatibilidade de principio ativo.",
+                    "Carência (PHI) ativa em {parcel_id}: {}. Nova aplicação reiniciara o prazo de carência e exige compatibilidade de principio ativo.",
                     phi_entries.join("; ")
                 ));
             }
@@ -1546,11 +1546,11 @@ pub fn synthesize_decision_verdict(
                 let title = a["title"].as_str().unwrap_or("Alerta ativo");
                 if cat.contains("geada") {
                     cautions.push(format!(
-                        "Alerta de geada ativo em {parcel_id} ({title}) — evitar pulverizacao com folha molhada ou risco de congelamento."
+                        "Alerta de geada ativo em {parcel_id} ({title}) — evitar pulverização com folha molhada ou risco de congelamento."
                     ));
                 } else {
                     cautions.push(format!(
-                        "Alerta fitossanitario ativo em {parcel_id}: {title} (justifica prioridade na primeira janela verde)."
+                        "Alerta fitossanitário ativo em {parcel_id}: {title} (justifica prioridade na primeira janela verde)."
                     ));
                 }
             }
@@ -1563,17 +1563,17 @@ pub fn synthesize_decision_verdict(
         let (verdict, headline) = if !blockers.is_empty() {
             (
                 "BLOQUEADO".to_string(),
-                format!("Pulverizacao em {parcel_id} bloqueada pelas condicoes atuais."),
+                format!("Pulverização em {parcel_id} bloqueada pelas condições atuais."),
             )
         } else if !cautions.is_empty() {
             (
                 "APROVADO_COM_RESSALVAS".to_string(),
-                format!("Pulverizacao em {parcel_id} viavel na janela verde, com ressalvas operacionais/PHI."),
+                format!("Pulverização em {parcel_id} viavel na janela verde, com ressalvas operacionais/PHI."),
             )
         } else {
             (
                 "APROVADO".to_string(),
-                format!("Pulverizacao em {parcel_id} liberada dentro das janelas verdes antideriva."),
+                format!("Pulverização em {parcel_id} liberada dentro das janelas verdes antideriva."),
             )
         };
 
@@ -1597,7 +1597,7 @@ pub fn synthesize_decision_verdict(
             .filter(|x| x["phi_active"].as_bool() == Some(true))
             .map(|x| {
                 format!(
-                    "{} (liberado apos {})",
+                    "{} (liberado após {})",
                     x["product_name"].as_str().unwrap_or("produto"),
                     x["harvest_safe_after"]
                         .as_str()
@@ -1609,7 +1609,7 @@ pub fn synthesize_decision_verdict(
         if !phi_entries.is_empty() {
             return Some(CopilotDecisionVerdict {
                 verdict: "BLOQUEADO".into(),
-                headline: format!("Colheita em {parcel_id} bloqueada por periodo de carencia (PHI) ativo."),
+                headline: format!("Colheita em {parcel_id} bloqueada por período de carência (PHI) ativo."),
                 parcel_id: parcel_id.to_string(),
                 blockers: phi_entries,
                 cautions: Vec::new(),
@@ -1619,7 +1619,7 @@ pub fn synthesize_decision_verdict(
         }
         return Some(CopilotDecisionVerdict {
             verdict: "APROVADO".into(),
-            headline: format!("Parcela {parcel_id} sem carencia (PHI) ativa — liberada para colheita."),
+            headline: format!("Parcela {parcel_id} sem carência (PHI) ativa — liberada para colheita."),
             parcel_id: parcel_id.to_string(),
             blockers: Vec::new(),
             cautions: Vec::new(),
@@ -1659,7 +1659,7 @@ fn synthesize_local_grounded_reply(
                 "listar_alertas_ativos" => {
                     if let Some(arr) = val.as_array() {
                         if arr.is_empty() {
-                            parts.push("Nenhum alerta agronomico critico ou ativo no momento.".into());
+                            parts.push("Nenhum alerta agronomico crítico ou ativo no momento.".into());
                         } else {
                             let titles: Vec<String> = arr
                                 .iter()
@@ -1696,7 +1696,7 @@ fn synthesize_local_grounded_reply(
                         .map(short_iso_window)
                         .unwrap_or_else(|| "sem janela verde imediata".into());
                     parts.push(format!(
-                        "Nas janelas antideriva da parcela {parcel_id} constam {green}h ideais (verdes), {yellow}h de cautela (amarelas) e {red}h improprias por vento/chuva/Delta-T (vermelhas), com proxima janela verde em {next_win}."
+                        "Nas janelas antideriva da parcela {parcel_id} constam {green}h ideais (verdes), {yellow}h de cautela (amarelas) e {red}h improprias por vento/chuva/Delta-T (vermelhas), com próxima janela verde em {next_win}."
                     ));
                 }
                 "planejar_calda_pulverizacao" => {
@@ -1706,7 +1706,7 @@ fn synthesize_local_grounded_reply(
                     let cost = val["total_cost_brl"].as_f64().unwrap_or(0.0);
                     let saved_pct = val["vra_savings_pct"].as_f64().unwrap_or(0.0);
                     parts.push(format!(
-                        "O plano de calda VRA encadeado para {parcel_id} estima {vol:.1} L em {tanks} tanque(s) ({hrs:.2}h de operacao, economia VRA de {saved_pct:.1}%, custo aproximado R$ {cost:.2})."
+                        "O plano de calda VRA encadeado para {parcel_id} estima {vol:.1} L em {tanks} tanque(s) ({hrs:.2}h de operação, economia VRA de {saved_pct:.1}%, custo aproximado R$ {cost:.2})."
                     ));
                 }
                 "listar_manejo_campo" => {
@@ -1716,7 +1716,7 @@ fn synthesize_local_grounded_reply(
                             .filter(|x| x["phi_active"].as_bool() == Some(true))
                             .map(|x| {
                                 format!(
-                                    "{} (liberado apos {})",
+                                    "{} (liberado após {})",
                                     x["product_name"].as_str().unwrap_or("produto"),
                                     x["harvest_safe_after"]
                                         .as_str()
@@ -1727,12 +1727,12 @@ fn synthesize_local_grounded_reply(
                             .collect();
                         if active_phi.is_empty() {
                             parts.push(format!(
-                                "No caderno de campo da parcela {parcel_id} ({} registros), nao ha periodo de carencia (PHI) ativo — talhao liberado para colheita.",
+                                "No caderno de campo da parcela {parcel_id} ({} registros), não ha período de carência (PHI) ativo — talhao liberado para colheita.",
                                 arr.len()
                             ));
                         } else {
                             parts.push(format!(
-                                "No caderno de campo de {parcel_id} ha carencia (PHI) ativa: {}.",
+                                "No caderno de campo de {parcel_id} ha carência (PHI) ativa: {}.",
                                 active_phi.join("; ")
                             ));
                         }
@@ -1756,7 +1756,7 @@ fn synthesize_local_grounded_reply(
                         .as_str()
                         .unwrap_or("N/D");
                     parts.push(format!(
-                        "Clima recente/previsto (Open-Meteo): {ch} HF no recorte, risco de geada {frost}, mildio da videira {mildew} e sarna da macieira {scab}."
+                        "Clima recente/previsto (Open-Meteo): {ch} HF no recorte, risco de geada {frost}, míldio da videira {mildew} e sarna da macieira {scab}."
                     ));
                 }
                 "simular_margem_safra" => {
@@ -1765,14 +1765,14 @@ fn synthesize_local_grounded_reply(
                     let loss = val["summary"]["avoided_climate_disease_loss_brl"].as_f64().unwrap_or(0.0);
                     let payback = val["summary"]["estimated_payback_days"].as_f64().unwrap_or(0.0);
                     parts.push(format!(
-                        "Na simulacao economica ilustrativa: receita bruta projetada de R$ {rev:.2}, economia VRA de R$ {vra:.2}, perda climatica/sanitaria evitada de R$ {loss:.2} e payback estimado de {payback:.0} dias para o hardware ESP32."
+                        "Na simulacao economica ilustrativa: receita bruta projetada de R$ {rev:.2}, economia VRA de R$ {vra:.2}, perda climática/sanitária evitada de R$ {loss:.2} e payback estimado de {payback:.0} dias para o hardware ESP32."
                     ));
                 }
                 "otimizar_operacoes_vitigeoss" => {
                     let days = val["summary"]["makespan_days"].as_f64().unwrap_or(0.0);
                     let env_idx = val["summary"]["total_environmental_index"].as_f64().unwrap_or(0.0);
                     parts.push(format!(
-                        "O otimizador VitiGEOSS escalonou todas as operacoes em {days:.1} dias com indice ambiental {env_idx:.2}."
+                        "O otimizador VitiGEOSS escalonou todas as operações em {days:.1} dias com índice ambiental {env_idx:.2}."
                     ));
                 }
                 "diagnosticar_nos_edge" => {
@@ -1790,7 +1790,7 @@ fn synthesize_local_grounded_reply(
                         "com divergencia"
                     };
                     parts.push(format!(
-                        "Auditoria interna de seguranca: pontuacao {score}% (nivel {level}, cadeia SHA-256 {chain})."
+                        "Auditoria interna de seguranca: pontuacao {score}% (nível {level}, cadeia SHA-256 {chain})."
                     ));
                 }
                 "listar_parcelas" => {
@@ -1826,7 +1826,7 @@ fn synthesize_local_grounded_reply(
     }
 
     if parts.is_empty() {
-        "Consulta concluida. Pergunte sobre alertas de geada, horas de frio, janelas de pulverizacao, caderno de campo, margem da safra ou sensores LoRaWAN/ESP32.".to_string()
+        "Consulta concluida. Pergunte sobre alertas de geada, horas de frio, janelas de pulverização, caderno de campo, margem da safra ou sensores LoRaWAN/ESP32.".to_string()
     } else {
         parts.join(" ")
     }
@@ -2317,7 +2317,7 @@ async fn execute_react_pipeline(
         .map(|d| format!("\nVeredito cruzado: {} — {}", d.verdict, d.headline))
         .unwrap_or_default();
     let llm_user_prompt = format!(
-        "Pergunta do usuario: {msg}\nParcela em foco: {target_parcel}{verdict_line}\nTrilha ReAct de ferramentas MCP executadas:\n{}\nSintese base verificada: {grounded_fallback}{}",
+        "Pergunta do usuário: {msg}\nParcela em foco: {target_parcel}{verdict_line}\nTrilha ReAct de ferramentas MCP executadas:\n{}\nSintese base verificada: {grounded_fallback}{}",
         context_block.join("\n"),
         crate::services::copilot_ext::prompt_block(&rag_hits)
     );
@@ -2620,7 +2620,7 @@ mod tests {
 
     #[test]
     fn test_compound_spray_plan_and_dynamic_react_chaining() {
-        let q = "Posso pulverizar a P3 amanha considerando vento, carencia e alertas?";
+        let q = "Posso pulverizar a P3 amanha considerando vento, carência e alertas?";
         let plan = build_initial_react_plan(q, Some("p1"), 5, true);
         let names: Vec<&str> = plan.iter().map(|p| p.tool_name.as_str()).collect();
         assert_eq!(
@@ -2659,7 +2659,7 @@ mod tests {
 
     #[test]
     fn test_decision_verdict_blocked_vs_approved_with_cautions() {
-        let q = "Posso pulverizar a P3 amanha considerando vento, carencia e alertas?";
+        let q = "Posso pulverizar a P3 amanha considerando vento, carência e alertas?";
 
         // Case 1: 0 green & 0 yellow hours -> BLOQUEADO
         let blocked_exec = vec![(
@@ -2700,7 +2700,7 @@ mod tests {
             (
                 "listar_alertas_ativos".to_string(),
                 Ok(json!([
-                    {"parcel_id": "p3", "category": "mildio", "severity": "alto", "title": "Risco Alto de Mildio em P3"}
+                    {"parcel_id": "p3", "category": "mildio", "severity": "alto", "title": "Risco Alto de Míldio em P3"}
                 ])),
             ),
         ];

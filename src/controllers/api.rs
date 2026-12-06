@@ -99,7 +99,7 @@ pub(crate) fn extract_jwt(headers: &HeaderMap, cfg: &AppConfig) -> Result<JwtCla
     let raw = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
-        .ok_or_else(|| err_resp(StatusCode::UNAUTHORIZED, "Header Authorization: Bearer <token> obrigatorio."))?;
+        .ok_or_else(|| err_resp(StatusCode::UNAUTHORIZED, "Header Authorization: Bearer <token> obrigatório."))?;
     let token = raw
         .strip_prefix("Bearer ")
         .or_else(|| raw.strip_prefix("bearer "))
@@ -391,7 +391,7 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "engine": "Rust + Axum 0.8 + Tokio (padrao arquitetural Loco.rs)",
         "version": env!("CARGO_PKG_VERSION"),
         "target_cloud": "Oracle Cloud Always Free (Ampere A1 ARM · 2 OCPUs / 12 GB RAM)",
-        "auth": "JWT HS256 (RBAC: admin, agronomo, produtor) + X-API-Key IoT por estacao (SHA-256)",
+        "auth": "JWT HS256 (RBAC: admin, agronomo, produtor) + X-API-Key IoT por estação (SHA-256)",
         "realtime_sse": "/api/v1/events/stream",
         "openapi_docs": "/docs",
         "prometheus_metrics": "/metrics",
@@ -432,7 +432,7 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         "ml_disease_predict_api": "/api/v1/ml/predict-disease",
         "ml_disease_train_api": "/api/v1/ml/train-disease",
         "ml_disease_observations_api": "/api/v1/ml/disease/observations",
-        "ml_disease_engine": "Pure Rust L2 Logistic Regression (IRLS) + Platt Calibration OOF (Mildio, Sarna, Deficit Hidrico 72h)",
+        "ml_disease_engine": "Pure Rust L2 Logistic Regression (IRLS) + Platt Calibration OOF (Míldio, Sarna, Déficit Hídrico 72h)",
         "onnx_feature_compiled": onnx_status.compiled_with_onnx_feature,
         "onnx_coreml_compiled": onnx_status.compiled_with_coreml_feature,
         "onnx_execution_provider": onnx_status.execution_provider_active,
@@ -465,7 +465,7 @@ async fn auth_register(
     if !req.email.contains('@') || req.password.len() < 6 {
         return err_resp(
             StatusCode::BAD_REQUEST,
-            "Informe um e-mail valido e senha com pelo menos 6 caracteres.",
+            "Informe um e-mail válido e senha com pelo menos 6 caracteres.",
         )
         .into_response();
     }
@@ -488,7 +488,7 @@ async fn auth_register(
         _ => {
             return err_resp(
                 StatusCode::BAD_REQUEST,
-                "Perfil invalido. Use 'produtor', 'agronomo' ou 'admin'.",
+                "Perfil inválido. Use 'produtor', 'agronomo' ou 'admin'.",
             )
             .into_response();
         }
@@ -512,7 +512,7 @@ async fn auth_register(
         "user",
         &user.id.to_string(),
         StatusCode::CREATED,
-        &format!("Novo usuario registrado: {} ({})", user.email, user.role),
+        &format!("Novo usuário registrado: {} ({})", user.email, user.role),
         json!({"name": user.name, "role": user.role}),
     );
     (
@@ -606,7 +606,7 @@ async fn create_parcel(
         {
             return Err(err_resp(
                 StatusCode::NOT_FOUND,
-                format!("Propriedade '{trimmed}' nao encontrada."),
+                format!("Propriedade '{trimmed}' não encontrada."),
             ));
         }
     }
@@ -653,7 +653,7 @@ async fn parcel_report_html(State(st): State<AppState>, Path(id): Path<String>) 
         .db
         .get_parcel(&id)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
-        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{id}' nao encontrada.")))?;
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{id}' não encontrada.")))?;
     let readings = st
         .db
         .list_iot_filtered(Some(&id), 20)
@@ -683,7 +683,7 @@ async fn parcel_subzones(
         .db
         .get_parcel(&id)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
-        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{id}' nao encontrada.")))?;
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{id}' não encontrada.")))?;
     Ok(Json(geo::build_management_subzones(&p, q.rows, q.cols)))
 }
 
@@ -740,7 +740,7 @@ async fn import_spatial_parcels(
         {
             return Err(err_resp(
                 StatusCode::NOT_FOUND,
-                format!("Propriedade '{pid}' nao encontrada."),
+                format!("Propriedade '{pid}' não encontrada."),
             ));
         }
     }
@@ -824,7 +824,7 @@ async fn delete_parcel(
         .delete_parcel(&id)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if !deleted {
-        return Err(err_resp(StatusCode::NOT_FOUND, format!("Parcela '{id}' nao encontrada.")));
+        return Err(err_resp(StatusCode::NOT_FOUND, format!("Parcela '{id}' não encontrada.")));
     }
     st.events
         .publish("parcel_deleted", json!({"type": "parcel_deleted", "id": id}));
@@ -873,7 +873,7 @@ async fn resolve_alert(
         .resolve_alert(id)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if !ok {
-        return Err(err_resp(StatusCode::NOT_FOUND, format!("Alerta {id} nao encontrado.")));
+        return Err(err_resp(StatusCode::NOT_FOUND, format!("Alerta {id} não encontrado.")));
     }
     st.events
         .publish("alert_resolved", json!({"type": "alert_resolved", "id": id}));
@@ -1076,7 +1076,7 @@ async fn meteo_season_chill_compare(
                 let y = trimmed.parse::<i32>().map_err(|_| {
                     err_resp(
                         StatusCode::BAD_REQUEST,
-                        format!("Ano invalido em 'years': '{trimmed}'. Use inteiros separados por virgula (ex.: 2024,2025)."),
+                        format!("Ano inválido em 'years': '{trimmed}'. Use inteiros separados por virgula (ex.: 2024,2025)."),
                     )
                 })?;
                 if !parsed.contains(&y) {
@@ -1199,7 +1199,7 @@ async fn vision_analyze(
         .db
         .get_parcel(&q.parcel_id)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
-        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{}' nao encontrada.", q.parcel_id)))?;
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{}' não encontrada.", q.parcel_id)))?;
 
     let overrides = vision_analytics::VisionCalibrationOverrides {
         plants_in_frame: q.plants_in_frame,
@@ -1308,7 +1308,7 @@ async fn vision_annotate(
         .db
         .get_parcel(&q.parcel_id)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
-        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{}' nao encontrada.", q.parcel_id)))?;
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{}' não encontrada.", q.parcel_id)))?;
 
     let overrides = vision_analytics::VisionCalibrationOverrides {
         plants_in_frame: q.plants_in_frame,
@@ -1427,7 +1427,7 @@ async fn vision_history(
         {
             return Err(err_resp(
                 StatusCode::NOT_FOUND,
-                format!("Parcela '{}' nao encontrada.", pid),
+                format!("Parcela '{}' não encontrada.", pid),
             ));
         }
     }
@@ -1441,7 +1441,7 @@ async fn vision_history(
         {
             return Err(err_resp(
                 StatusCode::NOT_FOUND,
-                format!("Propriedade '{}' nao encontrada.", prop_id),
+                format!("Propriedade '{}' não encontrada.", prop_id),
             ));
         }
     }
@@ -1517,7 +1517,7 @@ async fn optimizer_schedule(
     if let Some(ids) = req.parcel_ids {
         parcels.retain(|p| ids.contains(&p.id));
         if parcels.is_empty() {
-            return Err(err_resp(StatusCode::NOT_FOUND, "Nenhuma parcela valida encontrada."));
+            return Err(err_resp(StatusCode::NOT_FOUND, "Nenhuma parcela válida encontrada."));
         }
     }
     Ok(Json(vitigeoss::optimize_schedule(&parcels, &req.priority)))
@@ -1903,7 +1903,7 @@ async fn ingest_edge_batch(
     } else {
         return err_resp(
             StatusCode::UNAUTHORIZED,
-            "Autenticacao obrigatoria para lote Edge: informe X-API-Key (chave IoT) ou Authorization: Bearer <jwt>.",
+            "Autenticação obrigatória para lote Edge: informe X-API-Key (chave IoT) ou Authorization: Bearer <jwt>.",
         )
         .into_response();
     };
@@ -1999,7 +1999,7 @@ async fn ingest_edge_batch(
                     reading_id: None,
                     alerts_triggered: 0,
                     buffered_offline: item.buffered_offline,
-                    error: Some(format!("Parcela '{}' nao encontrada.", resolved.reading.parcel_id)),
+                    error: Some(format!("Parcela '{}' não encontrada.", resolved.reading.parcel_id)),
                 });
                 continue;
             }
@@ -2172,7 +2172,7 @@ async fn edge_provision(
         .db
         .get_parcel(pid)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
-        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{pid}' nao encontrada.")))?;
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{pid}' não encontrada.")))?;
     let dev = q.device_id.as_deref().unwrap_or("");
     let gw = q.gateway_id.as_deref().unwrap_or("gw-fazenda-vacaria-01");
     let srv = q.server_url.as_deref().unwrap_or("http://127.0.0.1:8080");
@@ -2197,7 +2197,7 @@ async fn get_property(
         .db
         .get_property(&id)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
-        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Propriedade '{id}' nao encontrada.")))?;
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Propriedade '{id}' não encontrada.")))?;
     let parcels = st
         .db
         .list_parcels_by_property(Some(&id))
@@ -2268,7 +2268,7 @@ async fn update_property(
         .db
         .update_property(&id, &upd)
         .map_err(|e| err_resp(StatusCode::CONFLICT, e))?
-        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Propriedade '{id}' nao encontrada.")))?;
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Propriedade '{id}' não encontrada.")))?;
     let val = serde_json::to_value(&updated).unwrap_or_else(|_| json!({}));
     st.events
         .publish("property_updated", json!({"type": "property_updated", "property": val}));
@@ -2308,11 +2308,11 @@ async fn delete_property(
     {
         DeletePropertyOutcome::NotFound => Err(err_resp(
             StatusCode::NOT_FOUND,
-            format!("Propriedade '{id}' nao encontrada."),
+            format!("Propriedade '{id}' não encontrada."),
         )),
         DeletePropertyOutcome::HasLinkedParcels(n) => Err(err_resp(
             StatusCode::CONFLICT,
-            format!("Nao e possivel remover a propriedade '{id}': existem {n} parcela(s) vinculada(s). Remova ou reatribua as parcelas primeiro."),
+            format!("Não e possível remover a propriedade '{id}': existem {n} parcela(s) vinculada(s). Remova ou reatribua as parcelas primeiro."),
         )),
         DeletePropertyOutcome::Deleted => {
             st.events
@@ -2378,7 +2378,7 @@ async fn admin_create_api_key(
     if claims.role != "admin" {
         return Err(err_resp(
             StatusCode::FORBIDDEN,
-            "Somente o perfil 'admin' pode gerar chaves IoT de estacao.",
+            "Somente o perfil 'admin' pode gerar chaves IoT de estação.",
         ));
     }
     governance::validate_api_key_create(&input).map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
@@ -2391,7 +2391,7 @@ async fn admin_create_api_key(
     {
         return Err(err_resp(
             StatusCode::NOT_FOUND,
-            format!("Propriedade '{}' nao encontrada.", input.property_id),
+            format!("Propriedade '{}' não encontrada.", input.property_id),
         ));
     }
     if let Some(ref pid) = input.parcel_id {
@@ -2405,7 +2405,7 @@ async fn admin_create_api_key(
         {
             return Err(err_resp(
                 StatusCode::NOT_FOUND,
-                format!("Parcela '{trimmed}' nao encontrada."),
+                format!("Parcela '{trimmed}' não encontrada."),
             ));
         }
     }
@@ -2445,7 +2445,7 @@ async fn admin_create_api_key(
         &saved.id.to_string(),
         StatusCode::CREATED,
         &format!(
-            "Chave IoT SHA-256 gerada para estacao '{}' (prefixo {}, propriedade {})",
+            "Chave IoT SHA-256 gerada para estação '{}' (prefixo {}, propriedade {})",
             saved.station_id, saved.key_prefix, saved.property_id
         ),
         json!({
@@ -2458,7 +2458,7 @@ async fn admin_create_api_key(
 
     let out = IoTApiKeyCreatedOut {
         api_key: raw_key,
-        warning: "Copie esta chave agora. Apenas o hash SHA-256 foi salvo no SQLite; ela nao podera ser exibida novamente.".into(),
+        warning: "Copie esta chave agora. Apenas o hash SHA-256 foi salvo no SQLite; ela não podera ser exibida novamente.".into(),
         key: saved,
     };
     Ok((
@@ -2483,7 +2483,7 @@ async fn admin_revoke_api_key(
         .db
         .revoke_api_key(id, &claims.sub)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
-        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Chave IoT #{id} nao encontrada.")))?;
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Chave IoT #{id} não encontrada.")))?;
     st.events
         .publish("api_key_revoked", json!({"type": "api_key_revoked", "key": revoked}));
     record_audit(
@@ -2498,7 +2498,7 @@ async fn admin_revoke_api_key(
         &id.to_string(),
         StatusCode::OK,
         &format!(
-            "Chave IoT #{id} da estacao '{}' ({}) revogada",
+            "Chave IoT #{id} da estação '{}' ({}) revogada",
             revoked.station_id, revoked.key_prefix
         ),
         json!({"station_id": revoked.station_id, "key_prefix": revoked.key_prefix}),
@@ -2808,7 +2808,7 @@ async fn spray_windows(
             .db
             .get_parcel(pid)
             .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
-            .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{pid}' nao encontrada.")))?;
+            .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{pid}' não encontrada.")))?;
         Some(p)
     } else {
         None
@@ -2837,7 +2837,7 @@ async fn spray_plan(
             .db
             .get_parcel(pid)
             .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
-            .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{pid}' nao encontrada.")))?;
+            .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, format!("Parcela '{pid}' não encontrada.")))?;
         Some(p)
     } else if req.custom_area_ha.is_none() {
         st.db
@@ -2937,7 +2937,7 @@ async fn admin_security_audit(
     if claims.role != "admin" {
         return Err(err_resp(
             StatusCode::FORBIDDEN,
-            "Apenas perfil 'admin' pode executar a auditoria de seguranca e prontidao de producao.",
+            "Apenas perfil 'admin' pode executar a auditoria de seguranca e prontidao de produção.",
         ));
     }
     st.metrics.inc_security_audits();
@@ -3118,7 +3118,7 @@ async fn ml_yield_history(
         {
             return Err(err_resp(
                 StatusCode::NOT_FOUND,
-                format!("Parcela '{pid}' nao encontrada."),
+                format!("Parcela '{pid}' não encontrada."),
             ));
         }
     }
@@ -3213,7 +3213,7 @@ async fn ml_import_history_csv(
         let parsed: MlCsvImportJsonBody = serde_json::from_str(trimmed).map_err(|e| {
             err_resp(
                 StatusCode::BAD_REQUEST,
-                format!("JSON invalido para importacao de CSV: {e}"),
+                format!("JSON inválido para importacao de CSV: {e}"),
             )
         })?;
         (
@@ -3312,7 +3312,7 @@ async fn ml_yield_train(State(st): State<AppState>, body: Bytes) -> Result<Json<
         serde_json::from_str(&trimmed).map_err(|e| {
             err_resp(
                 StatusCode::BAD_REQUEST,
-                format!("JSON de configuracao ML invalido: {e}"),
+                format!("JSON de configuração ML inválido: {e}"),
             )
         })?
     };
@@ -3398,7 +3398,7 @@ async fn ml_yield_predict_get(
             .ok_or_else(|| {
                 err_resp(
                     StatusCode::NOT_FOUND,
-                    format!("Parcela '{pid}' nao encontrada."),
+                    format!("Parcela '{pid}' não encontrada."),
                 )
             })?;
         let pred = build_parcel_prediction_live(&st, &model, &parcel, None)?;
@@ -3458,7 +3458,7 @@ async fn ml_yield_predict_post(
             .ok_or_else(|| {
                 err_resp(
                     StatusCode::NOT_FOUND,
-                    format!("Parcela '{pid}' nao encontrada."),
+                    format!("Parcela '{pid}' não encontrada."),
                 )
             })?;
         let pred = build_parcel_prediction_live(&st, &model, &parcel, Some(&req))?;
@@ -3557,7 +3557,7 @@ async fn ml_disease_train(State(st): State<AppState>, body: Bytes) -> Result<Jso
         serde_json::from_str(&trimmed).map_err(|e| {
             err_resp(
                 StatusCode::BAD_REQUEST,
-                format!("JSON de configuracao ML de doencas invalido: {e}"),
+                format!("JSON de configuração ML de doencas inválido: {e}"),
             )
         })?
     };
@@ -3628,7 +3628,7 @@ async fn ml_disease_predict_get(
             .ok_or_else(|| {
                 err_resp(
                     StatusCode::NOT_FOUND,
-                    format!("Parcela '{pid}' nao encontrada."),
+                    format!("Parcela '{pid}' não encontrada."),
                 )
             })?;
         let pred = build_parcel_disease_prediction_live(&st, &suite, &parcel, &recent_iot, None)?;
@@ -3695,7 +3695,7 @@ async fn ml_disease_predict_post(
             .ok_or_else(|| {
                 err_resp(
                     StatusCode::NOT_FOUND,
-                    format!("Parcela '{pid}' nao encontrada."),
+                    format!("Parcela '{pid}' não encontrada."),
                 )
             })?;
         let pred =
@@ -3836,7 +3836,7 @@ async fn ml_disease_observations_post(
     {
         return Err(err_resp(
             StatusCode::NOT_FOUND,
-            format!("Parcela '{pid}' nao encontrada."),
+            format!("Parcela '{pid}' não encontrada."),
         ));
     }
     let saved = st

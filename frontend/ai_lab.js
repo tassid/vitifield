@@ -82,7 +82,7 @@
           .slice(0, 4)
           .map((k) => `<span>${c.escapeHtml(k.label)}: <b class="mono">${num(k.value, k.value > 10 ? 1 : 4)}</b></span>`)
           .join("");
-        const statusLbl = m.status === "em_producao" ? "em produção" : m.status === "fallback" ? "fallback" : "comparativo";
+        const statusLbl = m.status === "em_producao" ? "em produção" : m.status === "fallback" ? "estimativa local" : "comparativo";
         return `
           <article class="lab-model-card ${m.status === "em_producao" ? "is-prod" : ""}">
             <div class="lab-model-head">
@@ -118,7 +118,7 @@
       .map((m, i) => {
         const y = 6 + i * rowH;
         const v = Math.max(0, Math.min(1, Number(m.primary_value) || 0));
-        const color = m.family === "regressao" ? "#35a177" : "#d4922a";
+        const color = m.family === "regressao" ? "#0f62fe" : "#1192e8";
         const lbl = String(m.key).replace(/_/g, " ");
         return `
           <text x="4" y="${y + 13}" fill="currentColor" font-size="10.5" opacity="0.88">${c.escapeHtml(lbl)}</text>
@@ -144,7 +144,7 @@
         seen.add(k);
         return true;
       })
-      .map((m) => `<option value="${c.escapeHtml(m.key)}">${c.escapeHtml(m.family === "regressao" ? "Produtividade (Ridge + GBDS)" : m.task.split("(")[0].trim())}</option>`)
+      .map((m) => `<option value="${c.escapeHtml(m.key)}">${c.escapeHtml(m.family === "regressao" ? "Produtividade" : m.task.split("(")[0].trim())}</option>`)
       .join("");
     if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
     renderImportanceSvg();
@@ -174,7 +174,7 @@
         return `
           <text x="4" y="${y + 13}" fill="currentColor" font-size="10.5" opacity="0.88">${c.escapeHtml(lbl)}</text>
           <rect x="${labelW}" y="${y + 3}" width="${barW}" height="12" rx="3" fill="currentColor" opacity="0.08" />
-          <rect x="${labelW}" y="${y + 3}" width="${Math.max(3, (v / max) * barW).toFixed(1)}" height="12" rx="3" fill="#35a177" />
+          <rect x="${labelW}" y="${y + 3}" width="${Math.max(3, (v / max) * barW).toFixed(1)}" height="12" rx="0" fill="#0f62fe" />
           <text x="${labelW + barW + 6}" y="${y + 13}" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600">${v.toFixed(1)}%</text>`;
       })
       .join("");
@@ -192,7 +192,7 @@
       renderMetricsSvg(data);
       syncImportanceSelect(data);
       syncPresetSelect();
-      if (showNotice) c.showToast("Catálogo de modelos ML atualizado.");
+      if (showNotice) c.showToast("Modelos atualizados.");
     } catch (err) {
       c.showToast(`Erro ao carregar catálogo de modelos: ${err.message}`);
     }
@@ -201,7 +201,7 @@
   async function retrainAll() {
     const c = core();
     if (!c.state.auth || !c.state.auth.token) {
-      c.showToast("Autentique como Admin ou Agrônomo (JWT) para re-treinar todos os modelos.");
+      c.showToast("Entre como administrador ou agrônomo para treinar os modelos.");
       c.openAuthModal();
       return;
     }
@@ -215,7 +215,7 @@
       renderMetricsSvg(data.catalog);
       syncImportanceSelect(data.catalog);
       const t = data.timings_ms || {};
-      c.showToast(`Modelos re-treinados em ${num(t.total_wall, 2)} ms (produtividade ${num(t.yield_engine, 2)} ms · doenças ${num(t.disease_engine, 2)} ms).`);
+      c.showToast(`Modelos treinados em ${num(t.total_wall, 2)} ms.`);
     } catch (err) {
       c.showToast(`Erro no re-treino em lote: ${err.message}`);
     } finally {
@@ -233,7 +233,7 @@
       return;
     }
     if (!c.state.auth || !c.state.auth.token) {
-      c.showToast("Autentique como Admin ou Agrônomo (JWT) para importar safras.");
+      c.showToast("Entre como administrador ou agrônomo para importar safras.");
       c.openAuthModal();
       return;
     }
@@ -262,7 +262,7 @@
             <span class="status-badge st-active mono">${data.imported_count} safras importadas (${data.rejected_count} rejeitadas)</span>
             <span class="mono muted-sm">${data.total_history_records} registros no histórico</span>
           </div>
-          <p class="storage-meta-line mono">Re-treino 5-fold: R²=${num(cv.r2, 4)} · MAE=${num(cv.mae_t_ha, 2)} t/ha · RMSE=${num(cv.rmse_t_ha, 2)} t/ha · delimitador "${c.escapeHtml(data.delimiter_detected)}"</p>
+          <p class="storage-meta-line mono">Validação cruzada: R² ${num(cv.r2, 4)} · MAE ${num(cv.mae_t_ha, 2)} t/ha · RMSE ${num(cv.rmse_t_ha, 2)} t/ha</p>
           ${rejected ? `<ul class="lab-recs">${rejected}</ul>` : ""}`;
       }
       await loadCatalog(false);
@@ -363,15 +363,15 @@
     if (!host) return;
     const f = res.farm || {};
     host.innerHTML = `
-      <div class="kpi-card kpi-highlight"><span class="k-label">Δ Produção (${c.escapeHtml(res.scenario_label)})</span><strong class="k-val mono ${deltaClass(f.delta_pct)}">${signed(f.delta_pct, 1, "%")}</strong></div>
-      <div class="kpi-card"><span class="k-label">Safra base → cenário</span><strong class="k-val mono">${num(f.baseline_total_tons, 1)} → ${num(f.scenario_total_tons, 1)} t</strong></div>
-      <div class="kpi-card"><span class="k-label">Δ Receita (preço de referência)</span><strong class="k-val mono ${deltaClass(f.revenue_delta_brl)}">R$ ${c.formatBrl(f.revenue_delta_brl)}</strong></div>
-      <div class="kpi-card"><span class="k-label">Novos alertas 72h</span><strong class="k-val mono">${f.new_alerts ?? 0} (−${f.removed_alerts ?? 0})</strong></div>
+      <div class="kpi-card kpi-highlight"><span class="k-label">Variação na produção (${c.escapeHtml(res.scenario_label)})</span><strong class="k-val mono ${deltaClass(f.delta_pct)}">${signed(f.delta_pct, 1, "%")}</strong></div>
+      <div class="kpi-card"><span class="k-label">Safra prevista</span><strong class="k-val mono">${num(f.baseline_total_tons, 1)} → ${num(f.scenario_total_tons, 1)} t</strong></div>
+      <div class="kpi-card"><span class="k-label">Variação na receita</span><strong class="k-val mono ${deltaClass(f.revenue_delta_brl)}">R$ ${c.formatBrl(f.revenue_delta_brl)}</strong></div>
+      <div class="kpi-card"><span class="k-label">Novos alertas 72 h</span><strong class="k-val mono">${f.new_alerts ?? 0} (−${f.removed_alerts ?? 0})</strong></div>
       <div class="kpi-card"><span class="k-label">Maior risco</span><strong class="k-val mono">${c.escapeHtml(f.highest_risk_parcel || "—")} ${num(f.highest_risk_pct, 1)}%</strong></div>
-      <div class="kpi-card"><span class="k-label">Cálculo no servidor</span><strong class="k-val mono">${c.formatLatencyUs(res.compute_us)}</strong></div>
+      <div class="kpi-card"><span class="k-label">Tempo de cálculo</span><strong class="k-val mono">${c.formatLatencyUs(res.compute_us)}</strong></div>
     `;
     if (c.$("labWhatIfMetaTag")) {
-      c.$("labWhatIfMetaTag").textContent = `modelo R²=${num(res.models?.yield_cv_r2, 4)} · AUC=${num(res.models?.disease_macro_roc_auc, 4)}${res.run_id ? ` · simulação #${res.run_id}` : ""}`;
+      c.$("labWhatIfMetaTag").textContent = res.run_id ? `simulação #${res.run_id}` : `R² ${num(res.models?.yield_cv_r2, 3)}`;
     }
   }
 
@@ -404,7 +404,7 @@
               <strong>${c.escapeHtml(p.parcel_code || p.parcel_id || "Vetor")} · ${c.escapeHtml(p.cultivar)}</strong>
               <span class="mono ${deltaClass(y.delta_pct)}">${signed(y.delta_pct, 1, "%")}</span>
             </div>
-            <div class="mono">${num(y.baseline_t_ha, 2)} → ${num(y.scenario_t_ha, 2)} t/ha · IC90 ${num(y.scenario_ci90_t_ha?.[0], 1)}–${num(y.scenario_ci90_t_ha?.[1], 1)} · ${c.escapeHtml(y.scenario_confidence || "")}</div>
+            <div class="mono">${num(y.baseline_t_ha, 2)} → ${num(y.scenario_t_ha, 2)} t/ha · IC 90% ${num(y.scenario_ci90_t_ha?.[0], 1)}–${num(y.scenario_ci90_t_ha?.[1], 1)} · ${c.escapeHtml(y.scenario_confidence === "extrapolacao" ? "fora da faixa de treino" : y.scenario_confidence || "")}</div>
             ${risks}
             ${(p.clamped_fields || []).length ? `<div class="muted-sm">Recortado ao limite físico: ${c.escapeHtml(p.clamped_fields.join(", "))}</div>` : ""}
             ${(p.domain_guarded || []).length ? `<div class="muted-sm">Limitado ao histórico de treino: ${p.domain_guarded.map((g) => `${c.escapeHtml(g.field)} ${num(g.requested, 1)}→${num(g.used, 1)}`).join(", ")}</div>` : ""}
@@ -424,7 +424,7 @@
       return;
     }
     if (c.$("labSensitivityTitle")) {
-      c.$("labSensitivityTitle").textContent = `Sensibilidade Térmica · ${p.parcel_code || p.parcel_id}`;
+      c.$("labSensitivityTitle").textContent = `Sensibilidade térmica · ${p.parcel_code || p.parcel_id}`;
     }
     const pts = p.sensitivity;
     const W = 460;
@@ -451,19 +451,19 @@
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Curva de sensibilidade térmica">
         <line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="currentColor" opacity="0.2" />
         ${ticks}
-        <text x="4" y="${T + 8}" font-size="9.5" fill="#35a177">${num(yMax, 1)} t/ha</text>
-        <text x="4" y="${H - B}" font-size="9.5" fill="#35a177">${num(yMin, 1)}</text>
+        <text x="4" y="${T + 8}" font-size="9.5" fill="#0f62fe">${num(yMax, 1)} t/ha</text>
+        <text x="4" y="${H - B}" font-size="9.5" fill="#0f62fe">${num(yMin, 1)}</text>
         <text x="${W - R + 4}" y="${T + 8}" font-size="9.5" fill="currentColor" opacity="0.7">100%</text>
         <text x="${W - R + 4}" y="${H - B}" font-size="9.5" fill="currentColor" opacity="0.7">0%</text>
-        ${line((s) => Yy(s.yield_t_ha), "#35a177", false)}
-        ${line((s) => Yp(s.mildio_pct), "#d4527d", true)}
-        ${line((s) => Yp(s.sarna_pct), "#eab04e", true)}
-        ${line((s) => Yp(s.deficit_hidrico_pct), "#6fa8dc", true)}
+        ${line((s) => Yy(s.yield_t_ha), "#0f62fe", false)}
+        ${line((s) => Yp(s.mildio_pct), "#da1e28", true)}
+        ${line((s) => Yp(s.sarna_pct), "#b28600", true)}
+        ${line((s) => Yp(s.deficit_hidrico_pct), "#1192e8", true)}
         <g font-size="9.5" fill="currentColor">
-          <rect x="${L}" y="${T}" width="8" height="3" fill="#35a177" /><text x="${L + 11}" y="${T + 4}">t/ha</text>
-          <rect x="${L + 48}" y="${T}" width="8" height="3" fill="#d4527d" /><text x="${L + 59}" y="${T + 4}">míldio</text>
-          <rect x="${L + 104}" y="${T}" width="8" height="3" fill="#eab04e" /><text x="${L + 115}" y="${T + 4}">sarna</text>
-          <rect x="${L + 154}" y="${T}" width="8" height="3" fill="#6fa8dc" /><text x="${L + 165}" y="${T + 4}">déficit</text>
+          <rect x="${L}" y="${T}" width="8" height="3" fill="#0f62fe" /><text x="${L + 11}" y="${T + 4}">t/ha</text>
+          <rect x="${L + 48}" y="${T}" width="8" height="3" fill="#da1e28" /><text x="${L + 59}" y="${T + 4}">míldio</text>
+          <rect x="${L + 104}" y="${T}" width="8" height="3" fill="#b28600" /><text x="${L + 115}" y="${T + 4}">sarna</text>
+          <rect x="${L + 154}" y="${T}" width="8" height="3" fill="#1192e8" /><text x="${L + 165}" y="${T + 4}">déficit</text>
         </g>
       </svg>`;
   }
@@ -497,7 +497,7 @@
         };
         return `
           <text x="4" y="${y + 13}" font-size="10.2" fill="currentColor" opacity="0.88">${c.escapeHtml(b.label)} <tspan opacity="0.6">${c.escapeHtml(b.step_label)}</tspan></text>
-          ${seg(lo, "#d4527d")}${seg(hi, "#35a177")}
+          ${seg(lo, "#da1e28")}${seg(hi, "#0f62fe")}
           <text x="${W - 46}" y="${y + 13}" font-size="10" font-family="IBM Plex Mono, monospace" fill="currentColor">${num(b.yield_swing_t_ha, 2)}</text>`;
       })
       .join("");
@@ -525,7 +525,7 @@
       renderTornadoSvg(data);
       loadRuns().catch(() => {});
     } catch (err) {
-      c.showToast(`Erro na simulação What-If: ${err.message}`);
+      c.showToast(`Erro na simulação: ${err.message}`);
     } finally {
       lab.busy = false;
       if (btn) btn.disabled = false;

@@ -72,7 +72,7 @@ pub fn run_security_audit(
             status: "warn".into(),
             summary: "VITIFIELD_JWT_SECRET esta usando o segredo padrao de desenvolvimento.".into(),
             remediation: Some(
-                "Defina VITIFIELD_JWT_SECRET com >= 32 caracteres aleatorios (openssl rand -hex 32) antes de expor em producao OCI."
+                "Defina VITIFIELD_JWT_SECRET com >= 32 caracteres aleatorios (openssl rand -hex 32) antes de expor em produção OCI."
                     .into(),
             ),
         });
@@ -106,7 +106,7 @@ pub fn run_security_audit(
                 sqlite.active_api_keys
             ),
             remediation: Some(
-                "Rotacione VITIFIELD_IOT_API_KEY via ambiente e provisione chaves individuais por estacao em /api/v1/admin/api-keys."
+                "Rotacione VITIFIELD_IOT_API_KEY via ambiente e provisione chaves individuais por estação em /api/v1/admin/api-keys."
                     .into(),
             ),
         });
@@ -177,7 +177,7 @@ pub fn run_security_audit(
                 "SQLite integro (journal_mode={}), porem foreign_keys esta desabilitado.",
                 sqlite.journal_mode
             ),
-            remediation: Some("Ative PRAGMA foreign_keys=ON na abertura da conexao.".into()),
+            remediation: Some("Ative PRAGMA foreign_keys=ON na abertura da conexão.".into()),
         });
     }
 
@@ -236,7 +236,7 @@ pub fn run_security_audit(
             id: "postgis_migration_parity".into(),
             category: "Dual-Backend".into(),
             status: "warn".into(),
-            summary: "Arquivo infra/migrations/postgis.sql nao contem comandos DDL validos.".into(),
+            summary: "Arquivo infra/migrations/postgis.sql não contem comandos DDL validos.".into(),
             remediation: Some("Verifique VITIFIELD_MIGRATIONS_DIR para habilitar paridade PostGIS.".into()),
         });
     }
@@ -249,7 +249,7 @@ pub fn run_security_audit(
             category: "Visao IA".into(),
             status: "pass".into(),
             summary: format!(
-                "Modelo ONNX valido em {} (IR v{}, produtor {}, SHA-256 {}...).",
+                "Modelo ONNX válido em {} (IR v{}, produtor {}, SHA-256 {}...).",
                 cfg.onnx_model_path.display(),
                 onnx_info.ir_version.unwrap_or(0),
                 onnx_info.producer_name.as_deref().unwrap_or("n/d"),
@@ -263,18 +263,18 @@ pub fn run_security_audit(
             category: "Visao IA".into(),
             status: "warn".into(),
             summary: format!(
-                "Arquivo ONNX encontrado em {}, mas cabecalho protobuf invalido; fallback Rust ativo.",
+                "Arquivo ONNX encontrado em {}, mas cabecalho protobuf inválido; fallback Rust ativo.",
                 cfg.onnx_model_path.display()
             ),
-            remediation: Some("Regere o modelo via ml_training/export_smoke_onnx.py ou ml_training/train_wgisd_yolov8_onnx.py.".into()),
+            remediation: Some("Regere o modelo via ml_training/export_smoke_onnx.py ou ml_training/train_wgisd_yolo26_onnx.py.".into()),
         });
     } else {
         checks.push(SecurityCheckItem {
             id: "vision_onnx_model".into(),
             category: "Visao IA".into(),
             status: "warn".into(),
-            summary: "Modelo ONNX YOLOv8-WGISD nao instalado; motor operando em fallback deterministico HSV/RGB.".into(),
-            remediation: Some("Treine ml_training/train_wgisd_yolov8_onnx.py (ou gere modelo de teste com ml_training/export_smoke_onnx.py) e copie para models/vitifield_wgisd.onnx.".into()),
+            summary: "Modelo ONNX YOLOv8-WGISD não instalado; motor operando em fallback deterministico HSV/RGB.".into(),
+            remediation: Some("Treine ml_training/train_wgisd_yolo26_onnx.py (ou gere modelo de teste com ml_training/export_smoke_onnx.py) e copie para models/vitifield_wgisd.onnx.".into()),
         });
     }
 

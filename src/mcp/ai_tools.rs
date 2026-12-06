@@ -13,7 +13,7 @@ pub fn ai_tool_schemas() -> Vec<Value> {
     vec![
         json!({
             "name": "listar_modelos_ml",
-            "description": "Lista o catalogo de modelos de IA da fazenda (produtividade Ridge/GBDS/Hibrido, classificadores de Mildio, Sarna e Deficit Hidrico e visao YOLOv8 ONNX) com metricas de validacao cruzada (R2, MAE, RMSE, ROC-AUC, F1, Brier), nota de qualidade A-D e variaveis mais importantes.",
+            "description": "Lista o catalogo de modelos de IA da fazenda (produtividade Ridge/GBDS/Hibrido, classificadores de Míldio, Sarna e Déficit Hídrico e visao YOLOv8 ONNX) com metricas de validacao cruzada (R2, MAE, RMSE, ROC-AUC, F1, Brier), nota de qualidade A-D e variaveis mais importantes.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -23,7 +23,7 @@ pub fn ai_tool_schemas() -> Vec<Value> {
         }),
         json!({
             "name": "simular_cenario_what_if",
-            "description": "Simula cenarios climaticos e agronomicos (what-if) sobre os dados ao vivo dos talhoes: aplica deltas de temperatura, umidade, chuva, molhamento, solo, horas de frio, NDVI e severidade (com GDD e VPD recalculados fisicamente) e devolve variacao de produtividade (t/ha, toneladas, receita), mudanca de probabilidade de mildio/sarna/deficit hidrico 72h, curva de sensibilidade termica, diagrama tornado e recomendacoes.",
+            "description": "Simula cenarios climaticos e agronomicos (what-if) sobre os dados ao vivo dos talhoes: aplica deltas de temperatura, umidade, chuva, molhamento, solo, horas de frio, NDVI e severidade (com GDD e VPD recalculados fisicamente) e devolve variacao de produtividade (t/ha, toneladas, receita), mudanca de probabilidade de míldio/sarna/déficit hídrico 72h, curva de sensibilidade termica, diagrama tornado e recomendacoes.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -44,11 +44,11 @@ pub fn ai_tool_schemas() -> Vec<Value> {
         }),
         json!({
             "name": "detectar_anomalias_sensores",
-            "description": "Detecta anomalias nao-supervisionadas nos sensores IoT das estacoes (Z-score robusto MAD estilo Hampel, pico irreal, salto em degrau, sensor congelado, deriva Theil-Sen contra o consenso das estacoes, valor implausivel e lacuna de transmissao) e devolve escore de confiabilidade 0-100 por estacao. Somente leitura: nao grava varredura nem cria alertas.",
+            "description": "Detecta anomalias não-supervisionadas nos sensores IoT das estações (Z-score robusto MAD estilo Hampel, pico irreal, salto em degrau, sensor congelado, deriva Theil-Sen contra o consenso das estações, valor implausivel e lacuna de transmissao) e devolve escore de confiabilidade 0-100 por estação. Somente leitura: não grava varredura nem cria alertas.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "parcel_id": {"type": "string", "description": "Talhao (ex.: p2). Ausente = todas as estacoes"},
+                    "parcel_id": {"type": "string", "description": "Talhao (ex.: p2). Ausente = todas as estações"},
                     "hours": {"type": "number", "minimum": 1, "maximum": 2160, "default": 168, "description": "Janela de analise em horas ate a leitura mais recente"},
                     "severity_min": {"type": "string", "enum": ["baixa", "media", "alta", "critica"]},
                     "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 25}
@@ -57,7 +57,7 @@ pub fn ai_tool_schemas() -> Vec<Value> {
         }),
         json!({
             "name": "buscar_conhecimento_agronomico",
-            "description": "Busca BM25 no RAG agronomico local: base de conhecimento de viticultura e fruticultura de clima temperado (doencas, geada, frio, irrigacao, deriva, nutricao, colheita), registros vivos da fazenda (alertas, caderno de campo, fichas de talhao, relatorios de safra, varreduras de sensores) e documentos adicionados pelo usuario. Devolve trechos ranqueados com citacao numerada [n] e referencia da fonte.",
+            "description": "Busca BM25 no RAG agronomico local: base de conhecimento de viticultura e fruticultura de clima temperado (doencas, geada, frio, irrigação, deriva, nutricao, colheita), registros vivos da fazenda (alertas, caderno de campo, fichas de talhao, relatorios de safra, varreduras de sensores) e documentos adicionados pelo usuário. Devolve trechos ranqueados com citacao numerada [n] e referencia da fonte.",
             "inputSchema": {
                 "type": "object",
                 "required": ["query"],
@@ -72,11 +72,11 @@ pub fn ai_tool_schemas() -> Vec<Value> {
         }),
         json!({
             "name": "diagnosticar_ia_local",
-            "description": "Diagnostica a pilha de IA local: plataforma (Apple Silicon M1-M4), servidor Ollama e modelos LLM baixados, modelo configurado, ONNX Runtime/CoreML e modelo YOLOv8, acuracia dos modelos ML (R2, ROC-AUC, notas), indice RAG BM25 e ultima varredura de sensores, com proximos passos.",
+            "description": "Diagnostica a pilha de IA local: plataforma (Apple Silicon M1-M4), servidor Ollama e modelos LLM baixados, modelo configurado, ONNX Runtime/CoreML e modelo YOLOv8, acuracia dos modelos ML (R2, ROC-AUC, notas), índice RAG BM25 e ultima varredura de sensores, com próximos passos.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "probe_ollama": {"type": "boolean", "default": true, "description": "Sondar o Ollama pela rede (timeout 600 ms); aceita tambem o alias probe"}
+                    "probe_ollama": {"type": "boolean", "default": true, "description": "Sondar o Ollama pela rede (timeout 600 ms); aceita também o alias probe"}
                 }
             }
         }),
@@ -118,7 +118,7 @@ fn tool_list_models(args: &Value, db: &Database, cfg: &AppConfig) -> Result<Valu
     let mut catalog = ml_lab::build_model_catalog(&ym, &ds, Some(&onnx));
     if let Some(fam) = args.get("family").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
         if !["regressao", "classificacao", "visao"].contains(&fam) {
-            return Err(format!("family invalida '{fam}'. Use regressao, classificacao ou visao."));
+            return Err(format!("family inválida '{fam}'. Use regressao, classificacao ou visao."));
         }
         catalog.models.retain(|m| m.family == fam);
     }
@@ -196,7 +196,7 @@ fn tool_anomalies(args: &Value, db: &Database) -> Result<Value, String> {
     let sev = args.get("severity_min").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty());
     if let Some(s) = sev {
         if !ml_anomaly::SEVERITIES.contains(&s) {
-            return Err(format!("severity_min invalida '{s}'. Use baixa, media, alta ou critica."));
+            return Err(format!("severity_min inválida '{s}'. Use baixa, média, alta ou crítica."));
         }
     }
     let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(25);
@@ -298,7 +298,7 @@ async fn tool_ai_status(args: &Value, db: &Database, http: &reqwest::Client, cfg
         steps.push(format!("Baixe o modelo configurado: ollama pull {}", cfg.ollama_model));
     }
     if !(onnx.model_exists && onnx.model_onnx_header_valid) {
-        steps.push("Gere models/vitifield_wgisd.onnx com ml_training/train_wgisd_yolov8_onnx.py e compile com --features onnx-coreml no Mac.".into());
+        steps.push("Gere models/vitifield_wgisd.onnx com ml_training/train_wgisd_yolo26_onnx.py e compile com --features onnx-coreml no Mac.".into());
     }
     let status = if (!probe || (ollama_ok && model_ready)) && onnx.model_exists { "ok" } else { "warning" };
     let card = json!({

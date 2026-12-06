@@ -1314,7 +1314,7 @@ pub fn run_what_if(
         Some(pid) => vec![db
             .get_parcel(pid)
             .map_err(WhatIfError::Internal)?
-            .ok_or_else(|| WhatIfError::NotFound(format!("Parcela '{pid}' nao encontrada.")))?],
+            .ok_or_else(|| WhatIfError::NotFound(format!("Parcela '{pid}' não encontrada.")))?],
         None => db.list_parcels().map_err(WhatIfError::Internal)?,
     };
     if parcels.is_empty() {

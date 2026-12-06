@@ -214,9 +214,22 @@
     return n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
+  // códigos que chegam do servidor sem acento, para exibição
+  const ROTULOS = {
+    critico: "crítico", critica: "crítica", moderado: "moderado", extrapolacao: "fora da faixa de treino", alta: "alta", moderada: "moderada",
+    verde: "verde", amarela: "amarela", vermelha: "vermelha", alto: "alto", medio: "médio", baixo: "baixo",
+    pulverizacao: "pulverização", colheita: "colheita", irrigacao: "irrigação", poda: "poda",
+    adubacao: "adubação", monitoramento: "monitoramento", inspecao: "inspeção", raleio: "raleio",
+  };
+  function rotulo(codigo) {
+    const c = String(codigo || "");
+    return ROTULOS[c.toLowerCase()] || c.replace(/_/g, " ");
+  }
+
   function formatIsoDateShort(isoStr) {
     if (!isoStr) return "—";
-    const d = new Date(isoStr);
+    // o servidor envia até 9 casas de fração de segundo; o Date só aceita 3
+    const d = new Date(String(isoStr).replace(/(\.\d{3})\d+/, "$1"));
     if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 16);
     const dd = String(d.getDate()).padStart(2, "0");
     const mm = String(d.getMonth() + 1).padStart(2, "0");
@@ -289,7 +302,7 @@
       userGrp.classList.remove("hidden");
       $("authUserName").textContent = state.auth.user.name || state.auth.user.email || "Usuário";
       $("authUserRole").textContent = state.auth.user.role || "user";
-      const activeMsg = `JWT ativo: ${state.auth.user.email || state.auth.user.name} (${state.auth.user.role}).`;
+      const activeMsg = `Conectado como ${state.auth.user.email || state.auth.user.name} (${state.auth.user.role}).`;
       if (hint) hint.textContent = activeMsg;
       if (flHint) flHint.textContent = activeMsg;
       if (spHint) spHint.textContent = activeMsg;
@@ -297,11 +310,11 @@
     } else {
       guest.classList.remove("hidden");
       userGrp.classList.add("hidden");
-      const guestMsg = 'Requer JWT ativo (clique em "Entrar (Admin Demo)" no topo).';
+      const guestMsg = 'Entre no topo da página para usar esta área.';
       if (hint) hint.textContent = guestMsg;
       if (flHint) flHint.textContent = guestMsg;
-      if (spHint) spHint.textContent = 'Requer JWT ativo para gravar no banco (use "Entrar (Admin Demo)").';
-      if ($("adminAuthHint")) $("adminAuthHint").textContent = "Autentique como Admin (JWT) no topo para cadastrar propriedades, emitir chaves IoT SHA-256 e auditar eventos.";
+      if (spHint) spHint.textContent = 'Entre no topo da página para salvar planos.';
+      if ($("adminAuthHint")) $("adminAuthHint").textContent = "Entre como administrador para cadastrar propriedades, gerar chaves das estações e ver a auditoria.";
     }
   }
 
@@ -334,7 +347,7 @@
       state.auth.user = user;
       renderAuthState();
       closeAuthModal();
-      showToast(`Autenticado via JWT como ${user.name} (${user.role}).`);
+      showToast(`Você entrou como ${user.name} (${user.role}).`);
       loadIoTKeys().catch(() => {});
       loadAuditLogs().catch(() => {});
       loadStorageStatus().catch(() => {});
@@ -360,7 +373,7 @@
     renderAuditLogs();
     renderStorageStatus();
     renderSecurityAudit();
-    showToast("Sessão JWT encerrada (token removido da memória).");
+    showToast("Você saiu da conta.");
   }
 
   function openAuthModal() {
@@ -460,7 +473,7 @@
   // --- Mapa Leaflet 1.9.4 + Fallback SVG Interativo ---
   function initMapEngine() {
     if (typeof window.L === "undefined") {
-      activateSvgFallback("SVG Offline");
+      activateSvgFallback("Mapa offline");
       return;
     }
 
@@ -483,7 +496,7 @@
       satLayer.addTo(map);
       state.map = map;
       state.tileLayers = { satellite: satLayer, topo: topoLayer };
-      $("mapEnginePill").textContent = "Leaflet 1.9.4";
+      if ($("mapEnginePill")) $("mapEnginePill").textContent = "Leaflet 1.9.4";
 
       // Localizador GPS no mapa via botão direito ou Ctrl/Cmd+clique
       map.on("contextmenu", (ev) => {
@@ -498,7 +511,7 @@
         }
       });
     } catch (_err) {
-      activateSvgFallback("SVG Fallback");
+      activateSvgFallback("Mapa simplificado");
     }
   }
 
@@ -506,7 +519,7 @@
     state.useSvgFallback = true;
     $("leafletMap").classList.add("hidden");
     $("svgFallbackMap").classList.remove("hidden");
-    $("mapEnginePill").textContent = label;
+    if ($("mapEnginePill")) $("mapEnginePill").textContent = label;
     renderSvgParcels();
   }
 
@@ -673,6 +686,14 @@
     strip.querySelectorAll(".parcel-chip").forEach((btn) => {
       btn.addEventListener("click", () => selectParcel(btn.getAttribute("data-parcel-id")));
     });
+
+    const wbSel = $("wbParcelSelect");
+    if (wbSel) {
+      wbSel.innerHTML = state.parcels
+        .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.code)} · ${escapeHtml(p.cultivar)} (${Number(p.area_ha || 0).toFixed(1)} ha)</option>`)
+        .join("");
+      if (state.selectedParcelId) wbSel.value = state.selectedParcelId;
+    }
   }
 
   function renderSelectedParcelDetails() {
@@ -687,6 +708,10 @@
     $("selDisease").textContent = `${Number(p.disease_pct || 0).toFixed(1)}%`;
     $("selYield").textContent = `${Number(p.clusters_3d_est || 0).toLocaleString("pt-BR")} · ${Number(p.estimated_yield_t_ha || 0).toFixed(1)} t/ha`;
     $("selAction").textContent = p.recommended_action;
+    if ($("wbParcelSelect")) $("wbParcelSelect").value = p.id;
+    if ($("wbParcelSummary")) {
+      $("wbParcelSummary").textContent = `${Number(p.area_ha || 0).toFixed(1)} ha · NDVI ${Number(p.ndvi_current || 0).toFixed(2)} · ${Number(p.disease_pct || 0).toFixed(1)}% sintomas`;
+    }
     updateCopilotParcelContextTag();
   }
 
@@ -1025,7 +1050,7 @@
       return;
     }
     if (!state.auth.token) {
-      showToast('Autentique via JWT primeiro (clique em "Entrar (Admin Demo)").');
+      showToast('Entre no topo da página para continuar.');
       openAuthModal();
       return;
     }
@@ -1075,7 +1100,7 @@
         card.innerHTML = `
           <div class="spatial-feature-row">
             <div class="spatial-feature-head">
-              <span class="spatial-feature-title">Importação concluída no SQLite (${data.imported_count ?? imported.length} parcela(s))</span>
+              <span class="spatial-feature-title">Importação concluída (${data.imported_count ?? imported.length} parcela(s))</span>
               <span class="overlap-badge is-clean mono">Gravado</span>
             </div>
             <div class="spatial-feature-meta mono">
@@ -1086,7 +1111,7 @@
       }
 
       showToast(
-        `${data.imported_count ?? imported.length} parcela(s) importada(s) no SQLite e plotadas no mapa!`
+        `${data.imported_count ?? imported.length} parcela(s) importada(s) e mostradas no mapa.`
       );
     } catch (err) {
       showToast(`Erro ao importar geometria: ${err.message}`);
@@ -1229,7 +1254,7 @@
   async function handleCreateParcelSubmit(ev) {
     ev.preventDefault();
     if (!state.auth.token) {
-      showToast('Autentique via JWT primeiro (clique em "Entrar (Admin Demo)").');
+      showToast('Entre no topo da página para continuar.');
       openAuthModal();
       return;
     }
@@ -1287,7 +1312,7 @@
         loadSatelliteScenes(created.id);
       }
       runOptimizer();
-      showToast(`Parcela ${created.code || code} salva no SQLite e plotada no mapa!`);
+      showToast(`Parcela ${created.code || code} salva.`);
     } catch (err) {
       showToast(`Erro ao cadastrar parcela: ${err.message}`);
     }
@@ -1331,7 +1356,7 @@
     }
 
     if (total === 0) {
-      host.innerHTML = `<div class="muted-sm">Nenhum alerta ativo no momento. Clique em "Simular leitura crítica ESP32" para disparar um alerta real no banco SQLite.</div>`;
+      host.innerHTML = `<div class="muted-sm">Nenhum alerta ativo.</div>`;
       return;
     }
 
@@ -1347,12 +1372,12 @@
               <span class="alert-item-title">${escapeHtml(a.title || "Alerta Agronômico")}</span>
               <span class="alert-badges mono">
                 <span class="alert-cat-pill">${escapeHtml(catLabel)}</span>
-                <span class="alert-sev-pill ${sevCls}">${escapeHtml(a.severity || "alto")}</span>
+                <span class="alert-sev-pill ${sevCls}">${escapeHtml(rotulo(a.severity || "alto"))}</span>
               </span>
             </div>
             <p class="alert-item-msg">${escapeHtml(a.message || "")}</p>
             <div class="alert-item-meta mono">
-              <span>Parcela ${escapeHtml(parcelLabel)} · ${escapeHtml(a.created_at || "")}</span>
+              <span>Parcela ${escapeHtml(parcelLabel)} · ${escapeHtml(formatIsoDateShort(a.created_at))}</span>
               <button type="button" class="btn-ghost-sm btn-resolve-alert" data-alert-id="${escapeHtml(a.id)}">Resolver</button>
             </div>
           </div>
@@ -1421,7 +1446,7 @@
       await loadAlerts();
       showToast(
         triggered > 0
-          ? `Leitura crítica ESP32 gravada (${pid}): ${triggered} alerta(s) real(is) gerado(s) no SQLite!`
+          ? `Leitura do ESP32 registrada em ${pid}. ${triggered === 1 ? "1 alerta novo" : `${triggered} alertas novos`}.`
           : `Leitura crítica ESP32 gravada na parcela ${pid}.`
       );
     } catch (err) {
@@ -1679,15 +1704,15 @@
       const s = data.summary || {};
       if (pill) {
         pill.textContent = data.is_synthetic
-          ? "Sintético (Fallback)"
+          ? "Estimado"
           : data.cache_hit
-            ? "Archive · Cache SQLite"
+            ? "Histórico salvo"
             : "Open-Meteo Archive";
       }
 
       const meta = $("seasonSourceMeta");
       if (meta) {
-        const warn = data.fallback_reason ? ` · Motivo fallback: ${data.fallback_reason}` : "";
+        const warn = data.fallback_reason ? ` · Motivo: ${data.fallback_reason}` : "";
         meta.textContent = `${data.source_label || "Rastreador sazonal"} · ${s.hours_analyzed || 0}h (${s.days_analyzed || 0} dias)${warn}`;
       }
 
@@ -1822,7 +1847,7 @@
           Sarna: <strong>${escapeHtml(idx.disease_models && idx.disease_models.apple_scab_mills && idx.disease_models.apple_scab_mills.level)}</strong>
         </span>
       `;
-      showToast(`CSV importado (${data.rows_parsed} registros) no motor Rust.`);
+      showToast(`CSV importado: ${data.rows_parsed} leituras.`);
     } catch (err) {
       showToast(`Erro CSV: ${err.message}`);
     }
@@ -1859,7 +1884,7 @@
                 <div class="scene-row">
                   <div>
                     <div class="mono"><strong>${escapeHtml(s.scene_id)}</strong></div>
-                    <div class="muted-sm mono">${escapeHtml(s.datetime || "—")} · ${escapeHtml(s.platform || "sentinel-2")} · ${s.gsd_m || 10}m</div>
+                    <div class="muted-sm mono">${escapeHtml(s.datetime ? formatIsoDateShort(s.datetime) : "—")} · ${escapeHtml(s.platform || "sentinel-2")} · ${s.gsd_m || 10}m</div>
                   </div>
                   <span class="risk-pill mono">Nuvens ${s.cloud_cover_pct ?? "—"}%</span>
                 </div>`
@@ -1954,7 +1979,7 @@
         ],
         [
           "Status da Carga",
-          String(y.crop_load_status || "—").toUpperCase(),
+          rotulo(y.crop_load_status || "—"),
           `Total talhão: ${Number(y.estimated_total_tons || 0).toFixed(1)} t`,
         ],
       ]
@@ -2280,13 +2305,13 @@
           ? st.model_onnx_header_valid
             ? `Modelo ONNX: VÁLIDO (IR v${st.onnx_ir_version || "?"})`
             : "Modelo ONNX: cabeçalho inválido"
-          : "Modelo .onnx: ausente (fallback)",
+          : "Modelo .onnx: ausente (usando modelo interno)",
         cls: st.model_exists && st.model_onnx_header_valid ? "is-ok" : "is-warn",
       },
       {
         label: st.session_ready
           ? `Provider: ${st.execution_provider_active}`
-          : "Fallback Rust determinístico ativo",
+          : "Modelo interno ativo",
         cls: st.session_ready ? "is-ok" : "is-warn",
       },
     ];
@@ -2491,7 +2516,7 @@
       ctx.fillText(tag, x + 4, Math.max(12, y - 6));
     });
 
-    $("visionElapsedPill").textContent = `Inferência Rust: ${Number(data.elapsed_ms || 0).toFixed(2)} ms`;
+    $("visionElapsedPill").textContent = `Análise: ${Number(data.elapsed_ms || 0).toFixed(0)} ms`;
     $("visionEngineTag").textContent = data.engine || "rust_native";
     $("visionCaption").textContent = `Parcela ${data.parcel_id} · ${w}×${h}px · ${detections.length} objetos segmentados`;
 
@@ -2545,7 +2570,7 @@
       showToast(
         `Análise concluída em ${data.elapsed_ms} ms` +
           (yStr !== undefined ? ` · ${Number(yStr).toFixed(2)} t/ha · HB G${hbG}` : "") +
-          ` (${data.onnx_runtime?.used ? "ONNX Runtime" : "fallback Rust"}).`
+          ` (${data.onnx_runtime?.used ? "ONNX Runtime" : "modelo interno"}).`
       );
     } catch (err) {
       showToast(`Erro visão: ${err.message}`);
@@ -2598,9 +2623,9 @@
       const us = resp.headers.get("X-Response-Time-Us") || resp.headers.get("x-response-time-us");
       const sizeKb = (blob.size / 1024).toFixed(1);
 
-      $("visionElapsedPill").textContent = `PNG Rust: ${formatLatencyUs(us)}`;
+      $("visionElapsedPill").textContent = `Imagem: ${formatLatencyUs(us)}`;
       $("visionEngineTag").textContent = visionBackend;
-      $("visionCaption").textContent = `PNG anotado no servidor Rust (${sizeKb} KB) · Parcela ${pid} · Prod. ${yieldEst} t/ha · HB G${hbGrade} · Cachos: ${clusters} · Lesões: ${lesions}`;
+      $("visionCaption").textContent = `Parcela ${pid} · Prod. ${yieldEst} t/ha · HB G${hbGrade} · Cachos: ${clusters} · Lesões: ${lesions}`;
       $("visionMetricsGrid").innerHTML = [
         ["Cachos / Frutos", String(clusters), `Prod. ${yieldEst} t/ha`],
         ["Focos Foliares", String(lesions), `Horsfall-Barratt G${hbGrade}`],
@@ -2617,7 +2642,7 @@
         .join("");
 
       loadVisionHistory(false).catch(() => {});
-      showToast(`PNG anotado gerado no servidor Rust (${sizeKb} KB, ${yieldEst} t/ha, HB G${hbGrade}).`);
+      showToast(`Imagem anotada gerada (${yieldEst} t/ha, grau HB ${hbGrade}).`);
     } catch (err) {
       showToast(`Erro ao gerar PNG anotado: ${err.message}`);
     }
@@ -2652,7 +2677,7 @@
       renderVisionResult(data, loaded);
       loadVisionHistory(false).catch(() => {});
       URL.revokeObjectURL(previewUrl);
-      showToast(`Foto analisada em ${data.elapsed_ms} ms no Rust (clique em "Gerar PNG anotado" para renderização server-side).`);
+      showToast(`Foto analisada em ${data.elapsed_ms} ms.`);
     } catch (err) {
       showToast(`Erro upload imagem: ${err.message}`);
     }
@@ -2701,7 +2726,7 @@
           return `
             <div class="timeline-item">
               <div class="timeline-head">
-                <span>${escapeHtml(item.parcel_name)} · ${escapeHtml(item.task_type)}</span>
+                <span>${escapeHtml(item.parcel_name)} · ${escapeHtml(rotulo(item.task_type))}</span>
                 <span class="mono">D+${item.start_day} → D+${item.end_day} (${item.duration_days}d)</span>
               </div>
               <div class="timeline-sub">
@@ -2851,7 +2876,7 @@
     }
 
     if (logs.length === 0) {
-      host.innerHTML = `<div class="muted-sm">Nenhum manejo registrado para esta parcela. Use o formulário abaixo (com JWT ativo) para registrar uma operação.</div>`;
+      host.innerHTML = `<div class="muted-sm">Nenhum manejo registrado para esta parcela. Entre e use o formulário abaixo para registrar uma operação.</div>`;
       return;
     }
 
@@ -2909,7 +2934,7 @@
   async function handleCreateFieldLogSubmit(ev) {
     ev.preventDefault();
     if (!state.auth.token) {
-      showToast('Autentique via JWT primeiro (clique em "Entrar (Admin Demo)").');
+      showToast('Entre no topo da página para continuar.');
       openAuthModal();
       return;
     }
@@ -3098,7 +3123,7 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(objUrl);
-      showToast("Histórico de telemetria IoT (.csv) exportado com sucesso.");
+      showToast("Histórico dos sensores exportado (.csv).");
     } catch (err) {
       showToast(`Erro ao exportar CSV IoT: ${err.message}`);
     }
@@ -3191,7 +3216,7 @@
 
   function initSseStream() {
     if (typeof window.EventSource === "undefined") {
-      setSseStatus("reconnecting", "SSE Indisponível");
+      setSseStatus("reconnecting", "Sem conexão");
       return;
     }
     if (state.sseSource) {
@@ -3200,25 +3225,25 @@
       } catch (_e) {}
     }
 
-    setSseStatus("reconnecting", "SSE Conectando");
+    setSseStatus("reconnecting", "Conectando");
     const es = new EventSource("/api/v1/events/stream");
     state.sseSource = es;
     document.dispatchEvent(new CustomEvent("vf:sse", { detail: es }));
 
     es.onopen = () => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
     };
 
     es.onerror = () => {
-      setSseStatus("reconnecting", "SSE Reconectando");
+      setSseStatus("reconnecting", "Reconectando");
     };
 
     es.addEventListener("connected", () => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
     });
 
     es.addEventListener("ml_yield_retrained", (ev) => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       const data = parseSseJson(ev) || {};
       if (state.mlYield && state.mlYield.loaded) {
         loadMlYieldAll(false).catch(() => {});
@@ -3229,7 +3254,7 @@
     });
 
     es.addEventListener("ml_disease_retrained", (ev) => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       const data = parseSseJson(ev) || {};
       if (state.mlDisease && state.mlDisease.loaded) {
         loadMlDiseaseAll(false).catch(() => {});
@@ -3240,7 +3265,7 @@
     });
 
     es.addEventListener("alert", (ev) => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       const data = parseSseJson(ev);
       const alertObj = (data && data.alert) || data || {};
       const title = alertObj.title || "Novo alerta agronômico recebido";
@@ -3254,7 +3279,7 @@
     });
 
     es.addEventListener("parcel_created", (ev) => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       const data = parseSseJson(ev);
       const parcel = (data && data.parcel) || data || {};
       refreshParcels(parcel.id || null, true).catch(() => {});
@@ -3264,7 +3289,7 @@
     });
 
     es.addEventListener("parcel_deleted", (ev) => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       const data = parseSseJson(ev);
       const removedId = data && data.id;
       refreshParcels(null, true).catch(() => {});
@@ -3274,7 +3299,7 @@
     });
 
     es.addEventListener("iot_reading", () => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       const dot = $("engineDot");
       if (dot) {
         dot.classList.add("flash");
@@ -3283,7 +3308,7 @@
     });
 
     es.addEventListener("field_log_created", (ev) => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       const data = parseSseJson(ev);
       const logObj = (data && data.field_log) || data || {};
       loadFieldLogs(state.selectedParcelId).catch(() => {});
@@ -3292,39 +3317,39 @@
     });
 
     es.addEventListener("property_created", () => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       loadProperties().catch(() => {});
     });
 
     es.addEventListener("property_updated", () => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       loadProperties().catch(() => {});
     });
 
     es.addEventListener("property_deleted", () => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       loadProperties().catch(() => {});
     });
 
     es.addEventListener("api_key_created", () => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       if (state.auth.token) loadIoTKeys().catch(() => {});
       loadProperties().catch(() => {});
     });
 
     es.addEventListener("api_key_revoked", () => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       if (state.auth.token) loadIoTKeys().catch(() => {});
       loadProperties().catch(() => {});
     });
 
     es.addEventListener("audit_event", () => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       if (state.auth.token) loadAuditLogs().catch(() => {});
     });
 
     es.addEventListener("spray_plan_created", (ev) => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       const data = parseSseJson(ev);
       loadSavedSprayPlans(state.selectedParcelId).catch(() => {});
       if (data && data.id) {
@@ -3333,12 +3358,12 @@
     });
 
     es.addEventListener("edge_node_seen", () => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       loadEdgeNodes().catch(() => {});
     });
 
     es.addEventListener("edge_batch_ingested", (ev) => {
-      setSseStatus("live", "SSE Live");
+      setSseStatus("live", "Ao vivo");
       const data = parseSseJson(ev);
       loadEdgeNodes().catch(() => {});
       loadAlerts().catch(() => {});
@@ -3359,9 +3384,9 @@
     // Theme toggle
     $("themeToggle").addEventListener("click", () => {
       const root = document.documentElement;
-      const isDark = root.getAttribute("data-theme") !== "light";
+      const isDark = root.getAttribute("data-theme") === "dark";
       root.setAttribute("data-theme", isDark ? "light" : "dark");
-      $("themeLabel").textContent = isDark ? "Ardósia Escura" : "Pedra Clara";
+      $("themeLabel").textContent = isDark ? "Escuro" : "Claro";
     });
 
     // JWT Auth controls
@@ -3565,6 +3590,12 @@
         if (target) switchWorkbenchTab(target);
       });
     });
+    if ($("wbParcelSelect")) {
+      $("wbParcelSelect").addEventListener("change", (e) => selectParcel(e.target.value));
+    }
+    if ($("btnBackToMap")) {
+      $("btnBackToMap").addEventListener("click", () => switchWorkbenchTab("map"));
+    }
 
     // Sprint 9 (v6.1): Copiloto IA Agronômico
     if ($("btnOpenCopilotTab")) {
@@ -3605,7 +3636,7 @@
         if (!file) return;
         const text = await file.text();
         if ($("mlCsvTextarea")) $("mlCsvTextarea").value = text;
-        showToast(`Arquivo CSV "${file.name}" carregado. Clique em "Importar CSV & Re-treinar (JWT)".`);
+        showToast(`Arquivo CSV "${file.name}" carregado. Clique em "Importar CSV".`);
       });
     }
     if ($("btnMlImportCsv")) {
@@ -4138,7 +4169,7 @@
   async function handleCreatePropertySubmit(ev) {
     ev.preventDefault();
     if (!state.auth.token) {
-      showToast('Autentique via JWT primeiro (clique em "Entrar (Admin Demo)").');
+      showToast('Entre no topo da página para continuar.');
       openAuthModal();
       return;
     }
@@ -4171,7 +4202,7 @@
   async function deletePropertyById(propId) {
     if (!propId) return;
     if (!state.auth.token) {
-      showToast("Autentique como Admin (JWT) para remover propriedades.");
+      showToast("Entre como administrador para remover propriedades.");
       openAuthModal();
       return;
     }
@@ -4199,7 +4230,7 @@
     }
     if (!host) return;
     if (!state.auth.token) {
-      host.innerHTML = `<div class="muted-sm">Autentique como Admin ou Agrônomo (JWT) para visualizar e gerenciar chaves IoT por estação.</div>`;
+      host.innerHTML = `<div class="muted-sm">Entre como administrador ou agrônomo para ver e gerenciar as chaves das estações.</div>`;
       return;
     }
     if (keys.length === 0) {
@@ -4257,7 +4288,7 @@
   async function handleCreateIoTKeySubmit(ev) {
     ev.preventDefault();
     if (!state.auth.token) {
-      showToast('Autentique como Admin (JWT) primeiro (clique em "Entrar (Admin Demo)").');
+      showToast('Entre como administrador no topo da página.');
       openAuthModal();
       return;
     }
@@ -4281,7 +4312,7 @@
       state.lastRevealedParcelId = data.key?.parcel_id || state.selectedParcelId || "p1";
       if ($("iotKeyRevealValue")) $("iotKeyRevealValue").textContent = data.api_key || "—";
       if ($("iotKeyRevealBox")) $("iotKeyRevealBox").classList.remove("hidden");
-      showToast(`Chave IoT gerada para '${state.lastRevealedStationId}' (apenas hash SHA-256 salvo no SQLite).`);
+      showToast(`Chave gerada para ${state.lastRevealedStationId}. Copie agora: ela não aparece de novo.`);
       await Promise.allSettled([loadIoTKeys(), loadProperties(), loadAuditLogs()]);
     } catch (err) {
       showToast(`Erro ao gerar chave IoT: ${err.message}`);
@@ -4327,7 +4358,7 @@
       if (!resp.ok) {
         throw new Error(data.detail || `Erro HTTP ${resp.status}`);
       }
-      showToast(`Telemetria aceita via SHA-256 (${data.auth?.station_id || "station_key"}) na parcela ${targetParcel}!`);
+      showToast(`Leitura aceita na parcela ${targetParcel} (estação ${data.auth?.station_id || "sem identificação"}).`);
       await loadIoTKeys();
     } catch (err) {
       showToast(`Falha no teste da chave IoT: ${err.message}`);
@@ -4341,7 +4372,7 @@
     if (!state.auth.token) {
       if (badge) {
         badge.className = "status-badge chain-ok mono";
-        badge.textContent = "Aguardando JWT";
+        badge.textContent = "Entre para ver";
       }
       host.innerHTML = `<div class="muted-sm">Autentique como Admin ou Agrônomo para consultar a trilha de auditoria.</div>`;
       return;
@@ -4402,13 +4433,13 @@
 
   async function triggerAdminBackup() {
     if (!state.auth.token) {
-      showToast("Autentique como Admin (JWT) para criar backup online.");
+      showToast("Entre como administrador para criar um backup.");
       openAuthModal();
       return;
     }
     try {
       const { data } = await apiFetchJson("/api/v1/admin/backup", { method: "POST" });
-      showToast(`Backup SQLite criado: ${data.filename} (${Math.round((data.size_bytes || 0) / 1024)} KB).`);
+      showToast(`Backup criado: ${data.filename} (${Math.round((data.size_bytes || 0) / 1024)} KB).`);
       await loadAuditLogs();
     } catch (err) {
       showToast(`Erro no backup: ${err.message}`);
@@ -4424,9 +4455,9 @@
     if (!state.auth.token) {
       if (badge) {
         badge.className = "status-badge chain-ok mono";
-        badge.textContent = "Aguardando JWT";
+        badge.textContent = "Entre para ver";
       }
-      grid.innerHTML = `<div class="muted-sm">Autentique como Admin ou Agrônomo para inspecionar SQLite, plano PostGIS e contagens por tabela.</div>`;
+      grid.innerHTML = `<div class="muted-sm">Entre como administrador ou agrônomo para ver o estado do banco de dados.</div>`;
       return;
     }
 
@@ -4499,7 +4530,7 @@
 
   async function runPostgisCheck() {
     if (!state.auth.token) {
-      showToast("Autentique via JWT primeiro para testar conectividade PostGIS.");
+      showToast("Entre para testar a conexão com o PostGIS.");
       openAuthModal();
       return;
     }
@@ -4543,7 +4574,7 @@
 
   async function runPostgisMigrate(dryRun) {
     if (!state.auth.token) {
-      showToast("Autentique como Admin (JWT) para simular ou aplicar migrações PostGIS.");
+      showToast("Entre como administrador para migrar o banco para PostGIS.");
       openAuthModal();
       return;
     }
@@ -4577,7 +4608,7 @@
           </div>
         `;
       }
-      showToast(data.dry_run ? "Dry-run de postgis.sql validado!" : "Migração PostGIS concluída.");
+      showToast(data.dry_run ? "Teste da migração PostGIS sem erros." : "Migração PostGIS concluída.");
       await loadAuditLogs();
     } catch (err) {
       if (box) {
@@ -4589,7 +4620,7 @@
 
   async function runExportState(triggerDownload) {
     if (!state.auth.token) {
-      showToast("Autentique como Admin (JWT) para exportar snapshot completo de estado JSON.");
+      showToast("Entre como administrador para exportar os dados.");
       openAuthModal();
       return;
     }
@@ -4713,7 +4744,7 @@
     if (pill) {
       const clsMap = { verde: "risk-low", amarela: "risk-mid", vermelha: "risk-high" };
       pill.className = `risk-pill mono ${clsMap[s.current_status] || ""}`;
-      pill.textContent = `Agora: ${String(s.current_status || "—").toUpperCase()} (${s.green_hours ?? 0}h verdes)`;
+      pill.textContent = `Agora: ${rotulo(s.current_status || "—")} (${s.green_hours ?? 0} h verdes)`;
     }
     if ($("sprayWindowSourceTag")) {
       $("sprayWindowSourceTag").textContent = report.is_synthetic ? "Fallback Sintético" : "Open-Meteo 72h Live";
@@ -4970,7 +5001,7 @@
 
   async function runSprayPlan(savePlan) {
     if (savePlan && !state.auth.token) {
-      showToast("Autentique via JWT no topo para salvar o plano de calda no banco e na auditoria.");
+      showToast("Entre no topo da página para salvar o plano de calda.");
       openAuthModal();
       return;
     }
@@ -5011,7 +5042,7 @@
       state.sprayPlan = data;
       renderSprayPlanResult(data);
       if (savePlan) {
-        showToast(`Plano de calda #${data.saved_plan_id} salvo em SQLite e auditado!`);
+        showToast(`Plano de calda #${data.saved_plan_id} salvo.`);
         await loadSavedSprayPlans(pid);
         if (state.auth.token) loadAuditLogs().catch(() => {});
       } else {
@@ -5365,7 +5396,7 @@
 
     if (!state.auth.token || state.auth.user?.role !== "admin") {
       if (badge) {
-        badge.textContent = "Requer Admin JWT";
+        badge.textContent = "Só administrador";
         badge.className = "status-badge mono";
       }
       kpis.innerHTML = `<div class="muted-sm">Autentique como Admin para executar a auditoria de prontidão de produção.</div>`;
@@ -5439,11 +5470,19 @@
   // --- Sprint 9 (v6.1): Copiloto IA Agronômico (Ollama / Router Local + 32 MCP Tools) ---
   function switchWorkbenchTab(target) {
     if (!target) return;
+    const isMap = target === "map";
+    document.body.classList.toggle("view-map", isMap);
     document.querySelectorAll(".tab-btn").forEach((b) => {
       const isMatch = b.getAttribute("data-tab") === target;
       b.classList.toggle("active", isMatch);
       b.setAttribute("aria-selected", String(isMatch));
     });
+    if (isMap) {
+      if (state.map && typeof state.map.invalidateSize === "function") {
+        setTimeout(() => state.map.invalidateSize(), 60);
+      }
+      return;
+    }
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
     const panel = $(`panel-${target}`);
     if (panel) panel.classList.add("active");
@@ -5605,18 +5644,18 @@
         pill.textContent = `OpenAI Compat · ${openai.model || "api"}`;
       } else {
         pill.classList.add("is-local");
-        pill.textContent = `Router Local (${mcpCount} MCP)`;
+        pill.textContent = `Local (${mcpCount} ferramentas)`;
       }
-      pill.title = `Padrão: ${info.default_provider || "auto"} | Ollama (${ollama.url || "127.0.0.1:11434"}): ${ollama.reachable ? `online (${installedModels.length} modelos)` : "offline"} | OpenAI-compat: ${openai.configured ? openai.model : "não configurado"} | MCP: ${mcpCount} tools | ONNX: ${onnx.model_loaded ? "carregado" : "heurístico"}`;
+      pill.title = `Padrão: ${info.default_provider || "auto"} | Ollama (${ollama.url || "127.0.0.1:11434"}): ${ollama.reachable ? `online (${installedModels.length} modelos)` : "offline"} | Ferramentas: ${mcpCount} | Visão: ${onnx.model_loaded ? "carregado" : "estimativa local"}`;
     }
 
     if (sub) {
       const modeHint = ollama.reachable
-        ? `Ollama ativo (${installedModels.length} modelo(s)) + ReAct SSE em ${mcpCount} ferramentas MCP Rust`
+        ? `Ollama ativo (${installedModels.length} modelo(s)) com ${mcpCount} ferramentas agronômicas.`
         : openai.configured
-          ? `Endpoint OpenAI-compatible (${openai.model}) + ReAct SSE em ${mcpCount} ferramentas MCP Rust`
-          : `Modo zero-dep ativo: Router Local ReAct encadeado nas ${mcpCount} ferramentas MCP Rust`;
-      sub.innerHTML = `${escapeHtml(modeHint)} (<code class="mono">POST /api/v1/copilot/stream</code>)`;
+          ? `Modelo remoto (${openai.model}) com ${mcpCount} ferramentas agronômicas.`
+          : `Modo local ativo com ${mcpCount} ferramentas agronômicas.`;
+      sub.innerHTML = `${escapeHtml(modeHint)}<span class="api-ref"> (<code class="mono">POST /api/v1/copilot/stream</code>)</span>`;
     }
 
     if (provSel) {
@@ -6379,7 +6418,7 @@
     if (kpiGrid) {
       kpiGrid.innerHTML = `
         <div class="kpi-card kpi-highlight">
-          <span class="k-label">CV R² (${model.config?.cv_folds || 5}-Fold OOF)</span>
+          <span class="k-label">R² (validação cruzada)</span>
           <strong class="k-val mono">${Number(cv.r2 || 0).toFixed(4)}</strong>
         </div>
         <div class="kpi-card">
@@ -6387,22 +6426,22 @@
           <strong class="k-val mono">${Number(cv.mae_t_ha || 0).toFixed(2)} / ${Number(cv.rmse_t_ha || 0).toFixed(2)}</strong>
         </div>
         <div class="kpi-card">
-          <span class="k-label">Cobertura IC 90% (OOF)</span>
+          <span class="k-label">Cobertura IC 90%</span>
           <strong class="k-val mono">${Number(model.ci90_coverage_oof_pct || 0).toFixed(1)}%</strong>
         </div>
         <div class="kpi-card">
-          <span class="k-label">Safras / Tempo Treino</span>
+          <span class="k-label">Safras no treino</span>
           <strong class="k-val mono">${model.sample_count || 0} reg · ${Number(model.train_elapsed_ms || 0).toFixed(2)} ms</strong>
         </div>
       `;
     }
     if ($("mlModelBadge")) {
-      $("mlModelBadge").textContent = `Ridge + ${model.stumps_fitted || 0} Stumps · R² ${Number(cv.r2 || 0).toFixed(3)}`;
+      $("mlModelBadge").textContent = `R² ${Number(cv.r2 || 0).toFixed(3)}`;
     }
     if ($("mlTrainMetaTag")) {
       const seasons = Array.isArray(model.seasons_covered) ? model.seasons_covered : [];
       const rangeStr = seasons.length ? `${seasons[0]}–${seasons[seasons.length - 1]}` : "—";
-      $("mlTrainMetaTag").textContent = `Safras ${rangeStr} · λ=${model.config?.ridge_lambda ?? 1.25} · η=${model.config?.learning_rate ?? 0.1}`;
+      $("mlTrainMetaTag").textContent = `Safras ${rangeStr}`;
     }
 
     const compGrid = $("mlModelCompareGrid");
@@ -6461,7 +6500,7 @@
           <div class="ml-pred-card ${isSel ? "is-selected-parcel" : ""}">
             <div class="ml-pred-top">
               <strong class="mono">${escapeHtml(p.parcel_code || p.parcel_id || "—")} · ${escapeHtml(p.cultivar)}</strong>
-              <span class="risk-pill mono">${escapeHtml(p.confidence_level || "alta")}</span>
+              <span class="risk-pill mono">${escapeHtml(rotulo(p.confidence_level || "alta"))}</span>
             </div>
             <div class="ml-pred-top">
               <span class="ml-pred-main mono">${Number(p.predicted_yield_t_ha || 0).toFixed(2)} t/ha</span>
@@ -6584,7 +6623,7 @@
         `;
       }
       await loadMlYieldAll(false);
-      showToast(`CSV importado (${data.imported_count} safras) e modelo ML re-treinado!`);
+      showToast(`${data.imported_count} safras importadas. Modelo treinado de novo.`);
     } catch (err) {
       if (box) {
         box.classList.remove("hidden");
@@ -6850,7 +6889,7 @@
           <div class="ml-disease-card risk-${lvl} ${isSel ? "is-selected-parcel" : ""}" data-disease-parcel="${escapeHtml(p.parcel_id || "")}">
             <div class="ml-pred-top">
               <strong class="mono">${escapeHtml((p.parcel_id || "—").toUpperCase())} · ${escapeHtml(p.cultivar || p.crop_type)}</strong>
-              <span class="risk-pill mono">${escapeHtml(lvl.toUpperCase())} · ${Number(p.highest_probability_pct || 0).toFixed(1)}%</span>
+              <span class="risk-pill mono">${escapeHtml(rotulo(lvl))} · ${Number(p.highest_probability_pct || 0).toFixed(1)}%</span>
             </div>
             <div class="ml-disease-bars">${barsHtml}</div>
             ${topTargetObj ? `<p class="ml-disease-rec"><strong>Fator líder:</strong> ${escapeHtml(topTargetObj.dominant_driver || "—")}</p>` : ""}
@@ -6981,7 +7020,7 @@
         `;
       }
       await loadMlDiseaseAll(false);
-      showToast(`Observação #${data.observation?.id} gravada e classificadores 72h re-treinados!`);
+      showToast(`Observação #${data.observation?.id} registrada. Modelos de risco treinados de novo.`);
     } catch (err) {
       if (box) {
         box.classList.remove("hidden");
@@ -7012,6 +7051,7 @@
   async function bootstrap() {
     registerServiceWorker();
     initMapEngine();
+    if (new URLSearchParams(location.search).has("dev")) document.body.classList.add("show-api");
     bindEvents();
     renderAuthState();
     initSseStream();
@@ -7020,7 +7060,7 @@
     try {
       const { data: health } = await apiFetchJson("/api/v1/health");
       if (health && health.version) {
-        $("engineVersion").textContent = `rust v${health.version}`;
+        $("engineVersion").textContent = `v${health.version}`;
       }
     } catch (_e) {
       $("engineVersion").textContent = "offline";
