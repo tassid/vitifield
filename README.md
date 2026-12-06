@@ -31,9 +31,20 @@ dados/                dados brutos e tabela analítica (Parte 1)
 modelos/              pesos do YOLO26n treinado no WGISD
 resultados/           tabelas CSV, métricas e modelos treinados
 figuras/              figuras usadas no relatório e na apresentação
+plataforma/           aplicativo em Streamlit (VitiField em Python)
 ```
 
 O relatório técnico e a apresentação estão no Google Drive do grupo.
+
+## Plataforma
+
+A pasta `plataforma/` tem um aplicativo em Streamlit que junta os modelos do projeto: mapa e previsão por município,
+simulador de safra, contagem de cachos em fotos e grupos e classes. Veja `plataforma/README.md`.
+
+```bash
+pip install -r requirements.txt -r plataforma/requirements.txt
+streamlit run plataforma/app.py
+```
 
 ## Como rodar
 
