@@ -1,0 +1,54 @@
+{
+  "limiar_C": 2.0,
+  "anos": [
+    2022,
+    2025
+  ],
+  "fonte_previsao": "Open-Meteo Historical Forecast (best_match)",
+  "abril_a_novembro": {
+    "dias": 1535,
+    "dias_com_geada_medida": 57,
+    "acertos": 36,
+    "falhas": 21,
+    "alarmes_falsos": 19,
+    "taxa_de_acerto": 0.632,
+    "fracao_de_alarmes_falsos": 0.345,
+    "erro_medio_absoluto_C": 1.42,
+    "vies_C": -0.3
+  },
+  "setembro_a_novembro": {
+    "dias": 529,
+    "dias_com_geada_medida": 2,
+    "acertos": 1,
+    "falhas": 1,
+    "alarmes_falsos": 2,
+    "taxa_de_acerto": 0.5,
+    "fracao_de_alarmes_falsos": 0.667,
+    "erro_medio_absoluto_C": 1.34,
+    "vies_C": -0.55
+  },
+  "por_estacao": {
+    "A840": {
+      "dias": 855,
+      "dias_com_geada_medida": 19,
+      "acertos": 16,
+      "falhas": 3,
+      "alarmes_falsos": 16,
+      "taxa_de_acerto": 0.842,
+      "fracao_de_alarmes_falsos": 0.5,
+      "erro_medio_absoluto_C": 1.44,
+      "vies_C": -1.01
+    },
+    "A804": {
+      "dias": 680,
+      "dias_com_geada_medida": 38,
+      "acertos": 20,
+      "falhas": 18,
+      "alarmes_falsos": 3,
+      "taxa_de_acerto": 0.526,
+      "fracao_de_alarmes_falsos": 0.13,
+      "erro_medio_absoluto_C": 1.41,
+      "vies_C": 0.58
+    }
+  }
+}

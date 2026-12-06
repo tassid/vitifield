@@ -81,14 +81,26 @@ O rendimento do IBGE, o clima da ERA5 e o modelo foram conferidos com três font
    ano anterior em 22% dos casos. O Lasso, treinado com o IBGE, explica melhor as anomalias do Cadastro (r = 0,67) que as do
    próprio IBGE (r = 0,37).
 2. **SISDEVIN** (SEAPI-RS), uva recebida pelas vinícolas, só em total estadual, em `dados/brutos/sisdevin_rs.csv`. Acompanha a
-   produção do IBGE (r = 0,91) e o rendimento previsto pelo Lasso (r = 0,67).
+   produção do IBGE (r = 0,91) e o rendimento previsto pelo Lasso (r = 0,67). A série muda de fonte em 2015, mas a correlação
+   com o IBGE se mantém em cada fase (0,90 de 2009 a 2014 e 0,93 de 2015 em diante).
 3. **INMET**, estações A840 (Bento Gonçalves) e A804 (Santana do Livramento), em `dados/brutos/inmet_indices_safra.csv`. A
    ERA5 acompanha as estações (r mediano de 0,88), exceto nos dias de geada.
+
+## Validação deixando um município de fora
+
+A validação principal separa anos, mas usa os 18 municípios no treino. `python src/validacao_espacial.py` tira cada
+município do ajuste, uma vez por vez, e o avalia nas safras de 2020 a 2025 (figura `10_validacao_espacial.png`). Com a média
+histórica do município conhecida, o RMSE do Lasso fica em 3,77 t/ha (3,75 na validação principal) e ele ganha da média do
+município em 14 dos 18. Sem histórico nenhum, o erro sobe para 4,75 t/ha: o modelo transfere a resposta ao clima, mas precisa
+da série do município para acertar o nível.
 
 ## Conferência automática
 
 O workflow `conferir_fontes.yml` baixa de novo os dados do INMET (`src/inmet.py`) e do Cadastro Vitícola e confere que
-batem com os CSVs salvos em `dados/brutos`. O workflow `atualizar_previsao.yml` atualiza todo dia 6 o clima das safras
+batem com os CSVs salvos em `dados/brutos`. O mesmo workflow roda `src/validar_alerta_geada.py`, que compara as previsões
+de mínima que o Open-Meteo emitiu de 2022 a 2025 com a mínima medida nas estações, no limiar de 2 °C usado pela plataforma. De abril a novembro, o alerta avisou 36 das 57 geadas medidas (63%), e 35% dos
+alertas foram falsos; a previsão sai mais fria que o medido em Bento Gonçalves e mais quente em Santana do Livramento. O
+resumo está em `resultados/alerta_geada_validacao.json`. O workflow `atualizar_previsao.yml` atualiza todo dia 6 o clima das safras
 recentes, e a plataforma refaz a previsão da próxima safra.
 
 ## Tamanhos do YOLO26
@@ -98,7 +110,9 @@ hiperparâmetros padrão e validação separada por cultivar e por grupo de foto
 `dados/experimentos_yolo26/`; `python src/comparar_tamanhos_yolo.py` gera `resultados/yolo26_tamanhos*.csv` e as figuras
 `06_tamanhos_*.png`. No teste, o AP@0,5 foi de 0,85 a 0,88 entre os tamanhos (o YOLO26m foi o maior), e o YOLO26n ajustado deste
 trabalho chegou a 0,87 com 80 épocas. As redes maiores ajustam melhor a caixa (mAP@0,5:0,95 de 0,54 no n para 0,58 no x), mas para
-contar cachos o ganho é pequeno, por isso a plataforma usa o n.
+contar cachos o ganho é pequeno, por isso a plataforma usa o n. Reamostrando as 58 fotos do teste
+(`src/incerteza_ap_yolo.py`), o AP@0,5 do n tem intervalo de 0,84 a 0,89: diferenças de até 2,5 pontos entre tamanhos cabem no
+ruído da escolha das fotos.
 
 ## Fontes
 

@@ -51,5 +51,14 @@ fig = px.scatter_map(mun.assign(minima=minima.values), lat="latitude", lon="long
                      labels={"minima": "mínima (°C)"}, hover_data={"latitude": False, "longitude": False, "minima": ":.1f"})
 fig.update_layout(height=380, margin=dict(l=0, r=0, t=0, b=0))
 st.plotly_chart(N.grafico_br(fig), width="stretch")
-st.caption("A previsão tem a resolução dos modelos globais e regionais e, como a reanálise ERA5 conferida com as estações do "
-           "INMET, não vê a geada de baixada: use como alerta, e confira no termômetro do vinhedo.")
+st.caption("A previsão tem a resolução dos modelos globais e regionais e não vê a geada de baixada: use como alerta, e "
+           "confira no termômetro do vinhedo.")
+with st.expander("Quanto este alerta acerta"):
+    st.markdown(
+        "As previsões que o Open-Meteo emitiu de 2022 a 2025 foram comparadas, dia a dia, com a mínima medida nas estações "
+        "do INMET em Bento Gonçalves e Santana do Livramento, de abril a novembro (`src/validar_alerta_geada.py`). "
+        "Das 57 geadas medidas (mínima até 2 °C), o alerta avisou 36 (63%), e 19 dos 55 alertas foram alarmes falsos "
+        "(35%). O erro médio da mínima foi de 1,4 °C. Em Bento Gonçalves, a previsão sai mais fria que o medido "
+        "(1,0 °C em média): avisou 16 das 19 geadas, mas metade dos alertas foi falsa. Em Santana do Livramento, sai "
+        "mais quente (0,6 °C): avisou só 20 das 38 geadas. De setembro a novembro, houve só 2 geadas medidas nesses "
+        "quatro anos, poucas para medir o acerto na floração.")
