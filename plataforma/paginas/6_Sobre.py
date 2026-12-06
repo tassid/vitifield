@@ -36,7 +36,11 @@ Prof. Ricardo Sobjak.
 3. O simulador mostra o comportamento do modelo; atributos correlacionados não permitem ler os efeitos como causa e efeito.
 4. O detector foi treinado com fotos de um vinhedo e de cinco cultivares viníferas; cachos atrás das folhas não aparecem.
 
-### Código
+### Código e instalação
 Repositório: [github.com/tassid/vitifield](https://github.com/tassid/vitifield). Notebooks 01 a 07 com todas as etapas; testes em
 `testes/`. Fotos de exemplo do WGISD sob licença CC BY-NC 4.0.
+
+A versão on-line ([tassid.github.io/vitifield](https://tassid.github.io/vitifield/)) roda o Python dentro do navegador e conta cachos só nas fotos de exemplo.
+Para analisar fotos próprias, baixe o repositório e dê dois cliques em `plataforma/rodar_plataforma.bat` (Windows) ou rode
+`plataforma/rodar_plataforma.sh` (Linux e Mac).
 """)

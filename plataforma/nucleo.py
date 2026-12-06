@@ -19,6 +19,9 @@ DADOS, RES, FIG, MODELOS = RAIZ / "dados", RAIZ / "resultados", RAIZ / "figuras"
 ROXO, AZUL, LARANJA, VERDE, CINZA = "#7b2d8b", "#2e86c1", "#d35400", "#1e8449", "#9a9a9a"
 ATRIBUTOS = ["cod_ibge"] + M.CONJUNTOS["completo"]
 MODELO_PRINCIPAL = "Lasso"
+# Na versão on-line (GitHub Pages) o Python roda dentro do navegador (Pyodide), sem PyTorch nem arquivos .joblib.
+NO_NAVEGADOR = sys.platform == "emscripten"
+DETECCOES_EXEMPLO = RAIZ / "plataforma" / "web" / "deteccoes_exemplo.json"
 
 
 def configurar(titulo: str) -> None:
@@ -56,22 +59,47 @@ def municipios() -> pd.DataFrame:
     return g
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner="Ajustando os modelos (só na primeira vez)")
 def modelos_avaliados() -> dict:
     """Modelos treinados com as safras 2001 a 2019 (os mesmos avaliados no relatório)."""
-    import joblib
-    return joblib.load(RES / "modelos_uva.joblib")
+    if not NO_NAVEGADOR:
+        try:
+            import joblib
+            return joblib.load(RES / "modelos_uva.joblib")
+        except Exception:
+            pass
+    return reconstruir_modelos()
+
+
+def reconstruir_modelos() -> dict:
+    """Reajusta cada modelo nas safras 2001 a 2019 com os hiperparâmetros escolhidos no notebook 04.
+
+    Usado quando o arquivo .joblib não pode ser lido (versão on-line ou outra versão do scikit-learn)."""
+    import ast
+    import warnings
+    from sklearn.base import clone
+
+    hiper = pd.read_csv(RES / "resultados_uva.csv").set_index("Modelo")["Hiperparâmetros"]
+    Xtr, ytr, *_ = M.dividir(tabela(), M.CONJUNTOS["completo"])
+    modelos = {}
+    for nome, (est, grade) in M.catalogo_modelos().items():
+        curtos = ast.literal_eval(hiper.get(nome, "{}"))
+        params = {next(k for k in grade if k.split("__")[-1] == c): v for c, v in curtos.items()}
+        m = clone(est).set_params(**params)
+        m.set_params(**{k: 1 for k in m.get_params() if k.endswith("n_jobs")})   # o navegador não tem processos paralelos
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            modelos[nome] = m.fit(Xtr, ytr)
+    return modelos
 
 
 @st.cache_resource
 def modelo_producao():
     """Lasso reajustado com todas as safras (2001 a 2025), com o alpha escolhido na validação, para simular safras novas."""
-    import joblib
     from sklearn.base import clone
-    avaliado = joblib.load(RES / "modelos_uva.joblib")[MODELO_PRINCIPAL]
+    avaliado = modelos_avaliados()[MODELO_PRINCIPAL]
     d = tabela()
-    m = clone(avaliado).fit(d[ATRIBUTOS], d[M.ALVO])
-    return m
+    return clone(avaliado).fit(d[ATRIBUTOS], d[M.ALVO])
 
 
 @st.cache_data
@@ -102,6 +130,17 @@ def contribuicoes(modelo, linha: pd.DataFrame, base: pd.DataFrame) -> pd.Series:
 def detector():
     from ultralytics import YOLO
     return YOLO(str(MODELOS / "yolo26n_wgisd_best.pt"))
+
+
+def chave_foto(conteudo: bytes) -> str:
+    import hashlib
+    return hashlib.sha1(conteudo).hexdigest()
+
+
+@st.cache_data
+def deteccoes_exemplo() -> dict:
+    """Detecções do YOLO26n nas fotos de exemplo, feitas no computador com rigor 0,05 (o navegador não roda PyTorch)."""
+    return json.loads(DETECCOES_EXEMPLO.read_text(encoding="utf-8")) if DETECCOES_EXEMPLO.exists() else {}
 
 
 CLASSES = ["abaixo", "normal", "acima"]
@@ -177,8 +216,16 @@ def gps_da_foto(img) -> tuple[float, float] | None:
 
 
 @st.cache_data(show_spinner=False, max_entries=500)
-def detectar(conteudo: bytes, conf: float) -> dict:
-    """Roda o YOLO26n numa foto (bytes) e guarda o resultado; mudar outros controles não roda o modelo de novo."""
+def detectar(conteudo: bytes, conf: float) -> dict | None:
+    """Roda o YOLO26n numa foto (bytes) e guarda o resultado; mudar outros controles não roda o modelo de novo.
+
+    No navegador usa as detecções já feitas das fotos de exemplo e devolve None para fotos novas."""
+    if NO_NAVEGADOR:
+        r = deteccoes_exemplo().get(chave_foto(conteudo))
+        if r is None:
+            return None
+        manter = np.asarray(r["conf"]) >= conf
+        return {k: np.asarray(r[k], dtype=float).reshape(-1, 4)[manter] for k in ("xyxy", "xywhn")} | {"conf": np.asarray(r["conf"])[manter]}
     import io
     from PIL import Image
     img = Image.open(io.BytesIO(conteudo)).convert("RGB")

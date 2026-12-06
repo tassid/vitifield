@@ -14,3 +14,4 @@ runs/
 *.cache
 .ipynb_checkpoints/
 dados/pasta_de_campo_exemplo/
+_site/
