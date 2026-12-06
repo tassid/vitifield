@@ -6,13 +6,17 @@ Plataforma do projeto final, feita em Python com Streamlit. Ela junta os modelos
 |---|---|
 | Início | Resumo dos resultados e mapa dos 18 municípios |
 | Rendimento por município | Série observada no IBGE, previsão de cada modelo no teste (2020 a 2025) e o clima de cada safra |
-| Simulador de safra | Mude o clima de uma safra e veja o rendimento previsto pelo Lasso e o efeito de cada índice |
-| Contagem de cachos | Envie fotos da fileira; o YOLO26n devolve cachos, tamanho médio e, com o peso médio do cacho, a carga estimada por foto (planilha CSV) |
+| Simulador de safra | Cenários prontos (floração chuvosa, geada tardia etc.) ou ajuste fino do clima; rendimento previsto pelo Lasso, chance de safra abaixo, normal ou acima e o efeito de cada índice |
+| Contagem de cachos | Envie fotos da fileira; o YOLO26n devolve cachos, tamanho médio e carga estimada por foto e por talhão, mapa das fotos com GPS, planilha CSV e fotos anotadas em ZIP |
 | Grupos e classes | Grupos de municípios (k-means) e classificação da safra em abaixo, normal ou acima |
+| Sobre | Dados, métodos, limitações e link do código |
 
 ## Como rodar
 
-Na raiz do repositório:
+No Windows, dê dois cliques em `plataforma/rodar_plataforma.bat` (no Linux ou Mac, `plataforma/rodar_plataforma.sh`). Na primeira
+vez ele cria um ambiente Python em `.venv` e instala tudo; depois só abre a plataforma.
+
+Ou, na raiz do repositório:
 
 ```bash
 pip install -r requirements.txt -r plataforma/requirements.txt
@@ -31,3 +35,13 @@ os modelos treinados até 2019, os mesmos avaliados no relatório. As fotos de e
 
 A plataforma em Rust que existia antes (WebGIS, sensores LoRaWAN, firmware ESP32, RAG com Ollama) não foi reescrita: esta versão
 cobre as partes de IA do projeto. O código antigo continua no histórico do Git.
+
+## Testes
+
+```bash
+pip install pytest
+python -m pytest
+```
+
+Os testes cobrem os cálculos agroclimáticos, as regras que evitam vazamento de informação na modelagem e as páginas da plataforma.
+Rodam sozinhos no GitHub Actions a cada push.

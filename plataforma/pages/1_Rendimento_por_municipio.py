@@ -40,6 +40,11 @@ a.metric("Erro médio no teste (modelo)", f"{N.br(erro_m, 2)} t/ha")
 b.metric("Erro médio no teste (referência)", f"{N.br(erro_r, 2)} t/ha")
 c.metric("Diferença", f"{N.br(100 * (1 - erro_m / erro_r))}%", help="Redução do erro absoluto médio em relação à média do município, só neste município")
 
+exporta = dm[["ano", "rend_t_ha", "previsto", "ref"] + N.A.CLIMATICOS].rename(columns={
+    "rend_t_ha": "observado (t/ha)", "previsto": f"{modelo} (t/ha)", "ref": "média do município (t/ha)", **N.A.CURTO})
+st.download_button(f"Baixar série de {mun} (CSV)", exporta.round(2).to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+                   f"rendimento_{mun}.csv", "text/csv")
+
 st.subheader("Clima da safra")
 ano = st.select_slider("Safra", options=dm.ano.tolist(), value=int(dm.ano.max()))
 linha = dm[dm.ano == ano].iloc[0]
