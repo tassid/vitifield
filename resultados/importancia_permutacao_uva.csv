@@ -1,0 +1,22 @@
+﻿atributo,rótulo,aumento_RMSE,desvio
+cod_ibge,Município (média histórica),1.6817177512196664,0.22354402195680342
+chuva_pri,Chuva set-nov (mm),0.6114983877770679,0.11933568036819524
+ur_ver,Umidade relativa dez-fev (%),0.18130160467745154,0.03943861854152523
+rad_pri,Radiação set-nov (MJ/m²),0.09348012782382824,0.042176898690325246
+chuva_col,Chuva em março (mm),0.036213600785684835,0.035675743328653746
+geada_inv,Dias mín. ≤ 2 °C (mai-ago),0.010000011849452954,0.016064600958589022
+horas_frio_inv,Horas de frio (mai-ago),0.0,0.0
+rend_ano_anterior,Rendimento do ano anterior,0.0,0.0
+ano,Ano,0.0,0.0
+utah_inv,Unidades Utah (mai-ago),0.0,0.0
+gd10_pri,Graus-dia (set-nov),0.0,0.0
+gd10_ver,Graus-dia (dez-fev),0.0,0.0
+tmin_inv,"Mínima média (mai-ago, °C)",0.0,0.0
+chuva_forte_ver,Dias chuva ≥ 10 mm (dez-fev),0.0,0.0
+tmax_ver,Máxima média dez-fev (°C),0.0,0.0
+chuva_ver,Chuva dez-fev (mm),0.0,0.0
+calor_ver,Dias máx. ≥ 30 °C (dez-fev),0.0,0.0
+balanco_ver,Chuva − ET0 dez-fev (mm),0.0,0.0
+rad_ver,Radiação dez-fev (MJ/m²),0.0,0.0
+rad_col,Radiação em março (MJ/m²),0.0,0.0
+geada_pri,Dias mín. ≤ 2 °C (set-nov),-0.009086179263153507,0.02157428713551797

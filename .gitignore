@@ -1,37 +1,4 @@
-# Rust build artifacts
-/target/
-**/*.rs.bk
-
-# Local SQLite databases, WAL journals and online backups
-*.db
-*.db-wal
-*.db-shm
-*.sqlite
-*.sqlite3
-data/backups/
-
-# Environment variables and secrets
-.env
-.env.*
-infra/.env
-infra/.env.*
-
-# Terraform state and sensitive variables
-**/.terraform/
-**/*.tfstate
-**/*.tfstate.*
-**/*.tfvars
-!**/terraform.tfvars.example
-**/tfplan
-
-# Trained binary ML weights (generate via ml_training/train_wgisd_yolo26_onnx.py)
-models/*.onnx
-models/*.pt
-ml_training/work/
-ml_training/artifacts/
-ml_training/runs/
-
-# Python / OS / Editor artifacts
+# Python / OS / editor
 __pycache__/
 *.py[cod]
 .venv/
@@ -39,3 +6,11 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
+
+# Projeto final (Python)
+dados/wgisd
+dados/wgisd_yolo/
+runs/
+*.cache
+.ipynb_checkpoints/
+dados/pasta_de_campo_exemplo/

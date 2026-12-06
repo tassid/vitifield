@@ -1,0 +1,9 @@
+{
+  "limiar": 0.25,
+  "MAE (cachos/imagem)": 1.6724137931034482,
+  "erro m\u00e9dio (vi\u00e9s)": -1.0862068965517242,
+  "MAPE (%)": 12.420903868643618,
+  "r de Pearson": 0.9427397008441004,
+  "total real": 850.0,
+  "total previsto": 787.0
+}
