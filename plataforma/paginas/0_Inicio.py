@@ -48,8 +48,9 @@ with dir_:
         "1. **Rendimento por município:** o que o IBGE registrou, o que o modelo previu e o clima de cada safra.\n"
         "2. **Simulador de safra:** mude o clima de uma safra e veja o efeito no rendimento.\n"
         "3. **Próximas safras:** previsão para 2026 e 2027 com o clima mais recente.\n"
-        "4. **Contagem de cachos:** envie fotos da fileira e receba uma planilha com os cachos de cada foto.\n"
-        "5. **Grupos e classes:** municípios parecidos e a chance de a safra ficar abaixo ou acima do normal.\n"
+        "4. **Alerta de geada:** mínima prevista para os próximos 7 dias em cada município.\n"
+        "5. **Contagem de cachos:** envie fotos da fileira e receba uma planilha com os cachos de cada foto.\n"
+        "6. **Grupos e classes:** municípios parecidos e a chance de a safra ficar abaixo ou acima do normal.\n"
     )
     st.caption("Fontes: IBGE, Produção Agrícola Municipal (tabela 1613); reanálise ERA5 via Open-Meteo; "
                "WGISD (Santos et al., 2020); Ultralytics YOLO26.")

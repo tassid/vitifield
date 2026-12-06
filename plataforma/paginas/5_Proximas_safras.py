@@ -10,8 +10,9 @@ import nucleo as N  # noqa: E402
 
 N.configurar("Próximas safras")
 st.title("Próximas safras")
+ATE, COMPLETA = N.clima_ate()
 st.markdown(
-    "Previsão com o clima registrado até 30 de novembro de 2026.\n"
+    f"Previsão com o clima registrado até {ATE} (atualizado todo mês).\n"
     "1. **Safra 2026**, colhida em março: o IBGE ainda não publicou o rendimento.\n"
     "2. **Safra 2027**, colheita em março de 2027: estimativa antecipada, só com o clima do inverno e da floração. "
     "Ela deve ser refeita quando houver o clima do verão.")

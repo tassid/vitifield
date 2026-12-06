@@ -260,8 +260,10 @@ def previsoes_recentes() -> pd.DataFrame:
         x26 = pd.DataFrame([r26])
         p26 = float(modelo_producao().predict(x26[ATRIBUTOS])[0])
         r27 = {"cod_ibge": cod, "ano": 2027, "rend_ano_anterior": p26, **safras["2027"]}
-        x27 = pd.DataFrame([r27]).reindex(columns=ATRIBUTOS_ANTECIPADOS)
-        p27 = float(modelo_antecipado().predict(x27)[0])
+        if all(c in safras["2027"] for c in A.CLIMATICOS):   # verão e colheita já encerrados: modelo completo
+            p27 = float(modelo_producao().predict(pd.DataFrame([r27])[ATRIBUTOS])[0])
+        else:
+            p27 = float(modelo_antecipado().predict(pd.DataFrame([r27]).reindex(columns=ATRIBUTOS_ANTECIPADOS))[0])
         media = float(mun.loc[cod, "rendimento_medio"])
         prob = probabilidades(classificador_producao()[0], x26.reindex(columns=A.CLIMATICOS + ["ano"]))
         linhas.append({"cod_ibge": cod, "municipio": mun.loc[cod, "municipio"], "latitude": mun.loc[cod, "latitude"],
@@ -286,3 +288,27 @@ def grafico_br(fig):
     """Gráfico Plotly com vírgula decimal e fonte da plataforma."""
     fig.update_layout(separators=",.", font=dict(family="sans-serif", size=13))
     return fig
+
+
+@st.cache_data(ttl=3600, show_spinner="Buscando a previsão do tempo")
+def previsao_minimas(lats: tuple, lons: tuple) -> pd.DataFrame:
+    """Mínimas diárias previstas (°C) para os próximos 7 dias, uma linha por coordenada (Open-Meteo)."""
+    url = ("https://api.open-meteo.com/v1/forecast?latitude=" + ",".join(map(str, lats)) + "&longitude=" +
+           ",".join(map(str, lons)) + "&daily=temperature_2m_min&timezone=America%2FSao_Paulo&forecast_days=7")
+    if NO_NAVEGADOR:
+        from pyodide.http import open_url
+        dados = json.loads(open_url(url).read())
+    else:
+        import urllib.request
+        with urllib.request.urlopen(url, timeout=30) as r:
+            dados = json.loads(r.read())
+    dados = dados if isinstance(dados, list) else [dados]
+    return pd.DataFrame([d["daily"]["temperature_2m_min"] for d in dados], columns=dados[0]["daily"]["time"])
+
+
+def clima_ate() -> tuple[str, bool]:
+    """Data do último dia de clima nas safras recentes e se a safra 2027 já tem o ciclo completo."""
+    doc = json.loads((DADOS / "processados" / "indices_safras_recentes.json").read_text(encoding="utf-8"))
+    ate = doc.get("ate", "2026-11-30")
+    completa = all(c in next(iter(doc["municipios"].values())).get("2027", {}) for c in A.CLIMATICOS)
+    return pd.Timestamp(ate).strftime("%d/%m/%Y"), completa
