@@ -16,7 +16,22 @@ Plataforma do projeto final, feita em Python com Streamlit. Ela junta os modelos
 
 ![Contagem de cachos](capturas/contagem.png)
 
-## Como rodar
+## Versão on-line
+
+Aberta em [https://tassid.github.io/vitifield/](https://tassid.github.io/vitifield/), sem instalar nada. O Python roda dentro do navegador com o
+[stlite](https://github.com/whitphx/stlite) (Streamlit sobre Pyodide), e o GitHub Actions publica o site a cada push na `main`
+(`.github/workflows/pages.yml`, que roda `plataforma/web/montar_site.py`). A primeira visita leva cerca de um minuto para baixar
+os pacotes.
+
+Diferenças em relação à versão instalada:
+
+1. Os modelos são reajustados ao abrir (cerca de 1 segundo), com os hiperparâmetros de `resultados/resultados_uva.csv`, em vez de
+   lidos do `.joblib`. Um teste confere que as previsões são iguais.
+2. A contagem de cachos usa só as 4 fotos de exemplo, com as detecções do YOLO26n já feitas no computador
+   (`plataforma/web/deteccoes_exemplo.json`, rigor 0,05, filtradas no navegador pelo controle de rigor). O PyTorch não roda no
+   navegador, então fotos novas precisam da versão instalada.
+
+## Como rodar no computador
 
 No Windows, dê dois cliques em `plataforma/rodar_plataforma.bat` (no Linux ou Mac, `plataforma/rodar_plataforma.sh`). Na primeira
 vez ele cria um ambiente Python em `.venv` e instala tudo; depois só abre a plataforma.

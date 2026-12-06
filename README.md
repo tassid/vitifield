@@ -41,6 +41,8 @@ O relatório técnico e a apresentação estão no Google Drive do grupo.
 A pasta `plataforma/` tem um aplicativo em Streamlit que junta os modelos do projeto: mapa e previsão por município,
 simulador de safra, contagem de cachos em fotos e grupos e classes. Veja `plataforma/README.md`.
 
+Versão on-line, sem instalar nada: [tassid.github.io/vitifield](https://tassid.github.io/vitifield/).
+
 ```bash
 pip install -r requirements.txt -r plataforma/requirements.txt
 streamlit run plataforma/app.py

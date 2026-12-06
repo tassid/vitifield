@@ -26,7 +26,10 @@ peso = c3.number_input("Peso médio do cacho (g)", 0, 2000, 0, 10, help="Opciona
 agrupar = c4.selectbox("Talhão", ["não agrupar", "parte do nome antes do primeiro _"],
                        help="Exemplo: talhao3_001.jpg e talhao3_002.jpg somam no talhão talhao3.")
 
-enviadas = st.file_uploader("Fotos (JPG ou PNG)", type=["jpg", "jpeg", "png"], accept_multiple_files=True)
+if N.NO_NAVEGADOR:
+    st.info("Na versão on-line, a contagem usa as 4 fotos de exemplo, porque o detector precisa do PyTorch, que não roda no "
+            "navegador. Para contar os cachos das suas fotos, rode a plataforma no computador (veja a página Sobre).")
+enviadas = st.file_uploader("Fotos (JPG ou PNG)", type=["jpg", "jpeg", "png"], accept_multiple_files=True, disabled=N.NO_NAVEGADOR)
 fotos = [(f.name, f.getvalue()) for f in enviadas or []]
 exemplo = N.RAIZ / "plataforma" / "fotos_exemplo"
 if not fotos and exemplo.exists() and st.checkbox("Usar 4 fotos de exemplo", value=True):
@@ -42,6 +45,8 @@ for i, (nome, conteudo) in enumerate(fotos):
     gps = N.gps_da_foto(img)
     img = img.convert("RGB")
     r = N.detectar(conteudo, conf)
+    if r is None:
+        continue
     n = len(r["conf"])
     areas = r["xywhn"][:, 2] * r["xywhn"][:, 3] * 100 if n else np.array([])
     linha = {"foto": nome, "talhão": nome.split("_")[0] if agrupar != "não agrupar" and "_" in nome else "",

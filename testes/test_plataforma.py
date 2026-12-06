@@ -54,3 +54,35 @@ def test_previsoes_recentes_coerentes():
     d = N.tabela()
     for c in ("safra 2026 prevista (t/ha)", "safra 2027 antecipada (t/ha)"):
         assert p[c].between(d.rend_t_ha.min(), d.rend_t_ha.max()).all()
+
+
+def test_modelos_reconstruidos_iguais_ao_joblib():
+    """A versão on-line reajusta os modelos em vez de ler o .joblib; as previsões precisam ser as mesmas."""
+    import joblib
+    import numpy as np
+    import nucleo as N
+    import modelagem as M
+    salvos = joblib.load(N.RES / "modelos_uva.joblib")
+    refeitos = N.reconstruir_modelos()
+    _, _, Xte, _, _ = M.dividir(N.tabela(), M.CONJUNTOS["completo"])
+    for nome in salvos:
+        np.testing.assert_allclose(refeitos[nome].predict(Xte), salvos[nome].predict(Xte), atol=1e-6, err_msg=nome)
+
+
+def test_deteccoes_das_fotos_de_exemplo_no_navegador(monkeypatch):
+    import nucleo as N
+    monkeypatch.setattr(N, "NO_NAVEGADOR", True)
+    fotos = sorted((N.RAIZ / "plataforma" / "fotos_exemplo").glob("*.jpg"))
+    contagens = [len(N.detectar(p.read_bytes(), 0.25)["conf"]) for p in fotos]
+    assert contagens == [20, 13, 21, 7]
+    assert N.detectar(b"foto nova", 0.25) is None
+
+
+def test_site_estatico_monta():
+    import subprocess
+    import sys
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parents[1]
+    subprocess.run([sys.executable, str(raiz / "plataforma" / "web" / "montar_site.py")], check=True, cwd=raiz)
+    html = (raiz / "_site" / "index.html").read_text(encoding="utf-8")
+    assert "plataforma/app.py" in html and (raiz / "_site" / "resultados" / "resultados_uva.csv").exists()
