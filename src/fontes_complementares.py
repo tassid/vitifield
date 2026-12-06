@@ -179,7 +179,8 @@ def comparar_inmet(d: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
 # --------------------------------------------------------------------------- figuras
 def figura(m: pd.DataFrame, rc: dict, x: pd.DataFrame, t: pd.DataFrame) -> None:
-    fig, axs = plt.subplots(1, 3, figsize=(15.5, 4.4))
+    plt.rcParams.update({"font.size": 12})
+    fig, axs = plt.subplots(1, 3, figsize=(15, 5.6))
     ax = axs[0]
     for alvo, cor, nome in (("rend_ibge", CINZA, "IBGE"), ("rend_cad", ROXO, "Cadastro Vitícola")):
         r = rc[f"r_modelo_{alvo}"]
